@@ -54,7 +54,7 @@ public class FlyWheel {
         lastPositionChangeMilliseconds = System.currentTimeMillis();
 
         TelemetryServer.getInstance().setTargetedPidListener((target, p, i, d, f, setpoint) -> {
-            if ("FlyWheel".equals(target)) {
+            if ("flyWheel".equals(target)) {
                 pid.setPIDF(p, i, d, f);
                 if (setpoint != null) {
                     targetSpeed = setpoint;
