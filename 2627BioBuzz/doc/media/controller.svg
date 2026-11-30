@@ -27,7 +27,7 @@
 
   <!-- Header -->
   <text x="500" y="38" text-anchor="middle" fill="#F8FAFC" font-size="21" font-weight="700">FTC 32722 BioBuzz — PlayStation Controller Reference</text>
-  <text x="500" y="60" text-anchor="middle" fill="#94A3B8" font-size="13">Numbers match the table in CONTROLLER.md (edit controls directly in CONTROLLER.md)</text>
+  <text x="500" y="60" text-anchor="middle" fill="#94A3B8" font-size="13">Numbers match the table in driverinfo.md (edit controls directly in driverinfo.md)</text>
 
   <!-- ==================== PLAYSTATION CONTROLLER SILHOUETTE ==================== -->
   <g id="playstation-controller" filter="url(#shadow)">
@@ -201,5 +201,5 @@
   <text x="500" y="461" text-anchor="middle" fill="#FBCFE8" font-size="13" font-weight="700">12 · □ Square</text>
 
   <!-- Footer hint -->
-  <text x="500" y="532" text-anchor="middle" fill="#64748B" font-size="12">Tip: Because this diagram uses button numbers 1–13, you only need to edit CONTROLLER.md when changing button bindings.</text>
+  <text x="500" y="532" text-anchor="middle" fill="#64748B" font-size="12">Tip: This diagram uses button numbers 1–13; update driverinfo.md whenever button bindings change.</text>
 </svg>

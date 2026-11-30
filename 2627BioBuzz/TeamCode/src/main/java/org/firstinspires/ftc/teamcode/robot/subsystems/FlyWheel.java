@@ -45,7 +45,7 @@ public class FlyWheel {
         MotorErrorTracker.getInstance().register(faultDetector);
 
         TelemetryServer.getInstance().setTargetedPidListener((target, proportional, integral, derivative, feedforward, setpoint) -> {
-            if ("SUBSYSTEM_KEY".equals(target)) {
+            if (SUBSYSTEM_KEY.equals(target)) {
                 pid.setPIDF(proportional, integral, derivative, feedforward);
                 if (setpoint != null) {
                     targetSpeed = setpoint;
@@ -86,11 +86,11 @@ public class FlyWheel {
      * E-Stop latch (keeping the flywheel off) so the driver can safely restart.
      */
     public void toggle() {
-        EmergencyStop eStop = EmergencyStop.getInstance();
-        if (eStop.isGlobalEStopped()) {
+        EmergencyStop emergencyStop = EmergencyStop.getInstance();
+        if (emergencyStop.isGlobalEStopped()) {
             return;
         }
-        if (eStop.isSubsystemAutoEStopped(SUBSYSTEM_KEY)) {
+        if (emergencyStop.isSubsystemAutoEStopped(SUBSYSTEM_KEY)) {
             clearAutoEStop();
             return;
         }
@@ -123,8 +123,8 @@ public class FlyWheel {
         lastCurrentSpeed = currentSpeed;
         double currentTarget = targetSpeed;
 
-        EmergencyStop eStop = EmergencyStop.getInstance();
-        if (eStop.isSubsystemStopped(SUBSYSTEM_KEY)) {
+        EmergencyStop emergencyStop = EmergencyStop.getInstance();
+        if (emergencyStop.isSubsystemStopped(SUBSYSTEM_KEY)) {
             running = false;
             lastPower = 0.0;
             flyWheelMotor.setPower(0.0);
@@ -154,7 +154,7 @@ public class FlyWheel {
             if (shouldTriggerAutoEStop()) {
                 String reason = faultDetector.getPrimaryError().getShortLabel()
                         + ": " + faultDetector.getErrorMessage();
-                eStop.triggerSubsystem(SUBSYSTEM_KEY, reason);
+                emergencyStop.triggerSubsystem(SUBSYSTEM_KEY, reason);
                 running = false;
                 lastPower = 0.0;
                 flyWheelMotor.setPower(0.0);
@@ -185,16 +185,16 @@ public class FlyWheel {
 
     private void reportTelemetry(double currentSpeed, double currentTarget) {
         TelemetryServer server = TelemetryServer.getInstance();
-        server.setSubsystemTelemetry("flyWheel", "targetSpeed", currentTarget);
-        server.setSubsystemTelemetry("flyWheel", "currentSpeed", currentSpeed);
-        server.setSubsystemTelemetry("flyWheel", "running", running);
-        server.setSubsystemTelemetry("flyWheel", "motorPower", lastPower);
-        server.setSubsystemTelemetry("flyWheel", "stallDetected", isStallDetected());
-        server.setSubsystemTelemetry("flyWheel", "encoderFault", isEncoderFault());
-        server.setSubsystemTelemetry("flyWheel", "pidSaturated", pidSaturated);
-        server.setSubsystemTelemetry("flyWheel", "speedErrorExceeded", speedErrorExceeded);
-        server.setSubsystemTelemetry("flyWheel", "error", faultDetector.getPrimaryError().name());
-        server.setSubsystemTelemetry("flyWheel", "eStopped", isEStopped());
+        server.setSubsystemTelemetry(SUBSYSTEM_KEY, "targetSpeed", currentTarget);
+        server.setSubsystemTelemetry(SUBSYSTEM_KEY, "currentSpeed", currentSpeed);
+        server.setSubsystemTelemetry(SUBSYSTEM_KEY, "running", running);
+        server.setSubsystemTelemetry(SUBSYSTEM_KEY, "motorPower", lastPower);
+        server.setSubsystemTelemetry(SUBSYSTEM_KEY, "stallDetected", isStallDetected());
+        server.setSubsystemTelemetry(SUBSYSTEM_KEY, "encoderFault", isEncoderFault());
+        server.setSubsystemTelemetry(SUBSYSTEM_KEY, "pidSaturated", pidSaturated);
+        server.setSubsystemTelemetry(SUBSYSTEM_KEY, "speedErrorExceeded", speedErrorExceeded);
+        server.setSubsystemTelemetry(SUBSYSTEM_KEY, "error", faultDetector.getPrimaryError().name());
+        server.setSubsystemTelemetry(SUBSYSTEM_KEY, "eStopped", isEStopped());
         server.setPidGraph(currentTarget, currentSpeed);
     }
 

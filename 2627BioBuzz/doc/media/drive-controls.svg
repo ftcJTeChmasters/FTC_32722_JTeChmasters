@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 700" role="img" aria-labelledby="title description">
+  <title id="title">Driver stick directions for tank and mecanum modes</title>
+  <desc id="description">Two panels show the default tank drive mapping and the alternate mecanum mapping. Tank uses the vertical axis of each stick for one drive side. Mecanum uses the left stick for forward, reverse, and strafe, and right stick horizontal movement for turning.</desc>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#111b31"/>
+      <stop offset="1" stop-color="#0b1222"/>
+    </linearGradient>
+    <marker id="arrow-blue" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#60a5fa"/>
+    </marker>
+    <marker id="arrow-green" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#34d399"/>
+    </marker>
+    <marker id="arrow-orange" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#fb923c"/>
+    </marker>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #e5edf8; }
+      .title { font-size: 26px; font-weight: 700; }
+      .panel-title { font-size: 20px; font-weight: 700; }
+      .label { font-size: 16px; }
+      .small { font-size: 13px; fill: #a9b9d1; }
+      .panel { fill: #15223a; stroke: #344563; stroke-width: 2; }
+      .stick-base { fill: #0a1221; stroke: #64748b; stroke-width: 3; }
+      .stick-knob { fill: #263b5d; stroke: #93c5fd; stroke-width: 3; }
+      .robot { fill: #1d2d49; stroke: #a8bbd5; stroke-width: 2; }
+    </style>
+  </defs>
+
+  <rect width="1100" height="700" rx="22" fill="url(#background)"/>
+  <text x="550" y="46" text-anchor="middle" class="title">Stick Directions</text>
+  <text x="550" y="72" text-anchor="middle" class="small">Push direction shown on the controller produces the labeled robot motion</text>
+
+  <rect x="34" y="100" width="500" height="560" rx="18" class="panel"/>
+  <text x="284" y="140" text-anchor="middle" class="panel-title">Tank Drive</text>
+  <text x="284" y="166" text-anchor="middle" class="small">Current default | MECANUM_ODO_INSTALLED = false</text>
+
+  <text x="170" y="216" text-anchor="middle" class="label">LEFT STICK</text>
+  <text x="396" y="216" text-anchor="middle" class="label">RIGHT STICK</text>
+  <circle cx="170" cy="320" r="68" class="stick-base"/>
+  <circle cx="170" cy="320" r="21" class="stick-knob"/>
+  <circle cx="396" cy="320" r="68" class="stick-base"/>
+  <circle cx="396" cy="320" r="21" class="stick-knob"/>
+  <line x1="170" y1="285" x2="170" y2="238" stroke="#60a5fa" stroke-width="6" marker-end="url(#arrow-blue)"/>
+  <line x1="396" y1="285" x2="396" y2="238" stroke="#60a5fa" stroke-width="6" marker-end="url(#arrow-blue)"/>
+  <text x="170" y="408" text-anchor="middle" class="label">Left drive side</text>
+  <text x="396" y="408" text-anchor="middle" class="label">Right drive side</text>
+  <text x="170" y="432" text-anchor="middle" class="small">Left stick Y</text>
+  <text x="396" y="432" text-anchor="middle" class="small">Right stick Y</text>
+  <rect x="72" y="474" width="424" height="126" rx="12" fill="#0c1729" stroke="#344563"/>
+  <text x="284" y="510" text-anchor="middle" class="label">Robot response</text>
+  <rect x="132" y="530" width="128" height="44" rx="8" fill="#18345b" stroke="#60a5fa"/>
+  <rect x="308" y="530" width="128" height="44" rx="8" fill="#18345b" stroke="#60a5fa"/>
+  <text x="196" y="558" text-anchor="middle" class="label">LEFT</text>
+  <text x="372" y="558" text-anchor="middle" class="label">RIGHT</text>
+  <text x="284" y="622" text-anchor="middle" class="small">Stick X axes are not used in tank mode</text>
+
+  <rect x="566" y="100" width="500" height="560" rx="18" class="panel"/>
+  <text x="816" y="140" text-anchor="middle" class="panel-title">Mecanum + Odometry</text>
+  <text x="816" y="166" text-anchor="middle" class="small">Alternate mode | requires four drive motors and odometry hardware</text>
+
+  <text x="700" y="218" text-anchor="middle" class="label">LEFT STICK</text>
+  <circle cx="700" cy="320" r="72" class="stick-base"/>
+  <circle cx="700" cy="320" r="20" class="stick-knob"/>
+  <line x1="700" y1="292" x2="700" y2="236" stroke="#34d399" stroke-width="5" marker-end="url(#arrow-green)"/>
+  <line x1="700" y1="348" x2="700" y2="404" stroke="#34d399" stroke-width="5" marker-end="url(#arrow-green)"/>
+  <line x1="672" y1="320" x2="616" y2="320" stroke="#34d399" stroke-width="5" marker-end="url(#arrow-green)"/>
+  <line x1="728" y1="320" x2="784" y2="320" stroke="#34d399" stroke-width="5" marker-end="url(#arrow-green)"/>
+  <text x="700" y="236" text-anchor="middle" class="small">Forward</text>
+  <text x="700" y="432" text-anchor="middle" class="small">Reverse</text>
+  <text x="610" y="298" text-anchor="middle" class="small">Left</text>
+  <text x="790" y="298" text-anchor="middle" class="small">Right</text>
+  <text x="700" y="466" text-anchor="middle" class="small">Y = forward/back | X = strafe</text>
+
+  <text x="930" y="218" text-anchor="middle" class="label">RIGHT STICK</text>
+  <circle cx="930" cy="320" r="62" class="stick-base"/>
+  <circle cx="930" cy="320" r="19" class="stick-knob"/>
+  <line x1="899" y1="320" x2="854" y2="320" stroke="#fb923c" stroke-width="5" marker-end="url(#arrow-orange)"/>
+  <line x1="961" y1="320" x2="1006" y2="320" stroke="#fb923c" stroke-width="5" marker-end="url(#arrow-orange)"/>
+  <text x="930" y="406" text-anchor="middle" class="small">X = turn</text>
+
+  <rect x="606" y="500" width="420" height="112" rx="12" fill="#0c1729" stroke="#344563"/>
+  <path d="M 776 574 L 866 574 L 904 538 L 904 574 L 866 608 L 776 608 Z" class="robot"/>
+  <text x="844" y="564" text-anchor="middle" class="small">FRONT</text>
+  <line x1="794" y1="555" x2="794" y2="520" stroke="#60a5fa" stroke-width="4" marker-end="url(#arrow-blue)"/>
+  <path d="M 952 590 C 992 555, 978 526, 949 524" fill="none" stroke="#fb923c" stroke-width="4" marker-end="url(#arrow-orange)"/>
+  <text x="680" y="544" text-anchor="middle" class="small">Forward</text>
+  <text x="680" y="574" text-anchor="middle" class="small">+ Right strafe</text>
+  <text x="680" y="604" text-anchor="middle" class="small">+ Right turn</text>
+  <text x="816" y="638" text-anchor="middle" class="small">Positive stick X commands rightward strafe / clockwise turn</text>
+</svg>

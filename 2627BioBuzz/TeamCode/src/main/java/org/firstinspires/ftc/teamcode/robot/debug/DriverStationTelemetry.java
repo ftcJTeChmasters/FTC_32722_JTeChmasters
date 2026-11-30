@@ -139,10 +139,7 @@ public class DriverStationTelemetry {
         // 2. Motor Errors banner
         renderMotorErrors();
 
-        // 3. Robot sketch
-        renderRobotDiagram(driveTrain, flyWheel, intake, aimer);
-
-        // 4. Compact subsystem status
+        // 3. Compact subsystem status
         renderDriveTrain(driveTrain);
         renderFlyWheel(flyWheel);
         renderIntake(intake);
@@ -374,146 +371,9 @@ public class DriverStationTelemetry {
 
     private static String escapeHtml(String text) {
         if (text == null) return "";
-        return text.replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;");
-    }
-
-    /**
-     * Renders a visual robot diagram with top-down and side views.
-     * Shows wheel spin state, intake state, flywheel state, and aimer position.
-     */
-    private void renderRobotDiagram(DriveTrain driveTrain, FlyWheel flyWheel, Intake intake, Aimer aimer) {
-        if (driveTrain == null) return;
-
-        telemetry.addLine(String.format(
-                Locale.US,
-                "<pre style=\"font-family:monospace; font-size:10px; line-height:1.05;\">%s</pre>",
-                buildPortraitTopDownView(driveTrain, intake, aimer)
-        ));
-        telemetry.addLine(String.format(
-                Locale.US,
-                "<pre style=\"font-family:monospace; font-size:10px; line-height:1.05;\">%s</pre>",
-                buildPortraitSideView(driveTrain, flyWheel, intake, aimer)
-        ));
-    }
-
-    private String buildPortraitTopDownView(DriveTrain driveTrain, Intake intake, Aimer aimer) {
-        String intakeColor = intake != null && intake.enabled ? COLOR_OK : COLOR_MUTED;
-        String intakeState = intake != null && intake.enabled ? ">" : "-";
-        String aimerColor = aimer != null
-                ? (aimer.isAtLargeBallPosition() ? COLOR_BRAND : "#FB923C")
-                : COLOR_MUTED;
-
-        String leftPower = getWheelIndicator(driveTrain.getLeftPower());
-        String rightPower = getWheelIndicator(driveTrain.getRightPower());
-        StringBuilder view = new StringBuilder();
-        view.append("<font color=\"#64748B\"><b>TOP-DOWN</b></font>\n");
-        view.append("<font color=\"#FACC15\"><b>▓▓</b></font> ").append(leftPower)
-                .append(" <font color=\"#94A3B8\">──────</font> ").append(rightPower)
-                .append(" <font color=\"#FACC15\"><b>▓▓</b></font>\n");
-        view.append("┌────────────────┐\n");
-        view.append(String.format("│ <font color=\"%s\"><b>%s</b></font> Intake",
-                intakeColor, intakeState));
-        view.append(String.format("  <font color=\"%s\"><b>●</b></font> Aimer │\n", aimerColor));
-        view.append("│                │\n");
-        view.append("└────────────────┘\n");
-        view.append("<font color=\"#FACC15\"><b>▓▓</b></font> ○ <font color=\"#94A3B8\">──────</font> ○ <font color=\"#FACC15\"><b>▓▓</b></font>");
-        return view.toString();
-    }
-
-    private String buildPortraitSideView(DriveTrain driveTrain, FlyWheel flyWheel, Intake intake, Aimer aimer) {
-        String intakeColor = intake != null && intake.enabled ? COLOR_OK : COLOR_MUTED;
-        String flywheelColor = flyWheel != null && flyWheel.isRunning() ? COLOR_FLYWHEEL : COLOR_MUTED;
-        String flywheelState = flyWheel != null && flyWheel.isRunning() ? "O" : "o";
-        String aimerColor = aimer != null
-                ? (aimer.isAtLargeBallPosition() ? COLOR_BRAND : "#FB923C")
-                : COLOR_MUTED;
-
-        StringBuilder view = new StringBuilder();
-        view.append("<font color=\"#64748B\"><b>SIDE VIEW</b></font>\n");
-        view.append("       <font color=\"#94A3B8\">━━━━━━━━━━━━</font>\n");
-        view.append(String.format("       <font color=\"%s\"><b>%s</b></font>   <font color=\"%s\"><b>●</b></font>\n",
-                flywheelColor, flywheelState, aimerColor));
-        view.append("┌───────────────┐\n");
-        view.append(String.format("│ <font color=\"%s\"><b>●</b></font>   <font color=\"%s\"><b>● ●</b></font>   │\n",
-                intakeColor, flywheelColor));
-        view.append("└───────────────┘");
-        return view.toString();
-    }
-
-    /**
-     * Builds the top-down view of the robot.
-     * Shows four wheels (mecanum) or two wheels (tank), intake, flywheel, and aimer.
-     */
-    private String buildTopDownView(DriveTrain driveTrain, FlyWheel flyWheel, Intake intake, Aimer aimer) {
-        StringBuilder sb = new StringBuilder();
-        boolean mecanum = driveTrain.isMecanumInstalled();
-        String leftWheel = getWheelIndicator(driveTrain.getLeftPower());
-        String rightWheel = getWheelIndicator(driveTrain.getRightPower());
-
-        String intakeState = intake != null && intake.enabled ? "▶" : "■";
-        String intakeColor = intake != null && intake.enabled ? COLOR_OK : COLOR_MUTED;
-        String flywheelState = flyWheel != null && flyWheel.isRunning() ? "◉" : "○";
-        String flywheelColor = flyWheel != null && flyWheel.isRunning() ? COLOR_FLYWHEEL : COLOR_MUTED;
-        String aimerState = aimer != null && aimer.isAtLargeBallPosition() ? "⬜" : "⬛";
-        String aimerColor = aimer != null ? (aimer.isAtLargeBallPosition() ? "#38BDF8" : "#FB923C") : COLOR_MUTED;
-
-        if (mecanum) {
-            String flWheel = getWheelIndicator(driveTrain.getFrontLeftPower());
-            String frWheel = getWheelIndicator(driveTrain.getFrontRightPower());
-            String blWheel = getWheelIndicator(driveTrain.getBackLeftPower());
-            String brWheel = getWheelIndicator(driveTrain.getBackRightPower());
-            sb.append("  <font color=\"#FACC15\"><b>▓▓</b></font> ").append(flWheel).append("-------").append(frWheel).append(" <font color=\"#FACC15\"><b>▓▓</b></font>\n");
-            sb.append("  ┌────────────┐\n");
-            sb.append(String.format("  │  <font color=\"%s\"><b>%s</b></font>  <font color=\"%s\"><b>%s</b></font>  │\n", intakeColor, intakeState, flywheelColor, flywheelState));
-            sb.append(String.format("  │   <font color=\"%s\"><b>%s</b></font>      │\n", aimerColor, aimerState));
-            sb.append("  └────────────┘\n");
-            sb.append("  <font color=\"#FACC15\"><b>▓▓</b></font> ").append(blWheel).append("-------").append(brWheel).append(" <font color=\"#FACC15\"><b>▓▓</b></font>\n");
-        } else {
-            sb.append("  <font color=\"#FACC15\"><b>▓▓</b></font> ").append(leftWheel).append("┌────────┐").append(rightWheel).append(" <font color=\"#FACC15\"><b>▓▓</b></font>\n");
-            sb.append("  └──│        │──┘\n");
-            sb.append(String.format("     │ <font color=\"%s\"><b>%s</b></font>  <font color=\"%s\"><b>%s</b></font> │\n", intakeColor, intakeState, aimerColor, aimerState));
-            sb.append(String.format("     │ <font color=\"%s\"><b>%s</b></font>     │\n", flywheelColor, flywheelState));
-            sb.append("  <font color=\"#FACC15\"><b>▓▓</b></font> └────────┘ <font color=\"#FACC15\"><b>▓▓</b></font>\n");
-        }
-        return sb.toString();
-    }
-
-    /**
-     * Builds the side view of the robot.
-     * Shows intake, flywheel, and aimer from the side.
-     */
-    private String buildSideView(DriveTrain driveTrain, FlyWheel flyWheel, Intake intake, Aimer aimer) {
-        StringBuilder sb = new StringBuilder();
-        String intakeColor = intake != null && intake.enabled ? COLOR_OK : COLOR_MUTED;
-        String flywheelColor = flyWheel != null && flyWheel.isRunning() ? COLOR_FLYWHEEL : COLOR_MUTED;
-        String aimerColor = aimer != null ? (aimer.isAtLargeBallPosition() ? "#38BDF8" : "#FB923C") : COLOR_MUTED;
-        sb.append("        "); // keep the side view separated from the top-down view
-        sb.append(String.format("<font color=\"%s\"><b>●</b></font>", aimerColor));
-        sb.append("  <font color=\"#94A3B8\">━━━━━━━━━━━━━━━━━</font>\n");
-        sb.append("        ╭────────<font color=\"");
-        sb.append(flywheelColor);
-        sb.append("\"><b>◉</b></font>────────╮\n");
-        sb.append(String.format("        │   <font color=\"%s\"><b>●</b></font>   <font color=\"%s\"><b>●●</b></font>    │\n", aimerColor, flywheelColor));
-        sb.append(String.format("  <font color=\"%s\"><b>●</b></font>─────┘", intakeColor));
-        sb.append("              └─────\n");
-        sb.append("  └──────────────────────┘\n");
-        return sb.toString();
-    }
-
-    /**
-     * Returns a visual indicator for wheel power.
-     * ◉ = spinning forward, ◎ = spinning reverse, ○ = stopped
-     */
-    private String getWheelIndicator(double power) {
-        if (power > 0.1) {
-            return "<font color=\"" + COLOR_OK + "\">◉</font>";
-        } else if (power < -0.1) {
-            return "<font color=\"" + COLOR_ERROR + "\">◎</font>";
-        } else {
-            return "<font color=\"" + COLOR_MUTED + "\">○</font>";
-        }
+        return text.replace("&", "&")
+                .replace("<", "<")
+                .replace(">", ">");
     }
 
     /**

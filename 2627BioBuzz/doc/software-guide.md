@@ -1,0 +1,466 @@
+# BIOBUZZ Software Guide
+
+This guide is for new team members and for developers working deeper in the
+FTC Robot Controller code. It describes the code currently in this repository;
+some mechanisms and autonomous features depend on hardware or configuration
+that is not enabled by default.
+
+## Contents
+
+- [1. The basics](#1-the-basics)
+- [2. Build and deploy](#2-build-and-deploy)
+- [3. Project map](#3-project-map)
+- [4. Hardware configuration](#4-hardware-configuration)
+- [5. Runtime architecture](#5-runtime-architecture)
+- [6. OpModes and robot behavior](#6-opmodes-and-robot-behavior)
+- [7. Drive modes, odometry, and field coordinates](#7-drive-modes-odometry-and-field-coordinates)
+- [8. Safety, faults, and telemetry](#8-safety-faults-and-telemetry)
+- [9. Making and validating changes](#9-making-and-validating-changes)
+- [10. Troubleshooting](#10-troubleshooting)
+- [11. Reference links](#11-reference-links)
+
+## 1. The basics
+
+FTC (FIRST Tech Challenge) robot code runs as an Android app on the Robot
+Controller device, usually a Control Hub. The Driver Station connects to that
+robot and lets the team select and start an **OpMode**. An OpMode is one
+specific operating program: for example, driver-controlled **TeleOp**,
+**Autonomous**, or a sensor test.
+
+This repository is an Android Studio / Gradle project. The FTC SDK provides
+the app framework, hardware APIs, Driver Station connection, and vision
+libraries. Team-specific Java code lives in the `TeamCode` module. Code that
+uses a device asks the SDK for the matching device from the active
+`hardwareMap`; the name and device type must match the Robot Configuration
+created on the Control Hub.
+
+Before making a change:
+
+1. Read the relevant OpMode and subsystem before changing code.
+2. Check the hardware names in `HardwareNames` against the Robot Configuration.
+3. Use a secured robot for first motor, servo, and drive tests.
+4. Change one tuning variable at a time and record the result.
+5. Test the actual selected OpMode and drive mode; compiling alone cannot
+   validate wiring, directions, or field calibration.
+
+For the gamepad layout, operating controls, and coordinate convention, see
+[`driverinfo.md`](../driverinfo.md).
+
+## 2. Build and deploy
+
+### Requirements
+
+- Android Studio **Narwhal 3 Feature Drop or later** is specified by the FTC
+  SDK README in this repository.
+- Java sources use Java 8 language compatibility, as configured in
+  [`build.common.gradle`](../build.common.gradle).
+- The root Gradle wrapper is the project build entry point. Use the wrapper
+  rather than installing a different Gradle version globally.
+
+### Open and build
+
+1. Clone or download this repository (not the upstream SDK repository).
+2. Open the repository root in Android Studio and allow Gradle sync to finish.
+3. Build the TeamCode app from a terminal:
+
+   ```powershell
+   .\gradlew.bat :TeamCode:assembleDebug
+   ```
+
+   On macOS/Linux, the equivalent wrapper command is `./gradlew
+   :TeamCode:assembleDebug`.
+
+The app's dependencies are defined in
+[`build.dependencies.gradle`](../build.dependencies.gradle); the current
+FTC SDK dependencies are version `12.0.0`. Team-specific Android
+configuration is in [`TeamCode/build.gradle`](../TeamCode/build.gradle).
+
+For deployment, select the FTC Robot Controller run configuration in Android
+Studio and connect the Control Hub as required by the FTC SDK workflow. After
+installation, use the Driver Station to select the OpMode and press Init,
+then Start. Always verify that the displayed OpMode is the intended one.
+
+## 3. Project map
+
+```text
+.
+├── FtcRobotController/    FTC Robot Controller app and SDK integration
+├── TeamCode/
+│   └── src/main/java/org/firstinspires/ftc/teamcode/
+│       ├── config/        Hardware names and tunable robot constants
+│       ├── opmodes/       Registered TeleOp and Autonomous entry points
+│       ├── robot/         Hardware aggregate, subsystems, odometry, debug UI
+│       └── util/          Shared safety, timing, PID, motor, button helpers
+├── doc/                   Team documentation and media
+├── gradle/                Gradle wrapper files
+└── README.md              SDK getting-started text and release notes
+```
+
+### Main files and ownership
+
+| Area | Responsibility |
+| --- | --- |
+| [`HardwareNames.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/HardwareNames.java) | Exact Robot Configuration device names and device roles. |
+| [`RobotConstants.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/RobotConstants.java) | Drive feature flags, tuning values, fault thresholds, field poses, color thresholds, and E-stop options. |
+| [`RobotHardware.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/RobotHardware.java) | Creates subsystems and calls each subsystem's update once per cycle. |
+| [`DriveTrain.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/subsystems/DriveTrain.java) | Tank and mecanum motor control, ramping, fault reporting, and waypoint drive logic. |
+| [`Intake.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/subsystems/Intake.java) | Intake state machine, jam recovery, and fault reporting. |
+| [`FlyWheel.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/subsystems/FlyWheel.java) | Flywheel velocity PID control and fault/E-stop handling. |
+| [`Aimer.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/subsystems/Aimer.java) | Servo position selection and color-based ball-size detection. |
+| [`TwoWheelOdometry.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/odometry/TwoWheelOdometry.java) | Pose estimate from two encoder pods and the Control Hub IMU. |
+| [`RobotMonitor.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/debug/RobotMonitor.java) | Shared OpMode initialization, E-stop polling, and Driver Station telemetry. |
+| [`TelemetryServer.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/debug/TelemetryServer.java) | Optional live JSON telemetry server used by development tools. |
+
+## 4. Hardware configuration
+
+Device strings in `HardwareNames` must match the configured names exactly,
+including capitalization. A missing or wrongly typed hardware device normally
+causes initialization to fail when `hardwareMap.get(...)` runs.
+
+### Devices used by the current two-motor configuration
+
+The default drive mode is tank (`MECANUM_ODO_INSTALLED = false`). The shared
+`RobotHardware.init()` creates all four subsystems, so configure all of these
+devices for the standard team OpModes:
+
+| Robot Configuration name | Expected type | Purpose |
+| --- | --- | --- |
+| `LeftDriveMotor` | DC motor | Left side of current tank drive. |
+| `RightDriveMotor` | DC motor | Right side of current tank drive. |
+| `IntakeMotor` | DC motor | Intake mechanism. |
+| `FlyWheelMotor` | DC motor | Flywheel. |
+| `AimerServo` | Servo | Ball guide / aimer position. |
+| `ColorSensor` | Color sensor | Ball color and approximate size detection. |
+
+The Control Hub voltage sensor is read when available. Team code reads the
+default hub IMU name `imu` only when the mecanum/odometry mode is constructed.
+
+### Additional devices for mecanum and odometry
+
+Set `MECANUM_ODO_INSTALLED` to `true` only after configuring and physically
+checking this additional hardware:
+
+| Robot Configuration name | Purpose |
+| --- | --- |
+| `FrontLeftDriveMotor` | Front-left mecanum wheel. |
+| `FrontRightDriveMotor` | Front-right mecanum wheel. |
+| `BackLeftDriveMotor` | Back-left mecanum wheel. |
+| `BackRightDriveMotor` | Back-right mecanum wheel. |
+| `OdoForward` | Forward-aligned odometry encoder pod. |
+| `OdoStrafe` | Strafe-aligned odometry encoder pod. |
+| `imu` | Control Hub built-in IMU. |
+
+The mecanum motor direction booleans and IMU mounting orientation are also in
+`RobotConstants`. Direction flags must be verified on the assembled robot.
+When motor encoders are not wired, keep
+`MECANUM_MOTORS_HAVE_ENCODERS` false; odometry still uses the two separate
+tracking pods.
+
+Use [`HardwareNames.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/HardwareNames.java)
+and [`RobotConstants.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/RobotConstants.java)
+as the authoritative sources. Do not copy port or hub assignments from an old
+comment: those assignments depend on the physical wiring and active Robot
+Configuration.
+
+### Configuration and calibration checklist
+
+1. Confirm each configured device's type and name.
+2. With wheels lifted, test each motor direction at low power and confirm
+   neutral power brakes as intended.
+3. Set and test the servo endpoints without binding the mechanism.
+4. Compare color sensor readings under actual lighting; tune hue,
+   saturation, and value thresholds if needed.
+5. For odometry, set wheel diameter, ticks per revolution, direction signs,
+   pod offsets, and IMU orientation from measured hardware.
+6. Only enable mecanum + odometry after all required devices are present and
+   each direction/scale is validated.
+
+## 5. Runtime architecture
+
+### OpMode lifecycle
+
+Most team modes use `LinearOpMode`. Their lifecycle is broadly:
+
+1. **Initialize:** map devices, create subsystems, clear stale safety state,
+   and show a waiting status.
+2. **Wait:** `waitForStart()` leaves hardware initialized while the Driver
+   Station operator prepares the match.
+3. **Run:** while active, read controls or perform the autonomous step, update
+   subsystem state, and publish telemetry.
+4. **Stop:** stop motors and mark telemetry as stopped when the OpMode exits.
+
+`DriverControlled` is the shared TeleOp behavior. The alliance-specific
+`TeleOp...` launcher classes select alliance and starting-position labels, then
+delegate to that implementation. The actual controls are documented in
+[`driverinfo.md`](../driverinfo.md).
+
+### One-loop update path
+
+The normal TeleOp loop works roughly like this:
+
+```text
+DriverControlled loop
+  ├─ update ButtonUtils edge state
+  ├─ poll global E-stop gestures
+  ├─ if not globally stopped: apply drive and mechanism inputs
+  └─ RobotMonitor.update()
+       ├─ RobotHardware.updateAll()
+       │    ├─ Aimer.update()
+       │    ├─ DriveTrain.update()
+       │    ├─ FlyWheel.update()
+       │    └─ Intake.update()
+       ├─ publish motor errors and E-stop state
+       └─ render Driver Station telemetry
+```
+
+Keep subsystem `update()` methods non-blocking and call them regularly. Time
+delays inside a loop can prevent timely input, safety, and control updates.
+Use the existing non-blocking wait helper for timed autonomous intervals.
+
+### Subsystem responsibilities
+
+- **DriveTrain:** receives target motor powers; applies speed scaling,
+  acceleration/deceleration ramping, braking, and fault detection. In mecanum
+  mode it also updates odometry and can execute waypoint commands.
+- **Intake:** transitions among `STOPPED`, `IDLE`, `NORMAL`, `SUPER`, and
+  `REVERSE`. It detects stalls/jams, tries automatic recovery, and may latch
+  an E-stop if recovery or motor checks fail.
+- **FlyWheel:** compares measured encoder velocity to a target, calculates
+  output with the shared PID controller, and reports faults. The target and
+  PIDF gains are in `RobotConstants` unless adjusted by the live tuner.
+- **Aimer:** reads RGB, converts it to HSV, classifies configured colors, and
+  optionally selects a servo target. This is a guide-position feature, not a
+  complete game-piece rejection or shooting interlock.
+
+### Intake state machine
+
+When enabled, the intake state machine uses `IDLE`, `NORMAL`, `SUPER`,
+`REVERSE`, and `STOPPED`. In `IDLE` it applies a small configured holding
+power and watches encoder speed; activity moves it to `NORMAL`. A detected
+low-speed stall starts a reverse recovery, then the code retries at `SUPER`
+power. If the retry still stalls, the intake stops and can latch its automatic
+E-stop. State timing and speed thresholds live in `RobotConstants`;
+`triggerReverse()` is the driver's manual short reverse action. Check the
+actual mechanism before increasing power or changing recovery timings.
+
+### Shared utilities
+
+| Class | Purpose and contract |
+| --- | --- |
+| [`ButtonUtils.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/util/ButtonUtils.java) | Converts a gamepad into one-shot button presses. Call `update()` once each loop before checking `pressed()`; held inputs otherwise report only once until released. |
+| [`EmergencyStop.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/util/EmergencyStop.java) | Stores global and per-subsystem stop latches and the configured hold gestures. |
+| [`MotorFaultDetector.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/util/MotorFaultDetector.java) | Samples a motor's power, position, speed, current (when supported), and optional PID status to classify faults. |
+| [`MotorError.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/util/MotorError.java) | Shared fault types, severity levels, and immutable diagnostic reports. |
+| [`MotorErrorTracker.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/util/MotorErrorTracker.java) | Registers fault sources and provides the aggregate active motor errors used by telemetry. |
+| [`MotorUtils.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/util/MotorUtils.java) | Gets encoder velocity in ticks/second (built-in for `DcMotorEx`; position-delta estimate otherwise) and resets its per-motor samples. |
+| [`PIDController.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/util/PIDController.java) | Bounded PIDF controller with output saturation tracking, optional continuous input, derivative on measurement, and integral limiting. |
+| [`NonBlockingWait.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/util/NonBlockingWait.java) | Pollable timer for autonomous steps. `isDone()` returns true once per started interval; it does not sleep or stop the OpMode loop. |
+
+`FlyWheel` uses `PIDController.calculate(targetSpeed, measuredSpeed)` with
+velocity in encoder ticks per second. PID output is bounded and status is fed
+to the motor fault detector. The controller's feedforward term is `kF *
+target` unless a custom velocity feedforward is configured. For tuning,
+change one gain at a time, watch target and measured speed, and keep the
+mechanism secured.
+
+## 6. OpModes and robot behavior
+
+OpModes are registered with FTC annotations such as `@TeleOp` and
+`@Autonomous`. The annotation's `name` is the entry shown to the driver on the
+Driver Station. Each launcher should be small; share common behavior in a base
+class rather than copying the complete control loop.
+
+### TeleOp modes
+
+- **Driver Controlled:** shared implementation in
+  `opmodes/teleop/DriverControlled.java`.
+- **TeleOp - Blue/Red Start Pos 1/2/3/Unk:** thin launchers extending
+  `TeleOpLauncher`; they set the alliance color and position label, then use
+  the shared driver logic.
+- **Testing:** a separate test OpMode; read it before enabling or using it.
+
+The current drive-mode flag is false, so standard TeleOp uses the two-motor
+tank path. The alternate mecanum path is already represented in code, but
+requires the extra hardware and flag change described above.
+
+### Autonomous modes
+
+- **Auto - Blue/Red Start Pos 1/2/3/Unk:** launchers extending
+  `AutoLauncher`. The base routine sets an assumed start pose and attempts to
+  drive to the alliance hive cell, field center, then alliance flower.
+- **Auto Leave:** a simple timed routine that drives forward at configured
+  low power, waits, then reverses for the same duration. It does not use
+  odometry to stop at a field coordinate.
+- **Vision Op Mode:** initializes an AprilTag processor and reports the
+  detection count; it is a vision demonstration, not a field-driving routine.
+
+**Important readiness note:** the `AutoLauncher` waypoint routine requires
+`MECANUM_ODO_INSTALLED = true` and a valid two-wheel odometry/IMU setup. With
+the current default value `false`, `DriveTrain` does not initialize odometry
+or auto-drive controllers, so these launcher routines cannot execute their
+waypoint navigation. Do not select them for a match until the mode and
+hardware have been enabled and tested. `Auto Leave` uses timed tank-style
+commands and does not have this waypoint requirement.
+
+The default `AutoLauncher` sample route only navigates to waypoints; it does
+not implement all scoring actions. Waypoint arrays, obstacle estimates, and
+PID tuning values are configuration inputs, not evidence that a path has been
+field-validated.
+
+## 7. Drive modes, odometry, and field coordinates
+
+### Tank drive
+
+When `MECANUM_ODO_INSTALLED` is false, only the configured left and right
+drive motors are mapped. The driver loop sends left-stick Y to the left side
+and right-stick Y to the right side. The source reverses the left motor
+direction in software; confirm forward motion on the physical robot.
+
+### Mecanum drive
+
+When enabled, the four wheel powers are calculated from forward, strafe, and
+turn inputs, normalized to avoid exceeding motor power bounds, scaled by the
+selected speed multiplier, and ramped in `DriveTrain.update()`. Positive
+strafe/turn signs follow the current `DriveTrain` documentation and should be
+checked by lifting the robot before the first test.
+
+Acceleration, deceleration, wheel reverse flags, and drive fault thresholds
+are in `RobotConstants`. `setSpeedMultiplier()` affects subsequent target
+powers; the driver fast/slow buttons select 1.0 and 0.5 respectively.
+
+### Odometry and coordinate frames
+
+`TwoWheelOdometry` uses a forward encoder pod, a strafe encoder pod, and IMU
+yaw. It converts encoder deltas to inches, compensates for configured pod
+mount offsets during turns, and integrates displacement into the field pose.
+`resetPose()` resets the estimate to `(0, 0, 0°)`; it does not physically move
+the robot or establish its field starting location.
+
+Field convention used by `RobotConstants`:
+
+- Origin: field center.
+- `+X`: toward the Blue alliance wall; `-X`: toward the Red alliance wall.
+- `+Y`: toward the far wall; `-Y`: toward the audience wall.
+- Heading: `0°` along `+X`; positive counter-clockwise.
+- Units: inches for position and degrees for headings in waypoint arrays.
+
+`AutoLauncher` initializes odometry to a configured starting pose before
+starting the routine. This is an assumption based on the selected launcher,
+not an absolute localization measurement. Confirm placement, pod geometry,
+encoder signs, IMU orientation, and drift experimentally.
+
+### Waypoint drive
+
+`DriveTrain` exposes waypoint and path helpers. Its auto-drive update loop
+uses configured position and heading controllers, advances when tolerances
+are met, and reports results such as timeout, E-stop, odometry fault, or
+obstacle detection. Call `updateAutoDrive()` repeatedly while active and
+continue updating robot subsystems and monitoring stops. Current waypoint,
+timeouts, gains, tolerances, speed caps, and odometry-fault timing are
+configured in `RobotConstants`.
+
+The auto-drive result enum includes `SUCCESS`, `WAYPOINT_UNREACHABLE`,
+`E_STOP_TRIGGERED`, `TIMEOUT`, `ODOMETRY_FAULT`, and `OBSTACLE_DETECTED`.
+Check both the result and `getLastAutoDriveError()` when a move fails. A
+waypoint is a target pose `(x, y, heading)`; it is not automatically a
+collision-free path. Validate route geometry and obstacle assumptions on the
+real field at safe speed.
+
+## 8. Safety, faults, and telemetry
+
+### E-stop layers
+
+`EmergencyStop` is a singleton that stores a global latch and independent
+subsystem latches.
+
+- Global E-stop gesture: both triggers above the configured threshold for the
+  configured hold duration on either gamepad.
+- Global reset gesture: hold BACK/SHARE for the configured duration on either
+  gamepad; this clears the global and all subsystem latches.
+- Automatic subsystem stops can isolate the intake, flywheel, or drivetrain.
+  Their causes and enable flags are configured in `RobotConstants`.
+- `RobotMonitor.init()` clears the in-memory latches at OpMode initialization.
+
+The global stop is enforced by `RobotMonitor` and commands the drive,
+flywheel, and intake motors off. A software stop is not a substitute for the
+robot's physical power disconnect or competition safety procedures.
+
+### Motor diagnostics
+
+`MotorFaultDetector` tracks enabled checks such as no encoder movement while
+powered, stall/low speed, sustained overcurrent (when the motor supports
+current reporting), and reversed encoder polarity. The subsystem selects
+threshold presets and decides which faults should trigger an automatic stop.
+`MotorErrorTracker` collects active diagnostics; `MotorError` provides their
+shared representation. Encoder-dependent checks can be disabled for motors
+without encoder wiring.
+
+When debugging, read the reported subsystem, motor name, fault label, and
+reason first. Then inspect wiring, motor direction, encoder connection,
+mechanical binding, battery voltage, and the relevant threshold. Do not
+silence a fault by raising limits until the mechanical cause is understood.
+
+### Driver Station telemetry and live dashboard
+
+`DriverStationTelemetry` renders robot state, battery, motor status, current
+task, and subsystem information on the Driver Station. OpModes using
+`RobotMonitor` should call its `init()`, `start()`, `update()`, and `stop()`
+at the corresponding lifecycle points.
+
+`RobotHardware.init()` starts `TelemetryServer` on port 8000. It publishes
+runtime, battery voltage, gamepad state, subsystem values, pose, PID samples,
+and E-stop/fault state for development tools. It has a master disable flag
+`DISABLE_TELEMETRY`. The server is diagnostic tooling; a failed connection
+does not imply the robot-control loop failed. The server source currently
+documents basic HTTP endpoints in
+[`TelemetryServer.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/debug/TelemetryServer.java).
+
+## 9. Making and validating changes
+
+### Where to make common changes
+
+| Change | Start here |
+| --- | --- |
+| Rename a configured motor/sensor | `HardwareNames.java`, then update the Control Hub Robot Configuration to match. |
+| Change a threshold, speed, PID gain, pose, or feature flag | `RobotConstants.java`. |
+| Change gamepad actions | `DriverControlled.java`; update [`driverinfo.md`](../driverinfo.md) in the same change. |
+| Change subsystem behavior | The corresponding class in `robot/subsystems/`; preserve the per-loop `update()` contract. |
+| Change an autonomous route | `AutoLauncher` or the specific autonomous OpMode; confirm mecanum/odometry readiness first. |
+| Add a registered OpMode | Add a Java class under `opmodes/` with the correct FTC annotation and a unique visible name. |
+| Change status and fault display | `RobotMonitor.java`, `DriverStationTelemetry.java`, or the subsystem's telemetry reporting. |
+
+### Safe development workflow
+
+1. Make a focused change and review the complete diff.
+2. Build the TeamCode app with `.\gradlew.bat :TeamCode:assembleDebug`.
+3. If Java logic changed, test on a secured robot with the relevant OpMode.
+4. Confirm stop behavior, E-stop behavior, hardware directions, telemetry, and
+   the intended alliance/mode.
+5. Update these docs when hardware names, controls, drive mode, field
+   assumptions, or match behavior change.
+
+The repository does not currently describe a dedicated automated unit-test
+suite for the team module. A successful build verifies compilation, not
+physical correctness or autonomous readiness.
+
+## 10. Troubleshooting
+
+| Symptom | Checks |
+| --- | --- |
+| OpMode missing from Driver Station list | Confirm it compiles, has `@TeleOp` or `@Autonomous`, is not disabled, and the updated Robot Controller app is installed. |
+| Error during OpMode initialization | Match each required `HardwareNames` string and expected device type to the active Robot Configuration. Check the mode-specific hardware list. |
+| Robot moves backward or turns unexpectedly | Lift the robot, verify motor directions, gamepad axis signs, and `MECANUM_REVERSE_*` flags. |
+| Mecanum TeleOp or waypoint auto cannot initialize/run | Confirm all four mecanum motor names, both odometry pod names, IMU orientation, encoder directions, and `MECANUM_ODO_INSTALLED = true`. |
+| Odometry drifts or moves on the wrong axis | Verify pod mounting/alignment, wheel diameter, ticks/revolution, sign constants, pod offsets, IMU mounting direction, and pose reset/start assumptions. |
+| Mechanism stays off after an error | Read Driver Station fault/E-stop telemetry. Hold SHARE/BACK to reset all latches, then use the mechanism toggle as described in [`driverinfo.md`](../driverinfo.md). |
+| PID target is not reached | Check encoder readings, motor direction, power limits, target units (ticks/second for flywheel), PID gains, and battery voltage. Test safely before tuning. |
+| Development dashboard unavailable | Confirm Control Hub network connectivity, port 8000, `DISABLE_TELEMETRY`, and whether another service occupies the port. Robot control should still be tested independently. |
+| AprilTag OpMode has no detections | Check camera availability/configuration, visibility, lighting, and the Driver Station telemetry count. This OpMode reports detections but does not navigate. |
+
+## 11. Reference links
+
+- [Driver controls and field reference](../driverinfo.md)
+- [FTC SDK getting started and release notes](../README.md)
+- [FTC documentation](https://ftc-docs.firstinspires.org/index.html)
+- [FTC Java SDK API reference](https://javadoc.io/doc/org.firstinspires.ftc)
+- [FTC community forum](https://ftc-community.firstinspires.org/)

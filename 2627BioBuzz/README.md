@@ -1,3 +1,19 @@
+## BIOBUZZ Team Code
+
+This repository contains the FTC Robot Controller project and the BIOBUZZ
+team's robot code in `TeamCode`. Start with the project documentation below:
+
+- [Software guide](doc/software-guide.md) — setup, project layout, hardware
+  configuration, robot architecture, autonomous behavior, debugging, and
+  development workflow.
+- [Driver controls and field reference](driverinfo.md) — gamepad bindings,
+  safety controls, mechanism behavior, field coordinates, and starting
+  positions.
+
+The remainder of this README includes the FTC SDK's getting-started material
+and release notes. The team-specific guide above describes this repository's
+code and hardware configuration.
+
 ## NOTICE
 
 This repository contains the public FTC SDK for the BIOBUZZ (2026-2027) competition season.

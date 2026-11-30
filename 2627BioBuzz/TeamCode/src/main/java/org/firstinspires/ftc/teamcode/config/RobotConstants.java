@@ -154,14 +154,14 @@ public class RobotConstants {
 
     /** Control Hub USB port orientation on the robot for the built-in IMU. */
     public static final RevHubOrientationOnRobot.UsbFacingDirection IMU_USB_FACING_DIRECTION =
-            RevHubOrientationOnRobot.UsbFacingDirection.FORWARD;
+            RevHubOrientationOnRobot.UsbFacingDirection.BACKWARD;
 
     // =========================================================================
     // FlyWheel Constants
     // =========================================================================
 
     /** Default target speed for the flywheel (encoder ticks per second). */
-    public static final double FLYWHEEL_DEFAULT_TARGET_SPEED = 200.0;
+    public static final double FLYWHEEL_DEFAULT_TARGET_SPEED = 1250.0;
 
     /** FlyWheel PID proportional gain. */
     public static final double FLYWHEEL_P = 0.0002;
@@ -365,7 +365,7 @@ public class RobotConstants {
     public static final double AIMER_POSITION_LARGE_BALLS = 0.3;
 
     /** Aimer servo position for small balls (yellow) - range 0.0 to 1.0. */
-    public static final double AIMER_POSITION_SMALL_BALLS = 0.7;
+    public static final double AIMER_POSITION_SMALL_BALLS = 0.5;
 
     /** Color sensor HSV hue range for BLUE balls (large) - approximate center 210. */
     public static final int COLOR_BLUE_HUE_MIN = 180;
@@ -432,4 +432,183 @@ public class RobotConstants {
 
     /** Auto E-Stop DriveTrain on wheel stall (keep false during matches for pushing/defense). */
     public static final boolean AUTO_ESTOP_DRIVETRAIN_ON_STALL = false;
+
+    // =========================================================================
+    // Field Dimensions & Obstacles (FTC 2026-27 BIOBUZZ Official Field)
+    // =========================================================================
+    // Field coordinate system (inches) - per FTC standard:
+    //   Origin (0,0) = Center of field (where 4 center tiles meet)
+    //   +X = Toward Blue alliance wall (left from audience perspective)
+    //   +Y = Toward far wall (away from audience)
+    //   Heading: 0° = +X (toward Blue), CCW positive
+    //   Tile grid: Columns A-F run Red→Blue, Rows 1-6 run far wall→audience
+    //   Each tile = 24" × 24", field = 144" × 144" inside perimeter walls
+
+    /** Field total width (Y-axis) in inches - inside perimeter walls. */
+    public static final double FIELD_WIDTH_INCHES = 144.0; // 12ft
+
+    /** Field total length (X-axis) in inches - inside perimeter walls. */
+    public static final double FIELD_LENGTH_INCHES = 144.0; // 12ft
+
+    /** Field perimeter wall height (inches) above tiles. */
+    public static final double FIELD_WALL_HEIGHT_INCHES = 11.7;
+
+    /** Field perimeter wall thickness buffer (inches) for collision. */
+    public static final double FIELD_WALL_BUFFER_INCHES = 6.0;
+
+    /** Robot radius for collision checking (inches) - 18" starting cube diagonal / 2 + margin. */
+    public static final double ROBOT_RADIUS_INCHES = 13.0;
+
+    /** Additional clearance around obstacles (inches). */
+    public static final double OBSTACLE_CLEARANCE_INCHES = 4.0;
+
+    /** Tile size in inches. */
+    public static final double TILE_SIZE_INCHES = 24.0;
+
+    /** Half field dimensions (center to wall). */
+    public static final double HALF_FIELD_LENGTH = FIELD_LENGTH_INCHES / 2.0; // 72.0
+    public static final double HALF_FIELD_WIDTH = FIELD_WIDTH_INCHES / 2.0; // 72.0
+
+    /** Starting positions for autonomous routines (X, Y, Heading in degrees).
+     *  These are the key named positions that can be easily called.
+     *  Format: {x, y, heading} where heading=0 is +X (toward Blue alliance).
+     *
+     *  BIOBUZZ Loading Zones (per Event Field Setup Guide):
+     *  - Red Loading Zone: Tile A5 (column A, row 5) = X = -60", Y = 48" (approx)
+     *  - Blue Loading Zone: Tile F2 (column F, row 2) = X = +60", Y = -24" (approx)
+     *  Loading zones are 11" deep × 24" wide, outside field perimeter
+     *  Robot starting configuration limited to 18" cube (R102)
+     */
+
+    // Blue Alliance Start Positions (near Blue loading zone, X > 0)
+    /** Blue - Start Position 1: Loading zone left (Tile F2 left edge). */
+    public static final double[] BLUE_START_POS_1 = {60.0, -30.0, 0.0};
+
+    /** Blue - Start Position 2: Loading zone center (Tile F2 center). */
+    public static final double[] BLUE_START_POS_2 = {60.0, -12.0, 0.0};
+
+    /** Blue - Start Position 3: Loading zone right (Tile F2 right edge). */
+    public static final double[] BLUE_START_POS_3 = {60.0, 6.0, 0.0};
+
+    /** Blue - Start Position Unknown: Generic safe start in loading zone. */
+    public static final double[] BLUE_START_POS_UNK = {54.0, -12.0, 0.0};
+
+    // Red Alliance Start Positions (near Red loading zone, X < 0)
+    /** Red - Start Position 1: Loading zone left (Tile A5 left edge). */
+    public static final double[] RED_START_POS_1 = {-60.0, 42.0, 180.0};
+
+    /** Red - Start Position 2: Loading zone center (Tile A5 center). */
+    public static final double[] RED_START_POS_2 = {-60.0, 60.0, 180.0};
+
+    /** Red - Start Position 3: Loading zone right (Tile A5 right edge). */
+    public static final double[] RED_START_POS_3 = {-60.0, 78.0, 180.0};
+
+    /** Red - Start Position Unknown: Generic safe start in loading zone. */
+    public static final double[] RED_START_POS_UNK = {-54.0, 60.0, 180.0};
+
+    // Key field waypoints (easily callable) - BIOBUZZ field elements
+    /** Field center (origin). */
+    public static final double[] FIELD_CENTER = {0.0, 0.0, 0.0};
+
+    /** Blue alliance wall center. */
+    public static final double[] BLUE_WALL_CENTER = {72.0, 0.0, 0.0};
+
+    /** Red alliance wall center. */
+    public static final double[] RED_WALL_CENTER = {-72.0, 0.0, 180.0};
+
+    /** Blue garden (far wall, right corner from blue perspective = Tile F6). */
+    public static final double[] BLUE_GARDEN = {60.0, 72.0, 90.0};
+
+    /** Red garden (far wall, left corner from red perspective = Tile A1). */
+    public static final double[] RED_GARDEN = {-60.0, -72.0, 270.0};
+
+    // Hive frame positions (center of field, slightly offset)
+    /** Hive frame center - pivots 25.5" apart, frame 49.46"×38.95", pivot height 43.95". */
+    public static final double[] HIVE_CENTER = {0.0, 0.0, 0.0};
+
+    /** Blue hive cell (audience side, starts up with blue nectar). */
+    public static final double[] BLUE_HIVE_CELL = {0.0, -15.4, 0.0};
+
+    /** Red hive cell (far side, starts up with red nectar). */
+    public static final double[] RED_HIVE_CELL = {0.0, 15.4, 180.0};
+
+    // Flower positions (centered on each wall, inset ~6.5")
+    /** Blue flower (on Blue alliance wall). */
+    public static final double[] BLUE_FLOWER = {65.5, 0.0, 0.0};
+
+    /** Red flower (on Red alliance wall). */
+    public static final double[] RED_FLOWER = {-65.5, 0.0, 180.0};
+
+    /** Audience wall flower (far wall, left side). */
+    public static final double[] AUDIENCE_FLOWER = {0.0, -65.5, 90.0};
+
+    /** Far wall flower (far wall, right side). */
+    public static final double[] FAR_WALL_FLOWER = {0.0, 65.5, 270.0};
+
+    // Loading zone centers (outside field perimeter)
+    /** Blue loading zone center (Tile F2). */
+    public static final double[] BLUE_LOADING_ZONE = {72.0 + 5.5, -12.0, 0.0};
+
+    /** Red loading zone center (Tile A5). */
+    public static final double[] RED_LOADING_ZONE = {-72.0 - 5.5, 60.0, 180.0};
+
+    // Obstacle definitions (static field elements) - Each: {centerX, centerY, radius}
+    /** Hive frame obstacle (center of field, large footprint 49.46"×38.95"). */
+    public static final double[] OBSTACLE_HIVE = {0.0, 0.0, 32.0};
+
+    /** Blue garden obstacle (Tile F6, 23"×2"). */
+    public static final double[] OBSTACLE_BLUE_GARDEN = {60.0, 72.0, 12.0};
+
+    /** Red garden obstacle (Tile A1, 23"×2"). */
+    public static final double[] OBSTACLE_RED_GARDEN = {-60.0, -72.0, 12.0};
+
+    /** Blue flower obstacle. */
+    public static final double[] OBSTACLE_BLUE_FLOWER = {65.5, 0.0, 6.0};
+
+    /** Red flower obstacle. */
+    public static final double[] OBSTACLE_RED_FLOWER = {-65.5, 0.0, 6.0};
+
+    /** Audience flower obstacle. */
+    public static final double[] OBSTACLE_AUDIENCE_FLOWER = {0.0, -65.5, 6.0};
+
+    /** Far wall flower obstacle. */
+    public static final double[] OBSTACLE_FAR_WALL_FLOWER = {0.0, 65.5, 6.0};
+
+    /** Field perimeter walls (treated as boundaries, not circular obstacles). */
+    // Wall boundaries handled separately in checkPathObstacle with FIELD_WALL_BUFFER_INCHES
+
+    // =========================================================================
+    // Odometry Auto-Drive Configuration
+    // =========================================================================
+
+    /** Maximum drive speed for auto-drive (0.0 to 1.0). */
+    public static final double AUTO_DRIVE_MAX_SPEED = 0.7;
+
+    /** Maximum turn speed for auto-drive (0.0 to 1.0). */
+    public static final double AUTO_TURN_MAX_SPEED = 0.5;
+
+    /** Position tolerance for reaching waypoint (inches). */
+    public static final double AUTO_DRIVE_POS_TOLERANCE_INCHES = 2.0;
+
+    /** Heading tolerance for reaching waypoint (degrees). */
+    public static final double AUTO_DRIVE_HEADING_TOLERANCE_DEGREES = 3.0;
+
+    /** PID gains for position control (X/Y). */
+    public static final double AUTO_DRIVE_POS_KP = 0.04;
+    public static final double AUTO_DRIVE_POS_KI = 0.001;
+    public static final double AUTO_DRIVE_POS_KD = 0.01;
+
+    /** PID gains for heading control. */
+    public static final double AUTO_DRIVE_HEADING_KP = 0.02;
+    public static final double AUTO_DRIVE_HEADING_KI = 0.0005;
+    public static final double AUTO_DRIVE_HEADING_KD = 0.005;
+
+    /** Maximum time to wait for a waypoint before timeout (ms). */
+    public static final long AUTO_DRIVE_WAYPOINT_TIMEOUT_MS = 8000;
+
+    /** Minimum speed to consider robot "moving" for fault detection (ticks/sec). */
+    public static final double AUTO_DRIVE_MIN_MOVE_SPEED = 50.0;
+
+    /** Time with no odometry change while motors powered before fault (ms). */
+    public static final long AUTO_DRIVE_ODOMETRY_FAULT_TIMEOUT_MS = 1000;
 }

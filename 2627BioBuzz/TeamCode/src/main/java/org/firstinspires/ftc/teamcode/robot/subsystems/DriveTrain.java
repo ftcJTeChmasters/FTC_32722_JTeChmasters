@@ -13,6 +13,10 @@ import org.firstinspires.ftc.teamcode.util.EmergencyStop;
 import org.firstinspires.ftc.teamcode.util.MotorErrorTracker;
 import org.firstinspires.ftc.teamcode.util.MotorFaultDetector;
 import org.firstinspires.ftc.teamcode.util.MotorUtils;
+import org.firstinspires.ftc.teamcode.util.PIDController;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * DriveTrain subsystem supporting both:
@@ -533,5 +537,539 @@ public class DriveTrain {
         server.setSubsystemTelemetry("driveTrain", "leftEncoderFault", isLeftEncoderFault());
         server.setSubsystemTelemetry("driveTrain", "rightEncoderFault", isRightEncoderFault());
         server.setSubsystemTelemetry("driveTrain", "eStopped", isEStopped());
+    }
+
+    // =========================================================================
+    // Odometry-Based Auto-Drive with Obstacle Avoidance
+    // =========================================================================
+
+    /**
+     * Auto-drive waypoint representing a target position and heading.
+     */
+    public static class Waypoint {
+        public final double x, y, heading;
+        public final String name;
+
+        public Waypoint(double x, double y, double heading) {
+            this(x, y, heading, String.format("WP(%.0f,%.0f,%.0f°)", x, y, heading));
+        }
+
+        public Waypoint(double x, double y, double heading, String name) {
+            this.x = x;
+            this.y = y;
+            this.heading = heading;
+            this.name = name;
+        }
+
+        public static Waypoint fromArray(double[] arr, String name) {
+            if (arr == null || arr.length < 3) return null;
+            return new Waypoint(arr[0], arr[1], arr[2], name);
+        }
+
+        public static Waypoint fromArray(double[] arr) {
+            return fromArray(arr, null);
+        }
+    }
+
+    /**
+     * Result of an auto-drive operation.
+     */
+    public enum AutoDriveResult {
+        SUCCESS,
+        TIMEOUT,
+        OBSTACLE_DETECTED,
+        ODOMETRY_FAULT,
+        E_STOP_TRIGGERED,
+        WAYPOINT_UNREACHABLE
+    }
+
+    // Auto-drive state
+    private PIDController posXController;
+    private PIDController posYController;
+    private PIDController headingController;
+    private List<Waypoint> currentPath = new ArrayList<>();
+    private int currentWaypointIndex = 0;
+    private long waypointStartTime = 0;
+    private double lastOdometryX = 0, lastOdometryY = 0;
+    private long lastOdometryChangeTime = 0;
+    private boolean autoDriveActive = false;
+    private AutoDriveResult lastResult = AutoDriveResult.SUCCESS;
+    private String lastErrorMessage = "";
+
+    /**
+     * Initializes the auto-drive controllers. Call once after robot initialization.
+     */
+    public void initAutoDrive() {
+        if (!mecanumInstalled || odometry == null) return;
+
+        posXController = new PIDController(
+                RobotConstants.AUTO_DRIVE_POS_KP,
+                RobotConstants.AUTO_DRIVE_POS_KI,
+                RobotConstants.AUTO_DRIVE_POS_KD,
+                0.0
+        );
+        posXController.setOutputBounds(-RobotConstants.AUTO_DRIVE_MAX_SPEED, RobotConstants.AUTO_DRIVE_MAX_SPEED);
+        posXController.setIntegralLimit(0.5);
+
+        posYController = new PIDController(
+                RobotConstants.AUTO_DRIVE_POS_KP,
+                RobotConstants.AUTO_DRIVE_POS_KI,
+                RobotConstants.AUTO_DRIVE_POS_KD,
+                0.0
+        );
+        posYController.setOutputBounds(-RobotConstants.AUTO_DRIVE_MAX_SPEED, RobotConstants.AUTO_DRIVE_MAX_SPEED);
+        posYController.setIntegralLimit(0.5);
+
+        headingController = new PIDController(
+                RobotConstants.AUTO_DRIVE_HEADING_KP,
+                RobotConstants.AUTO_DRIVE_HEADING_KI,
+                RobotConstants.AUTO_DRIVE_HEADING_KD,
+                0.0
+        );
+        headingController.setOutputBounds(-RobotConstants.AUTO_TURN_MAX_SPEED, RobotConstants.AUTO_TURN_MAX_SPEED);
+        headingController.setIntegralLimit(0.3);
+        headingController.setContinuousInput(-180, 180);
+    }
+
+    /**
+     * Starts driving to a single waypoint using odometry.
+     *
+     * @param targetX      target X position in inches
+     * @param targetY      target Y position in inches
+     * @param targetHeading target heading in degrees
+     * @return true if auto-drive started, false if not available
+     */
+    public boolean driveTo(double targetX, double targetY, double targetHeading) {
+        return driveTo(new Waypoint(targetX, targetY, targetHeading));
+    }
+
+    /**
+     * Starts driving to a waypoint using odometry.
+     *
+     * @param waypoint the target waypoint
+     * @return true if auto-drive started, false if not available
+     */
+    public boolean driveTo(Waypoint waypoint) {
+        if (!mecanumInstalled || odometry == null || posXController == null) {
+            lastResult = AutoDriveResult.WAYPOINT_UNREACHABLE;
+            lastErrorMessage = "Mecanum+Odometry not installed or not initialized";
+            return false;
+        }
+        if (isEStopped()) {
+            lastResult = AutoDriveResult.E_STOP_TRIGGERED;
+            lastErrorMessage = "Drivetrain E-Stopped";
+            return false;
+        }
+
+        currentPath.clear();
+        currentPath.add(waypoint);
+        currentWaypointIndex = 0;
+        waypointStartTime = System.currentTimeMillis();
+        lastOdometryX = odometry.getXInches();
+        lastOdometryY = odometry.getYInches();
+        lastOdometryChangeTime = System.currentTimeMillis();
+
+        posXController.reset();
+        posYController.reset();
+        headingController.reset();
+        autoDriveActive = true;
+        lastResult = AutoDriveResult.SUCCESS;
+        lastErrorMessage = "";
+
+        return true;
+    }
+
+    /**
+     * Starts driving through a sequence of waypoints.
+     *
+     * @param waypoints list of waypoints to follow in order
+     * @return true if auto-drive started, false if not available
+     */
+    public boolean driveThrough(List<Waypoint> waypoints) {
+        if (!mecanumInstalled || odometry == null || posXController == null) {
+            lastResult = AutoDriveResult.WAYPOINT_UNREACHABLE;
+            lastErrorMessage = "Mecanum+Odometry not installed or not initialized";
+            return false;
+        }
+        if (isEStopped()) {
+            lastResult = AutoDriveResult.E_STOP_TRIGGERED;
+            lastErrorMessage = "Drivetrain E-Stopped";
+            return false;
+        }
+        if (waypoints == null || waypoints.isEmpty()) {
+            lastResult = AutoDriveResult.WAYPOINT_UNREACHABLE;
+            lastErrorMessage = "Empty waypoint list";
+            return false;
+        }
+
+        currentPath = new ArrayList<>(waypoints);
+        currentWaypointIndex = 0;
+        waypointStartTime = System.currentTimeMillis();
+        lastOdometryX = odometry.getXInches();
+        lastOdometryY = odometry.getYInches();
+        lastOdometryChangeTime = System.currentTimeMillis();
+
+        posXController.reset();
+        posYController.reset();
+        headingController.reset();
+        autoDriveActive = true;
+        lastResult = AutoDriveResult.SUCCESS;
+        lastErrorMessage = "";
+
+        return true;
+    }
+
+    /**
+     * Stops the current auto-drive operation.
+     */
+    public void stopAutoDrive() {
+        autoDriveActive = false;
+        currentPath.clear();
+        currentWaypointIndex = 0;
+        stop();
+    }
+
+    /**
+     * Updates the auto-drive control loop. Call once per OpMode loop.
+     * Handles waypoint following, obstacle avoidance, and fault detection.
+     *
+     * @return true if auto-drive is still active, false if completed or failed
+     */
+    public boolean updateAutoDrive() {
+        if (!autoDriveActive || !mecanumInstalled || odometry == null) {
+            return false;
+        }
+
+        // Check E-Stop
+        if (isEStopped()) {
+            lastResult = AutoDriveResult.E_STOP_TRIGGERED;
+            lastErrorMessage = "E-Stop triggered during auto-drive";
+            stopAutoDrive();
+            return false;
+        }
+
+        // Check waypoint timeout
+        if (System.currentTimeMillis() - waypointStartTime > RobotConstants.AUTO_DRIVE_WAYPOINT_TIMEOUT_MS) {
+            lastResult = AutoDriveResult.TIMEOUT;
+            lastErrorMessage = String.format("Timeout at waypoint %d (%s)",
+                    currentWaypointIndex,
+                    currentWaypointIndex < currentPath.size() ? currentPath.get(currentWaypointIndex).name : "unknown");
+            stopAutoDrive();
+            return false;
+        }
+
+        // Get current pose
+        double currentX = odometry.getXInches();
+        double currentY = odometry.getYInches();
+        double currentHeading = odometry.getHeadingDegrees();
+
+        // Check odometry fault (motors powered but no position change)
+        double distanceMoved = Math.hypot(currentX - lastOdometryX, currentY - lastOdometryY);
+        double motorPower = Math.max(
+                Math.abs(currentFrontLeftPower),
+                Math.max(Math.abs(currentFrontRightPower),
+                Math.max(Math.abs(currentBackLeftPower), Math.abs(currentBackRightPower)))
+        );
+
+        if (motorPower > 0.15 && distanceMoved < 0.1) { // Moving but no odometry change
+            if (System.currentTimeMillis() - lastOdometryChangeTime > RobotConstants.AUTO_DRIVE_ODOMETRY_FAULT_TIMEOUT_MS) {
+                lastResult = AutoDriveResult.ODOMETRY_FAULT;
+                lastErrorMessage = String.format("Odometry fault: motors powered (%.2f) but no position change for %dms",
+                        motorPower, RobotConstants.AUTO_DRIVE_ODOMETRY_FAULT_TIMEOUT_MS);
+                stopAutoDrive();
+                return false;
+            }
+        } else if (distanceMoved >= 0.1) {
+            lastOdometryX = currentX;
+            lastOdometryY = currentY;
+            lastOdometryChangeTime = System.currentTimeMillis();
+        }
+
+        // Get current waypoint
+        if (currentWaypointIndex >= currentPath.size()) {
+            // All waypoints reached
+            lastResult = AutoDriveResult.SUCCESS;
+            lastErrorMessage = "Path completed";
+            stopAutoDrive();
+            return false;
+        }
+
+        Waypoint target = currentPath.get(currentWaypointIndex);
+
+        // Check for obstacles on path to waypoint
+        if (checkPathObstacle(currentX, currentY, target.x, target.y)) {
+            lastResult = AutoDriveResult.OBSTACLE_DETECTED;
+            lastErrorMessage = String.format("Obstacle detected on path to waypoint %d (%s)",
+                    currentWaypointIndex, target.name);
+            stopAutoDrive();
+            return false;
+        }
+
+        // Calculate position errors
+        double errorX = target.x - currentX;
+        double errorY = target.y - currentY;
+        double distanceToTarget = Math.hypot(errorX, errorY);
+
+        // Calculate heading error (shortest angular distance)
+        double targetHeading = target.heading;
+        double headingError = normalizeAngle(targetHeading - currentHeading);
+
+        // Check if waypoint reached
+        if (distanceToTarget <= RobotConstants.AUTO_DRIVE_POS_TOLERANCE_INCHES
+                && Math.abs(headingError) <= RobotConstants.AUTO_DRIVE_HEADING_TOLERANCE_DEGREES) {
+            // Waypoint reached, advance to next
+            currentWaypointIndex++;
+            if (currentWaypointIndex >= currentPath.size()) {
+                // All waypoints completed
+                lastResult = AutoDriveResult.SUCCESS;
+                lastErrorMessage = "Path completed";
+                stopAutoDrive();
+                return false;
+            }
+            // Reset controllers for next waypoint
+            waypointStartTime = System.currentTimeMillis();
+            posXController.reset();
+            posYController.reset();
+            headingController.reset();
+            target = currentPath.get(currentWaypointIndex);
+            errorX = target.x - currentX;
+            errorY = target.y - currentY;
+            headingError = normalizeAngle(target.heading - currentHeading);
+        }
+
+        // Calculate PID outputs
+        double forwardOutput = posXController.calculate(target.x, currentX);
+        double strafeOutput = posYController.calculate(target.y, currentY);
+        double turnOutput = headingController.calculate(targetHeading, currentHeading);
+
+        // Apply field-centric correction: transform robot-frame outputs to field frame
+        double cosHeading = Math.cos(Math.toRadians(currentHeading));
+        double sinHeading = Math.sin(Math.toRadians(currentHeading));
+
+        // Robot-frame forward/strafe from field-frame PID outputs
+        double robotForward = forwardOutput * cosHeading + strafeOutput * sinHeading;
+        double robotStrafe = -forwardOutput * sinHeading + strafeOutput * cosHeading;
+
+        // Set mecanum powers
+        setMecanumPowers(robotForward, robotStrafe, turnOutput);
+
+        return true;
+    }
+
+    /**
+     * Checks if the straight-line path from (x1,y1) to (x2,y2) intersects any field obstacle.
+     *
+     * @param x1 start X
+     * @param y1 start Y
+     * @param x2 end X
+     * @param y2 end Y
+     * @return true if obstacle detected, false if clear
+     */
+    private boolean checkPathObstacle(double x1, double y1, double x2, double y2) {
+        double robotRadius = RobotConstants.ROBOT_RADIUS_INCHES + RobotConstants.OBSTACLE_CLEARANCE_INCHES;
+
+        // Check static obstacles (BIOBUZZ 2026-27 field elements)
+        double[][] obstacles = {
+                RobotConstants.OBSTACLE_HIVE,
+                RobotConstants.OBSTACLE_BLUE_GARDEN,
+                RobotConstants.OBSTACLE_RED_GARDEN,
+                RobotConstants.OBSTACLE_BLUE_FLOWER,
+                RobotConstants.OBSTACLE_RED_FLOWER,
+                RobotConstants.OBSTACLE_AUDIENCE_FLOWER,
+                RobotConstants.OBSTACLE_FAR_WALL_FLOWER
+        };
+
+        for (double[] obs : obstacles) {
+            double ox = obs[0], oy = obs[1], or = obs[2] + robotRadius;
+            if (lineCircleIntersection(x1, y1, x2, y2, ox, oy, or)) {
+                return true;
+            }
+        }
+
+        // Check field walls with buffer (field is centered at 0,0 with ±72" bounds)
+        double wallBuffer = RobotConstants.FIELD_WALL_BUFFER_INCHES + robotRadius;
+        double halfLength = RobotConstants.FIELD_LENGTH_INCHES / 2.0;
+        double halfWidth = RobotConstants.FIELD_WIDTH_INCHES / 2.0;
+        if (x1 - wallBuffer < -halfLength || x1 + wallBuffer > halfLength
+                || y1 - wallBuffer < -halfWidth || y1 + wallBuffer > halfWidth
+                || x2 - wallBuffer < -halfLength || x2 + wallBuffer > halfLength
+                || y2 - wallBuffer < -halfWidth || y2 + wallBuffer > halfWidth) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Checks if a line segment intersects a circle.
+     */
+    private boolean lineCircleIntersection(double x1, double y1, double x2, double y2,
+                                           double cx, double cy, double r) {
+        double dx = x2 - x1;
+        double dy = y2 - y1;
+        double fx = x1 - cx;
+        double fy = y1 - cy;
+
+        double a = dx * dx + dy * dy;
+        double b = 2 * (fx * dx + fy * dy);
+        double c = (fx * fx + fy * fy) - r * r;
+
+        double discriminant = b * b - 4 * a * c;
+        if (discriminant < 0) return false;
+
+        discriminant = Math.sqrt(discriminant);
+        double t1 = (-b - discriminant) / (2 * a);
+        double t2 = (-b + discriminant) / (2 * a);
+
+        return (t1 >= 0 && t1 <= 1) || (t2 >= 0 && t2 <= 1);
+    }
+
+    /**
+     * Normalizes angle to [-180, 180) degrees.
+     */
+    private static double normalizeAngle(double angle) {
+        while (angle <= -180) angle += 360;
+        while (angle > 180) angle -= 360;
+        return angle;
+    }
+
+    // ---- Key Point Auto-Drive Methods (Easily Callable) ----
+
+    /**
+     * Drives to the field center.
+     */
+    public boolean driveToFieldCenter() {
+        return driveTo(Waypoint.fromArray(RobotConstants.FIELD_CENTER, "FieldCenter"));
+    }
+
+    /**
+     * Drives to the blue alliance wall center.
+     */
+    public boolean driveToBlueWallCenter() {
+        return driveTo(Waypoint.fromArray(RobotConstants.BLUE_WALL_CENTER, "BlueWallCenter"));
+    }
+
+    /**
+     * Drives to the red alliance wall center.
+     */
+    public boolean driveToRedWallCenter() {
+        return driveTo(Waypoint.fromArray(RobotConstants.RED_WALL_CENTER, "RedWallCenter"));
+    }
+
+    /**
+     * Drives to the blue side wing.
+     */
+    public boolean driveToBlueWing() {
+        return driveTo(Waypoint.fromArray(RobotConstants.BLUE_WING, "BlueWing"));
+    }
+
+    /**
+     * Drives to the red side wing.
+     */
+    public boolean driveToRedWing() {
+        return driveTo(Waypoint.fromArray(RobotConstants.RED_WING, "RedWing"));
+    }
+
+    /**
+     * Drives to the blue submersible zone.
+     */
+    public boolean driveToBlueSubmersible() {
+        return driveTo(Waypoint.fromArray(RobotConstants.BLUE_SUBMERSIBLE, "BlueSubmersible"));
+    }
+
+    /**
+     * Drives to the red submersible zone.
+     */
+    public boolean driveToRedSubmersible() {
+        return driveTo(Waypoint.fromArray(RobotConstants.RED_SUBMERSIBLE, "RedSubmersible"));
+    }
+
+    /**
+     * Drives to the blue sample zone.
+     */
+    public boolean driveToBlueSampleZone() {
+        return driveTo(Waypoint.fromArray(RobotConstants.BLUE_SAMPLE_ZONE, "BlueSampleZone"));
+    }
+
+    /**
+     * Drives to the red sample zone.
+     */
+    public boolean driveToRedSampleZone() {
+        return driveTo(Waypoint.fromArray(RobotConstants.RED_SAMPLE_ZONE, "RedSampleZone"));
+    }
+
+    /**
+     * Drives to a blue alliance start position.
+     *
+     * @param position 1, 2, 3, or -1 for unknown
+     */
+    public boolean driveToBlueStartPos(int position) {
+        switch (position) {
+            case 1: return driveTo(Waypoint.fromArray(RobotConstants.BLUE_START_POS_1, "BlueStartPos1"));
+            case 2: return driveTo(Waypoint.fromArray(RobotConstants.BLUE_START_POS_2, "BlueStartPos2"));
+            case 3: return driveTo(Waypoint.fromArray(RobotConstants.BLUE_START_POS_3, "BlueStartPos3"));
+            default: return driveTo(Waypoint.fromArray(RobotConstants.BLUE_START_POS_UNK, "BlueStartPosUnk"));
+        }
+    }
+
+    /**
+     * Drives to a red alliance start position.
+     *
+     * @param position 1, 2, 3, or -1 for unknown
+     */
+    public boolean driveToRedStartPos(int position) {
+        switch (position) {
+            case 1: return driveTo(Waypoint.fromArray(RobotConstants.RED_START_POS_1, "RedStartPos1"));
+            case 2: return driveTo(Waypoint.fromArray(RobotConstants.RED_START_POS_2, "RedStartPos2"));
+            case 3: return driveTo(Waypoint.fromArray(RobotConstants.RED_START_POS_3, "RedStartPos3"));
+            default: return driveTo(Waypoint.fromArray(RobotConstants.RED_START_POS_UNK, "RedStartPosUnk"));
+        }
+    }
+
+    /**
+     * Creates a path through multiple key points.
+     * Example: driveThroughPath(Waypoint.fromArray(FIELD_CENTER), Waypoint.fromArray(BLUE_SUBMERSIBLE))
+     */
+    public boolean driveThroughPath(Waypoint... waypoints) {
+        List<Waypoint> list = new ArrayList<>();
+        for (Waypoint wp : waypoints) {
+            if (wp != null) list.add(wp);
+        }
+        return driveThrough(list);
+    }
+
+    // ---- Status Getters ----
+
+    /** Returns true if auto-drive is currently active. */
+    public boolean isAutoDriveActive() {
+        return autoDriveActive;
+    }
+
+    /** Returns the result of the last auto-drive operation. */
+    public AutoDriveResult getLastAutoDriveResult() {
+        return lastResult;
+    }
+
+    /** Returns the error message from the last auto-drive operation. */
+    public String getLastAutoDriveError() {
+        return lastErrorMessage;
+    }
+
+    /** Returns the current waypoint index being pursued. */
+    public int getCurrentWaypointIndex() {
+        return currentWaypointIndex;
+    }
+
+    /** Returns the total number of waypoints in the current path. */
+    public int getTotalWaypoints() {
+        return currentPath.size();
+    }
+
+    /** Returns the name of the current target waypoint. */
+    public String getCurrentWaypointName() {
+        if (currentWaypointIndex < currentPath.size()) {
+            return currentPath.get(currentWaypointIndex).name;
+        }
+        return "none";
     }
 }
