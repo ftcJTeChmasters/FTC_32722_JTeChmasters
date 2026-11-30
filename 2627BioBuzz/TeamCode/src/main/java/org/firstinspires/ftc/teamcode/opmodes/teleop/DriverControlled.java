@@ -57,6 +57,7 @@ public class DriverControlled extends LinearOpMode {
         monitor.start();
 
         while (opModeIsActive()) {
+            robot.updateAll();
             pad1.update();
 
             if (!monitor.pollEmergencyStop()) {

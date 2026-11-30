@@ -45,7 +45,7 @@ public class FlyWheel {
         MotorErrorTracker.getInstance().register(faultDetector);
 
         TelemetryServer.getInstance().setTargetedPidListener((target, proportional, integral, derivative, feedforward, setpoint) -> {
-            if (SUBSYSTEM_KEY.equals(target)) {
+            if ("SUBSYSTEM_KEY".equals(target)) {
                 pid.setPIDF(proportional, integral, derivative, feedforward);
                 if (setpoint != null) {
                     targetSpeed = setpoint;
