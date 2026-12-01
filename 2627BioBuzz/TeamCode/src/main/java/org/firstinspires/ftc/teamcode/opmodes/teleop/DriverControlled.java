@@ -53,6 +53,7 @@ public class DriverControlled extends LinearOpMode {
     @Override
     public void runOpMode() {
         monitor.init();
+        applyConfiguredStartPose();
         pad1 = new ButtonUtils(gamepad1);
 
         waitForStart();
@@ -126,6 +127,32 @@ public class DriverControlled extends LinearOpMode {
         robot.driveTrain.stopImmediately();
         robot.flyWheel.stop();
         monitor.stop();
+    }
+
+    private void applyConfiguredStartPose() {
+        double[] startPose = getConfiguredStartPose();
+        if (startPose == null) {
+            return;
+        }
+        if (startPose.length < 3) {
+            throw new IllegalStateException("Configured TeleOp start pose must contain X, Y, and heading");
+        }
+
+        if (robot.driveTrain.getOdometry() == null) {
+            monitor.setDsExtra("StartPose", "Not applied: odometry is disabled");
+            telemetry.addLine("Start pose not applied: odometry is disabled.");
+        } else {
+            robot.driveTrain.getOdometry().setPose(startPose[0], startPose[1], startPose[2]);
+            String pose = String.format("X=%.1f Y=%.1f H=%.1f", startPose[0], startPose[1], startPose[2]);
+            monitor.setDsExtra("StartPose", pose);
+            telemetry.addLine("Start pose set: " + pose);
+        }
+        telemetry.update();
+    }
+
+    /** Returns the field pose to apply after robot hardware has initialized, if configured. */
+    protected double[] getConfiguredStartPose() {
+        return null;
     }
 
     /**

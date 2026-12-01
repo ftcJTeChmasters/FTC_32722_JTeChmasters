@@ -5,10 +5,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 /**
  * TeleOp Launcher: Red Alliance - Start Position 2.
  * <p>
- * Start location: Center of Red alliance wall side.
- * Coordinates: X=132", Y=72", Heading=180° (facing backward toward Blue wall).
- * <p>
- * Use this when starting in the center on the Red alliance side.
+ * Initializes odometry from the configured Red Position 2 pose.
  */
 @TeleOp(name = "TeleOp - Red Start Pos 2", group = "TeleOp Launchers")
 public class TeleOpRedPos2 extends TeleOpLauncher {

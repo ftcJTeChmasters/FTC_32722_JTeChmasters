@@ -70,7 +70,9 @@ HSV hue, saturation, and brightness thresholds. An opponent-colored large
 ball does **not** move the aimer, but the code does not prevent the flywheel
 from running or otherwise enforce a shooting restriction.
 
-The alliance-specific TeleOp entries set the alliance color automatically.
+The alliance-specific TeleOp entries set the alliance color automatically and
+initialize odometry from the selected start position before the match starts.
+This only sets the estimated pose; it does not move the robot.
 The generic **Driver Controlled** entry uses the default value (Blue) until
 changed with D-pad right.
 
@@ -112,7 +114,8 @@ configured correctly. Lift the robot before the first powered direction test.
 
 ## Field coordinate convention
 
-Autonomous pose and waypoint values use inches and degrees:
+Field coordinates below use inches and degrees; the robot code stores and
+updates poses in centimeters and degrees:
 
 - `(0, 0)` is the field center.
 - `+X` points toward the Blue alliance wall; `-X` points toward the Red wall.
@@ -121,27 +124,29 @@ Autonomous pose and waypoint values use inches and degrees:
 - Field dimensions are represented as 144 by 144 inches, with the perimeter
   at approximately `X = ±72` and `Y = ±72`.
 
-![Field coordinate system, configured start poses, and conceptual autonomous route](doc/media/field-layout.svg)
+![Field coordinate system, candidate start locations, and conceptual autonomous route](doc/media/field-layout.svg)
 
-`*` Red Position 3 is configured at `y=78`, beyond the nominal `+72` field
-edge. The map is **not to scale**; the listed software coordinates and actual
-field rules/starting area must be checked before use.
+The map is **not to scale**. Its outlined candidate locations are field
+references, not the exact configured start poses in the table below. Verify
+candidate locations and actual field rules before use.
 
 The route arrows show the waypoint sequence encoded by `AutoLauncher`, not a
 field-validated path. It requires both mecanum drive and odometry, and is not
 executable with the current tank-drive configuration.
 
-The current configured autonomous starting poses are stored in
+The configured alliance start poses are stored in centimeters and shown here
+in inches in
 [`RobotConstants.java`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/RobotConstants.java):
 
-| Alliance | Position 1 | Position 2 | Position 3 | Unknown |
+| Alliance | Position 1 (X, Y, heading) | Position 2 (X, Y, heading) | Position 3 (X, Y, heading) | Unknown (X, Y, heading) |
 | --- | --- | --- | --- | --- |
-| Blue | `(60, -30, 0°)` | `(60, -12, 0°)` | `(60, 6, 0°)` | `(54, -12, 0°)` |
-| Red | `(-60, 42, 180°)` | `(-60, 60, 180°)` | `(-60, 78, 180°)` | `(-54, 60, 180°)` |
+| Blue | `(77.5", -48", 0°)` | `(77.5", -36", 0°)` | `(77.5", -24", 0°)` | `(77.5", -36", 0°)` |
+| Red | `(-77.5", 24", 180°)` | `(-77.5", 36", 180°)` | `(-77.5", 48", 180°)` | `(-77.5", 36", 180°)` |
 
-These are software starting-pose assumptions, not sensor-derived localization.
-Verify the robot's actual placement and odometry calibration before relying on
-them for autonomous movement.
+Alliance-specific TeleOp and Auto launcher entries initialize odometry from
+these configured poses; they do not physically move the robot. These are
+software pose assumptions, not sensor-derived localization. Verify the
+robot's actual placement and odometry calibration before relying on them.
 
 ## Keeping this reference current
 

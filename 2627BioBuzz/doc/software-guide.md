@@ -196,8 +196,10 @@ Most team modes use `LinearOpMode`. Their lifecycle is broadly:
 4. **Stop:** stop motors and mark telemetry as stopped when the OpMode exits.
 
 `DriverControlled` is the shared TeleOp behavior. The alliance-specific
-`TeleOp...` launcher classes select alliance and starting-position labels, then
-delegate to that implementation. The actual controls are documented in
+`TeleOp...` launcher classes select alliance and starting position, initialize
+odometry from the matching `RobotConstants` pose, then delegate to that
+implementation. Generic `DriverControlled` has no configured start pose. The
+actual controls are documented in
 [`driverinfo.md`](../driverinfo.md).
 
 ### One-loop update path

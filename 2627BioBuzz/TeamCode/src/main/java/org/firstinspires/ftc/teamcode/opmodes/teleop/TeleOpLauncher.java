@@ -20,11 +20,11 @@ import org.firstinspires.ftc.teamcode.config.RobotConstants;
  *
  * <h2>Available Start Positions</h2>
  * <ul>
- *   <li>{@link StartPosition#POS_1} - Corner near alliance wall</li>
- *   <li>{@link StartPosition#POS_2} - Center of alliance wall side</li>
- *   <li>{@link StartPosition#POS_3} - Opposite corner</li>
- *   <li>{@link StartPosition#UNKNOWN} - Generic safe start (center)</li>
+ *   <li>{@link StartPosition#POS_1}, {@link StartPosition#POS_2}, {@link StartPosition#POS_3}</li>
+ *   <li>{@link StartPosition#UNKNOWN} - configured generic start pose</li>
  * </ul>
+ * The matching {@link RobotConstants} pose is applied to odometry before the
+ * OpMode starts; it does not physically move the robot to that position.
  *
  * <h2>Alliance Colors</h2>
  * <ul>
@@ -52,6 +52,25 @@ public abstract class TeleOpLauncher extends DriverControlled {
     protected TeleOpLauncher(AllianceColor allianceColor, StartPosition startPosition) {
         this.allianceColor = allianceColor;
         this.startPosition = startPosition;
+    }
+
+    @Override
+    protected double[] getConfiguredStartPose() {
+        if (allianceColor == AllianceColor.BLUE) {
+            switch (startPosition) {
+                case POS_1: return RobotConstants.BLUE_START_POS_1;
+                case POS_2: return RobotConstants.BLUE_START_POS_2;
+                case POS_3: return RobotConstants.BLUE_START_POS_3;
+                default: return RobotConstants.BLUE_START_POS_UNK;
+            }
+        }
+
+        switch (startPosition) {
+            case POS_1: return RobotConstants.RED_START_POS_1;
+            case POS_2: return RobotConstants.RED_START_POS_2;
+            case POS_3: return RobotConstants.RED_START_POS_3;
+            default: return RobotConstants.RED_START_POS_UNK;
+        }
     }
 
     @Override

@@ -470,7 +470,7 @@ public class RobotConstants {
     public static final double HALF_FIELD_LENGTH_CM = FIELD_LENGTH_CM / 2.0; // 182.88cm (72")
     public static final double HALF_FIELD_WIDTH_CM = FIELD_WIDTH_CM / 2.0; // 182.88cm (72")
 
-    /** Starting positions for autonomous routines (X, Y, Heading in degrees) - CENTIMETERS.
+    /** Alliance start poses for autonomous and alliance-specific TeleOp (X, Y in centimeters, heading in degrees).
      *  These are the key named positions that can be easily called.
      *  Format: {x, y, heading} where heading=0 is +X (toward Blue alliance).
      *
