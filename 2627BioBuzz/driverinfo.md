@@ -26,7 +26,7 @@ stop and reset gestures work on **either gamepad**.
 | **7** | R2 trigger | `gamepad.right_trigger` | With L2, hold both triggers above 85% for 150 ms to latch the global E-stop. |
 | **8** | R1 / right bumper | `gamepad.right_bumper` | Select full drive speed (100%). The selection remains until L1 is pressed. |
 | **9** | Triangle | `gamepad.y` | Trigger a short intake reverse pulse to clear a jam. |
-| **10** | Circle | `gamepad.b` | In mecanum + odometry mode only, reset the estimated pose to `(0, 0, 0°)`. No action in the current tank-mode configuration. |
+| **10** | Circle | `gamepad.b` | When odometry is installed, reset the estimated pose to `(0, 0, 0°)`. |
 | **11** | Cross | `gamepad.a` | Toggle the flywheel. If its automatic E-stop is latched, the first press clears the latch and leaves the flywheel off. |
 | **12** | Square | `gamepad.x` | Toggle the intake. If its automatic E-stop is latched, the first press clears the latch and leaves the intake off. |
 | **13** | Right stick / R3 | `gamepad.right_stick_x`, `gamepad.right_stick_y` | Mecanum mode: X turns. Tank mode: Y drives the right side. R3 press is unused. |
@@ -76,20 +76,22 @@ changed with D-pad right.
 
 ## Drive modes
 
-The active mode is selected by `MECANUM_ODO_INSTALLED` in
+Drive and odometry are selected independently by `MECANUM_DRIVE_INSTALLED` and
+`ODOMETRY_INSTALLED` in
 [`RobotConstants.java`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/RobotConstants.java).
 
-- **Current default: `false` — two-motor tank drive.** Left stick Y controls
-  the left motor and right stick Y controls the right motor. There is no
-  strafe, turn-stick, or odometry reset action in this mode.
-- **When set to `true` — four-motor mecanum with two-wheel odometry.** Left
-  stick controls forward/back and strafe; right stick X controls turn; Circle
-  resets the pose. This mode requires all mecanum motors, odometry encoders,
-  and the configured Control Hub IMU to be present in the Robot Configuration.
+- **Current configuration:** tank drive (`MECANUM_DRIVE_INSTALLED = false`)
+  with odometry (`ODOMETRY_INSTALLED = true`). Left stick Y controls the left
+  motor and right stick Y controls the right motor. Circle resets the
+  odometry pose; the current pose is shown in Driver Station telemetry.
+- **Mecanum drive:** set `MECANUM_DRIVE_INSTALLED = true` after configuring
+  all four mecanum motors. Left stick controls forward/back and strafe; right
+  stick X controls turn. Odometry can be enabled separately and requires both
+  tracking pods and the configured Control Hub IMU.
 
-Do not enable mecanum mode until the additional hardware is installed, mapped,
-and tested. More on this configuration and the field coordinate convention is
-in the [software guide](doc/software-guide.md#4-hardware-configuration).
+Do not enable mecanum mode until its hardware is installed, mapped, and tested.
+More on this configuration and the field coordinate convention is in the
+[software guide](doc/software-guide.md#4-hardware-configuration).
 
 ### Stick directions at a glance
 
@@ -97,11 +99,11 @@ The sketches show the direction to push the stick and the resulting robot
 motion. They are robot-centric: turning the robot does not change what
 forward/left/right mean to these controls.
 
-**Current default: tank drive (`MECANUM_ODO_INSTALLED = false`)**
+**Current drive: tank (`MECANUM_DRIVE_INSTALLED = false`)**
 
 ![Tank drive stick directions](doc/media/drive-controls.svg)
 
-**Mecanum + odometry (`MECANUM_ODO_INSTALLED = true`)**
+**Mecanum drive (`MECANUM_DRIVE_INSTALLED = true`)**
 
 The second panel of the same diagram shows forward, strafe, and turn inputs.
 
@@ -126,8 +128,8 @@ edge. The map is **not to scale**; the listed software coordinates and actual
 field rules/starting area must be checked before use.
 
 The route arrows show the waypoint sequence encoded by `AutoLauncher`, not a
-field-validated path. It requires mecanum + odometry mode and is not
-executable with the current `MECANUM_ODO_INSTALLED = false` default.
+field-validated path. It requires both mecanum drive and odometry, and is not
+executable with the current tank-drive configuration.
 
 The current configured autonomous starting poses are stored in
 [`RobotConstants.java`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/RobotConstants.java):

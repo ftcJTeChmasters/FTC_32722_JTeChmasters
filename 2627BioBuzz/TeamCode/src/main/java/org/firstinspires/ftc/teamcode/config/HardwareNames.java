@@ -24,8 +24,8 @@ public final class HardwareNames {
     public static final String FLY_WHEEL_MOTOR = "FlyWheelMotor";
 
     // =========================================================================
-    // Mecanum Drive + 2-Wheel Odometry Hardware Names
-    // (Used when RobotConstants.MECANUM_ODO_INSTALLED is true)
+    // Mecanum Drive Hardware Names
+    // (Used when RobotConstants.MECANUM_DRIVE_INSTALLED is true)
     // =========================================================================
 
     /** Mecanum front-left drive motor */
@@ -39,6 +39,9 @@ public final class HardwareNames {
 
     /** Mecanum back-right drive motor */
     public static final String BACK_RIGHT_DRIVE_MOTOR = "BackRightDriveMotor";
+
+    // Two-wheel odometry hardware names
+    // (Used when RobotConstants.ODOMETRY_INSTALLED is true)
 
     /** Forward (X-axis) dead-wheel odometry encoder pod */
     public static final String ODOMETRY_FORWARD_POD = "OdoForward";

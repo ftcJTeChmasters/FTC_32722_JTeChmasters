@@ -96,9 +96,12 @@ public class DriverStationTelemetry {
         String batteryText = batteryVoltage > 0
                 ? String.format(Locale.US, "%.2fV", batteryVoltage)
                 : "--V";
-        String driveModeLabel = (driveTrain != null && driveTrain.isMecanumInstalled())
-                ? "Mecanum+Odo"
-                : "Tank (Legacy)";
+        String driveModeLabel = driveTrain == null
+                ? "Unavailable"
+                : driveTrain.isMecanumInstalled() ? "Mecanum" : "Tank (Legacy)";
+        if (driveTrain != null && driveTrain.getOdometry() != null) {
+            driveModeLabel += " + Odo";
+        }
         telemetry.addLine("<pre style=\"font-family:monospace; font-size:11px; line-height:1.15;\">"
                 + "+--------------------------------------+");
         telemetry.addLine(String.format(
@@ -264,19 +267,20 @@ public class DriverStationTelemetry {
                 eStopTag
         ));
 
+        TwoWheelOdometry odometry = driveTrain.getOdometry();
+        if (odometry != null) {
+            telemetry.addLine(String.format(
+                    Locale.US,
+                    "  Pose: X=<b>%.1fcm</b>  Y=<b>%.1fcm</b>  Hdg=<b>%.1f°</b>  |  Pods: F=<b>%d</b> S=<b>%d</b>",
+                    odometry.getXCm(),
+                    odometry.getYCm(),
+                    odometry.getHeadingDegrees(),
+                    odometry.getForwardTicks(),
+                    odometry.getStrafeTicks()
+            ));
+        }
+
         if (driveTrain.isMecanumInstalled()) {
-            TwoWheelOdometry odometry = driveTrain.getOdometry();
-            if (odometry != null) {
-                telemetry.addLine(String.format(
-                        Locale.US,
-                        "  Pose: X=<b>%.1fcm</b>  Y=<b>%.1fcm</b>  Hdg=<b>%.1f°</b>  |  Pods: F=<b>%d</b> S=<b>%d</b>",
-                        odometry.getXCm(),
-                        odometry.getYCm(),
-                        odometry.getHeadingDegrees(),
-                        odometry.getForwardTicks(),
-                        odometry.getStrafeTicks()
-                ));
-            }
             telemetry.addLine(String.format(
                     Locale.US,
                     "  Pwr: FL <b>%+.2f</b> | FR <b>%+.2f</b> | BL <b>%+.2f</b> | BR <b>%+.2f</b>",

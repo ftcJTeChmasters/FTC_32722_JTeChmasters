@@ -15,14 +15,11 @@ public class RobotConstants {
     // Hardware Configuration Feature Flags
     // =========================================================================
 
-    /**
-     * Set to {@code true} once the 4-motor mecanum drivetrain and 2-pod odometry
-     * sensors are installed and configured on the Control Hub.
-     * <p>
-     * Set to {@code false} (in-between mode) to continue using the legacy
-     * 2-motor tank drivetrain without requiring mecanum motors or odo pods.
-     */
-    public static final boolean MECANUM_ODO_INSTALLED = false;
+    /** Set to {@code true} once the four mecanum drive motors are installed and configured. */
+    public static final boolean MECANUM_DRIVE_INSTALLED = false;
+
+    /** Set to {@code true} once the two odometry pods and Control Hub IMU are installed and configured. */
+    public static final boolean ODOMETRY_INSTALLED = true;
 
     /**
      * Whether the 4 mecanum drive motors have their own encoder cables plugged in.
@@ -128,22 +125,22 @@ public class RobotConstants {
     public static final double ODOMETRY_STRAFE_POD_DIRECTION = 1.0;
 
     /** Forward pod X position relative to robot center (centimeters, + = forward). */
-    public static final double ODOMETRY_FORWARD_POD_X_CM = 0.0;
+    public static final double ODOMETRY_FORWARD_POD_X_CM = -11;
 
     /**
      * Forward pod Y position relative to robot center (centimeters, + = left, - = right).
      * Used to cancel forward-pod rotation coupling during turns.
      */
-    public static final double ODOMETRY_FORWARD_POD_Y_CM = 0.0;
+    public static final double ODOMETRY_FORWARD_POD_Y_CM = 8.05;
 
     /**
      * Strafe pod X position relative to robot center (centimeters, + = forward, - = backward).
      * Used to cancel strafe-pod rotation coupling during turns.
      */
-    public static final double ODOMETRY_STRAFE_POD_X_CM = 0.0;
+    public static final double ODOMETRY_STRAFE_POD_X_CM = -0.5;
 
     /** Strafe pod Y position relative to robot center (centimeters, + = left). */
-    public static final double ODOMETRY_STRAFE_POD_Y_CM = 0.0;
+    public static final double ODOMETRY_STRAFE_POD_Y_CM = 9.25;
 
     /** Small-angle threshold (radians) for Taylor approximation in pose exponential. */
     public static final double ODOMETRY_SMALL_ANGLE_THRESHOLD = 1e-6;

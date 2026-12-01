@@ -18,10 +18,12 @@ import org.firstinspires.ftc.teamcode.util.ButtonUtils;
  *   <li>Hold SHARE (0.5s): clear global & subsystem E-Stops</li>
  * </ul>
  * <p>
- * Drive controls depend on {@link RobotConstants#MECANUM_ODO_INSTALLED}:
+ * Drive controls depend on {@link RobotConstants#MECANUM_DRIVE_INSTALLED};
+ * odometry pose reset is available when {@link RobotConstants#ODOMETRY_INSTALLED}:
  * <ul>
- *   <li>Mecanum + Odo installed ({@code true}): Left stick = forward/strafe, Right stick X = turn, Circle = reset odometry</li>
- *   <li>Legacy tank mode ({@code false}): Left stick Y = left drive, Right stick Y = right drive</li>
+ *   <li>Mecanum drive: Left stick = forward/strafe, Right stick X = turn</li>
+ *   <li>Tank drive: Left stick Y = left drive, Right stick Y = right drive</li>
+ *   <li>Circle: reset odometry when odometry is installed</li>
  * </ul>
  * <p>
  * Mechanism controls:
@@ -61,19 +63,19 @@ public class DriverControlled extends LinearOpMode {
             pad1.update();
 
             if (!monitor.pollEmergencyStop()) {
-                if (RobotConstants.MECANUM_ODO_INSTALLED) {
+                if (RobotConstants.MECANUM_DRIVE_INSTALLED) {
                     double forward = applyDeadzone(-gamepad1.left_stick_y, RobotConstants.GAMEPAD_DEADZONE);
                     double strafe = applyDeadzone(gamepad1.left_stick_x, RobotConstants.GAMEPAD_DEADZONE);
                     double turn = applyDeadzone(gamepad1.right_stick_x, RobotConstants.GAMEPAD_DEADZONE);
                     robot.driveTrain.setMecanumPowers(forward, strafe, turn);
-
-                    if (pad1.pressed(ButtonUtils.Button.B)) {
-                        robot.driveTrain.resetOdometry();
-                    }
                 } else {
                     double leftPower = applyDeadzone(-gamepad1.left_stick_y, RobotConstants.GAMEPAD_DEADZONE);
                     double rightPower = applyDeadzone(-gamepad1.right_stick_y, RobotConstants.GAMEPAD_DEADZONE);
                     robot.driveTrain.setPowers(leftPower, rightPower);
+                }
+
+                if (RobotConstants.ODOMETRY_INSTALLED && pad1.pressed(ButtonUtils.Button.B)) {
+                    robot.driveTrain.resetOdometry();
                 }
 
                 // Intake toggle (Square / X)

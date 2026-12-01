@@ -21,8 +21,8 @@ import java.util.List;
 /**
  * DriveTrain subsystem supporting both:
  * <ul>
- *   <li>Legacy 2-motor tank drive ({@link RobotConstants#MECANUM_ODO_INSTALLED} == {@code false})</li>
- *   <li>4-motor mecanum drive + 2-pod IMU odometry ({@link RobotConstants#MECANUM_ODO_INSTALLED} == {@code true})</li>
+ *   <li>Legacy 2-motor tank drive or 4-motor mecanum drive, selected by {@link RobotConstants#MECANUM_DRIVE_INSTALLED}</li>
+ *   <li>Optional 2-pod IMU odometry, selected independently by {@link RobotConstants#ODOMETRY_INSTALLED}</li>
  * </ul>
  * <p>
  * Provides smooth acceleration/deceleration ramping, BRAKE zero-power behavior,
@@ -35,7 +35,7 @@ public class DriveTrain {
 
     private static final double MAX_DELTA_TIME = RobotConstants.DRIVETRAIN_MAX_DELTA_TIME_SECONDS;
 
-    private final boolean mecanumInstalled = RobotConstants.MECANUM_ODO_INSTALLED;
+    private final boolean mecanumInstalled = RobotConstants.MECANUM_DRIVE_INSTALLED;
 
     // Legacy 2-motor tank hardware
     private final DcMotor leftDriveMotor;
@@ -111,7 +111,9 @@ public class DriveTrain {
             backLeftFaultDetector = createDriveFaultDetector(backLeftMotor, "backLeft");
             backRightFaultDetector = createDriveFaultDetector(backRightMotor, "backRight");
 
-            odometry = new TwoWheelOdometry(hardwareMap);
+            odometry = RobotConstants.ODOMETRY_INSTALLED
+                    ? new TwoWheelOdometry(hardwareMap)
+                    : null;
         } else {
             frontLeftMotor = null;
             frontRightMotor = null;
@@ -121,7 +123,9 @@ public class DriveTrain {
             frontRightFaultDetector = null;
             backLeftFaultDetector = null;
             backRightFaultDetector = null;
-            odometry = null;
+            odometry = RobotConstants.ODOMETRY_INSTALLED
+                    ? new TwoWheelOdometry(hardwareMap)
+                    : null;
 
             leftDriveMotor = hardwareMap.get(DcMotor.class, HardwareNames.LEFT_DRIVE_MOTOR);
             rightDriveMotor = hardwareMap.get(DcMotor.class, HardwareNames.RIGHT_DRIVE_MOTOR);
@@ -419,7 +423,7 @@ public class DriveTrain {
         EmergencyStop eStop = EmergencyStop.getInstance();
         if (eStop.isSubsystemStopped(SUBSYSTEM_KEY)) {
             stopImmediately();
-            if (mecanumInstalled && odometry != null) {
+            if (odometry != null) {
                 odometry.update();
             }
             reportTelemetry();
@@ -457,9 +461,6 @@ public class DriveTrain {
             checkDriveAutoEStop(eStop, frontLeftFaultDetector, frontRightFaultDetector,
                     backLeftFaultDetector, backRightFaultDetector);
 
-            if (odometry != null) {
-                odometry.update();
-            }
         } else {
             currentLeftPower = ramp(currentLeftPower, targetLeftPower, dt);
             currentRightPower = ramp(currentRightPower, targetRightPower, dt);
@@ -474,6 +475,10 @@ public class DriveTrain {
             rightFaultDetector.update(currentRightPower, rightDriveMotor.getCurrentPosition(), lastRightSpeed);
 
             checkDriveAutoEStop(eStop, leftFaultDetector, rightFaultDetector);
+        }
+
+        if (odometry != null) {
+            odometry.update();
         }
 
         reportTelemetry();
@@ -517,7 +522,12 @@ public class DriveTrain {
 
     private void reportTelemetry() {
         TelemetryServer server = TelemetryServer.getInstance();
-        server.setSubsystemTelemetry("driveTrain", "mode", mecanumInstalled ? "mecanum+odo" : "tank");
+        String driveMode = mecanumInstalled ? "mecanum" : "tank";
+        server.setSubsystemTelemetry(
+                "driveTrain",
+                "mode",
+                odometry != null ? driveMode + "+odo" : driveMode
+        );
         server.setSubsystemTelemetry("driveTrain", "speedMultiplier", speedMultiplier);
 
         if (mecanumInstalled) {

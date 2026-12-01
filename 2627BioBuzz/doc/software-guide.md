@@ -122,7 +122,8 @@ causes initialization to fail when `hardwareMap.get(...)` runs.
 
 ### Devices used by the current two-motor configuration
 
-The default drive mode is tank (`MECANUM_ODO_INSTALLED = false`). The shared
+The current drive mode is tank (`MECANUM_DRIVE_INSTALLED = false`) with
+odometry enabled (`ODOMETRY_INSTALLED = true`). The shared
 `RobotHardware.init()` creates all four subsystems, so configure all of these
 devices for the standard team OpModes:
 
@@ -136,12 +137,14 @@ devices for the standard team OpModes:
 | `ColorSensor` | Color sensor | Ball color and approximate size detection. |
 
 The Control Hub voltage sensor is read when available. Team code reads the
-default hub IMU name `imu` only when the mecanum/odometry mode is constructed.
+default hub IMU name `imu` when odometry is enabled.
 
-### Additional devices for mecanum and odometry
+### Additional devices for odometry and mecanum
 
-Set `MECANUM_ODO_INSTALLED` to `true` only after configuring and physically
-checking this additional hardware:
+Set `ODOMETRY_INSTALLED` to `true` only when both tracking pods and the IMU are
+configured and physically checked. Set `MECANUM_DRIVE_INSTALLED` to `true`
+only when all four mecanum motors are configured and physically checked.
+Odometry may be enabled with either tank or mecanum drive.
 
 | Robot Configuration name | Purpose |
 | --- | --- |
@@ -175,8 +178,8 @@ Configuration.
    saturation, and value thresholds if needed.
 5. For odometry, set wheel diameter, ticks per revolution, direction signs,
    pod offsets, and IMU orientation from measured hardware.
-6. Only enable mecanum + odometry after all required devices are present and
-   each direction/scale is validated.
+6. Enable odometry and mecanum drive independently, only after the hardware
+   for each feature is present and its direction/scale is validated.
 
 ## 5. Runtime architecture
 
@@ -298,12 +301,12 @@ requires the extra hardware and flag change described above.
   detection count; it is a vision demonstration, not a field-driving routine.
 
 **Important readiness note:** the `AutoLauncher` waypoint routine requires
-`MECANUM_ODO_INSTALLED = true` and a valid two-wheel odometry/IMU setup. With
-the current default value `false`, `DriveTrain` does not initialize odometry
-or auto-drive controllers, so these launcher routines cannot execute their
-waypoint navigation. Do not select them for a match until the mode and
-hardware have been enabled and tested. `Auto Leave` uses timed tank-style
-commands and does not have this waypoint requirement.
+`MECANUM_DRIVE_INSTALLED = true` and `ODOMETRY_INSTALLED = true` with a valid
+two-wheel odometry/IMU setup. The current configuration has odometry enabled
+but tank drive selected, so these launcher routines cannot execute their
+mecanum waypoint navigation. Do not select them for a match until mecanum
+drive and odometry have both been enabled and tested. `Auto Leave` uses timed
+tank-style commands and does not have this waypoint requirement.
 
 The default `AutoLauncher` sample route only navigates to waypoints; it does
 not implement all scoring actions. Waypoint arrays, obstacle estimates, and
@@ -314,10 +317,12 @@ field-validated.
 
 ### Tank drive
 
-When `MECANUM_ODO_INSTALLED` is false, only the configured left and right
+When `MECANUM_DRIVE_INSTALLED` is false, only the configured left and right
 drive motors are mapped. The driver loop sends left-stick Y to the left side
-and right-stick Y to the right side. The source reverses the left motor
-direction in software; confirm forward motion on the physical robot.
+and right-stick Y to the right side. If `ODOMETRY_INSTALLED` is true, the
+tracking pods and IMU are also mapped and the pose is updated and displayed
+while driving. The source reverses the left motor direction in software;
+confirm forward motion on the physical robot.
 
 ### Mecanum drive
 
@@ -453,7 +458,7 @@ physical correctness or autonomous readiness.
 | OpMode missing from Driver Station list | Confirm it compiles, has `@TeleOp` or `@Autonomous`, is not disabled, and the updated Robot Controller app is installed. |
 | Error during OpMode initialization | Match each required `HardwareNames` string and expected device type to the active Robot Configuration. Check the mode-specific hardware list. |
 | Robot moves backward or turns unexpectedly | Lift the robot, verify motor directions, gamepad axis signs, and `MECANUM_REVERSE_*` flags. |
-| Mecanum TeleOp or waypoint auto cannot initialize/run | Confirm all four mecanum motor names, both odometry pod names, IMU orientation, encoder directions, and `MECANUM_ODO_INSTALLED = true`. |
+| Mecanum TeleOp or waypoint auto cannot initialize/run | Confirm the four mecanum motor names and `MECANUM_DRIVE_INSTALLED = true`; waypoint auto also requires both pod names, IMU orientation, encoder directions, and `ODOMETRY_INSTALLED = true`. |
 | Odometry drifts or moves on the wrong axis | Verify pod mounting/alignment, wheel diameter, ticks/revolution, sign constants, pod offsets, IMU mounting direction, and pose reset/start assumptions. |
 | Mechanism stays off after an error | Read Driver Station fault/E-stop telemetry. Hold SHARE/BACK to reset all latches, then use the mechanism toggle as described in [`driverinfo.md`](../driverinfo.md). |
 | PID target is not reached | Check encoder readings, motor direction, power limits, target units (ticks/second for flywheel), PID gains, and battery voltage. Test safely before tuning. |
