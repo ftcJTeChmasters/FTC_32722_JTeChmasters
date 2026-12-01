@@ -33,8 +33,8 @@
 
 | Cell | Position (inches) | Position (cm) | Heading | Notes |
 |------|-------------------|---------------|---------|-------|
-| **Blue hive cell** (audience side, blue nectar) | X=+12.76", Y=+9.4" | X=+32.41, Y=+23.88 | 0° | Scoring target for Blue alliance |
-| **Red hive cell** (far side, red nectar) | X=-12.74", Y=-9.4" | X=-32.36, Y=-23.88 | 180° | Scoring target for Red alliance |
+| **Blue hive cell** (audience side / -Y, blue nectar) | X=+12.76", Y=-9.4" | X=+32.41, Y=-23.88 | 0° | Scoring target for Blue alliance |
+| **Red hive cell** (far side / +Y, red nectar) | X=-12.74", Y=+9.4" | X=-32.36, Y=+23.88 | 180° | Scoring target for Red alliance |
 
 ### Flowers (4 total, at wall corners, ~4" inset from corners)
 
@@ -94,8 +94,8 @@
 FIELD_CENTER = {0, 0, 0}
 
 // Hive cells (scoring)
-BLUE_HIVE_CELL = {+32.41, +23.88, 0}      // cm
-RED_HIVE_CELL  = {-32.36, -23.88, 180}     // cm
+BLUE_HIVE_CELL = {+32.41, -23.88, 0}      // cm (audience side / -Y)
+RED_HIVE_CELL  = {-32.36, +23.88, 180}     // cm (far side / +Y)
 
 // Flowers (at wall corners)
 BLUE_FLOWER       = {+182.88, -58.93, 0}    // cm
@@ -132,15 +132,15 @@ RED_LOADING_ZONE  = {-196.85, +91.44, 180} // cm (Tile A5)
 
 ## Sample AutoLauncher Waypoint Sequence
 
-### Blue Alliance
+### Blue Alliance (stays on X > 0 side, cannot cross center line)
 1. **Start** → Tile F2 (Blue loading zone)
-2. **Blue hive cell** → Score blue nectar (+32.41, +23.88)
+2. **Blue hive cell** → Score blue nectar (+32.41, -23.88) [audience side]
 3. **Field center** → (0, 0)
 4. **Blue flower** → Score pollen (+182.88, -58.93)
 
-### Red Alliance
+### Red Alliance (stays on X < 0 side, cannot cross center line)
 1. **Start** → Tile A5 (Red loading zone)
-2. **Red hive cell** → Score red nectar (-32.36, -23.88)
+2. **Red hive cell** → Score red nectar (-32.36, +23.88) [far side]
 3. **Field center** → (0, 0)
 4. **Red flower** → Score pollen (-182.88, +58.93)
 

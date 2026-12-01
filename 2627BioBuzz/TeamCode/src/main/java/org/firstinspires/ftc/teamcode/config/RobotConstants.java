@@ -531,11 +531,11 @@ public class RobotConstants {
     /** Hive frame center (midpoint between two hive pivots). */
     public static final double[] HIVE_CENTER = {0.0, 0.0, 0.0};
 
-    /** Blue hive cell (audience side / +Y, starts up with blue nectar). Pivot at X=+12.76", cell at Y=+9.4". */
-    public static final double[] BLUE_HIVE_CELL = {12.76 * INCHES_TO_CM, 9.4 * INCHES_TO_CM, 0.0};
+    /** Blue hive cell (audience side / -Y, starts up with blue nectar). Pivot at X=+12.76", cell at Y=-9.4". */
+    public static final double[] BLUE_HIVE_CELL = {12.76 * INCHES_TO_CM, -9.4 * INCHES_TO_CM, 0.0};
 
-    /** Red hive cell (far side / -Y, starts up with red nectar). Pivot at X=-12.74", cell at Y=-9.4". */
-    public static final double[] RED_HIVE_CELL = {-12.74 * INCHES_TO_CM, -9.4 * INCHES_TO_CM, 180.0};
+    /** Red hive cell (far side / +Y, starts up with red nectar). Pivot at X=-12.74", cell at Y=+9.4". */
+    public static final double[] RED_HIVE_CELL = {-12.74 * INCHES_TO_CM, 9.4 * INCHES_TO_CM, 180.0};
 
     // Flower positions (at wall corners per official field CAD, inset ~4" from corners)
     // Field half-size = 72" (182.88cm), flowers at wall boundaries with ~23.2" (58.9cm) offset from center
