@@ -359,10 +359,10 @@ public class RobotConstants {
     // =========================================================================
 
     /** Aimer servo position for large balls (blue/red) - range 0.0 to 1.0. */
-    public static final double AIMER_POSITION_LARGE_BALLS = 0.3;
+    public static final double AIMER_POSITION_LARGE_BALLS = 0.0;
 
     /** Aimer servo position for small balls (yellow) - range 0.0 to 1.0. */
-    public static final double AIMER_POSITION_SMALL_BALLS = 0.5;
+    public static final double AIMER_POSITION_SMALL_BALLS = 0.4;
 
     /** Color sensor HSV hue range for BLUE balls (large) - approximate center 210. */
     public static final int COLOR_BLUE_HUE_MIN = 180;
