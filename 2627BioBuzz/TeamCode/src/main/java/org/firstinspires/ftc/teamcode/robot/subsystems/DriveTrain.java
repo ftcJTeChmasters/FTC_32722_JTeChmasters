@@ -295,11 +295,11 @@ public class DriveTrain {
     }
 
     public double getPoseX() {
-        return odometry != null ? odometry.getXInches() : 0.0;
+        return odometry != null ? odometry.getXCm() : 0.0;
     }
 
     public double getPoseY() {
-        return odometry != null ? odometry.getYInches() : 0.0;
+        return odometry != null ? odometry.getYCm() : 0.0;
     }
 
     public double getHeadingDegrees() {
@@ -634,8 +634,8 @@ public class DriveTrain {
     /**
      * Starts driving to a single waypoint using odometry.
      *
-     * @param targetX      target X position in inches
-     * @param targetY      target Y position in inches
+     * @param targetX      target X position in centimeters
+     * @param targetY      target Y position in centimeters
      * @param targetHeading target heading in degrees
      * @return true if auto-drive started, false if not available
      */
@@ -665,8 +665,8 @@ public class DriveTrain {
         currentPath.add(waypoint);
         currentWaypointIndex = 0;
         waypointStartTime = System.currentTimeMillis();
-        lastOdometryX = odometry.getXInches();
-        lastOdometryY = odometry.getYInches();
+        lastOdometryX = odometry.getXCm();
+        lastOdometryY = odometry.getYCm();
         lastOdometryChangeTime = System.currentTimeMillis();
 
         posXController.reset();
@@ -705,8 +705,8 @@ public class DriveTrain {
         currentPath = new ArrayList<>(waypoints);
         currentWaypointIndex = 0;
         waypointStartTime = System.currentTimeMillis();
-        lastOdometryX = odometry.getXInches();
-        lastOdometryY = odometry.getYInches();
+        lastOdometryX = odometry.getXCm();
+        lastOdometryY = odometry.getYCm();
         lastOdometryChangeTime = System.currentTimeMillis();
 
         posXController.reset();
@@ -759,8 +759,8 @@ public class DriveTrain {
         }
 
         // Get current pose
-        double currentX = odometry.getXInches();
-        double currentY = odometry.getYInches();
+        double currentX = odometry.getXCm();
+        double currentY = odometry.getYCm();
         double currentHeading = odometry.getHeadingDegrees();
 
         // Check odometry fault (motors powered but no position change)
@@ -771,7 +771,7 @@ public class DriveTrain {
                 Math.max(Math.abs(currentBackLeftPower), Math.abs(currentBackRightPower)))
         );
 
-        if (motorPower > 0.15 && distanceMoved < 0.1) { // Moving but no odometry change
+        if (motorPower > 0.15 && distanceMoved < 0.254) { // Moving but no odometry change (0.1" = 0.254cm)
             if (System.currentTimeMillis() - lastOdometryChangeTime > RobotConstants.AUTO_DRIVE_ODOMETRY_FAULT_TIMEOUT_MS) {
                 lastResult = AutoDriveResult.ODOMETRY_FAULT;
                 lastErrorMessage = String.format("Odometry fault: motors powered (%.2f) but no position change for %dms",
@@ -779,7 +779,7 @@ public class DriveTrain {
                 stopAutoDrive();
                 return false;
             }
-        } else if (distanceMoved >= 0.1) {
+        } else if (distanceMoved >= 0.254) {
             lastOdometryX = currentX;
             lastOdometryY = currentY;
             lastOdometryChangeTime = System.currentTimeMillis();
@@ -815,7 +815,7 @@ public class DriveTrain {
         double headingError = normalizeAngle(targetHeading - currentHeading);
 
         // Check if waypoint reached
-        if (distanceToTarget <= RobotConstants.AUTO_DRIVE_POS_TOLERANCE_INCHES
+        if (distanceToTarget <= RobotConstants.AUTO_DRIVE_POS_TOLERANCE_CM
                 && Math.abs(headingError) <= RobotConstants.AUTO_DRIVE_HEADING_TOLERANCE_DEGREES) {
             // Waypoint reached, advance to next
             currentWaypointIndex++;
@@ -866,9 +866,10 @@ public class DriveTrain {
      * @return true if obstacle detected, false if clear
      */
     private boolean checkPathObstacle(double x1, double y1, double x2, double y2) {
-        double robotRadius = RobotConstants.ROBOT_RADIUS_INCHES + RobotConstants.OBSTACLE_CLEARANCE_INCHES;
+        // Robot is 18" square (45.72cm), use half-width for square collision bounds
+        double robotHalfWidth = RobotConstants.ROBOT_HALF_WIDTH_CM + RobotConstants.OBSTACLE_CLEARANCE_CM;
 
-        // Check static obstacles (BIOBUZZ 2026-27 field elements)
+        // Check static obstacles (BIOBUZZ 2026-27 field elements) - using circular approximation
         double[][] obstacles = {
                 RobotConstants.OBSTACLE_HIVE,
                 RobotConstants.OBSTACLE_BLUE_GARDEN,
@@ -880,16 +881,17 @@ public class DriveTrain {
         };
 
         for (double[] obs : obstacles) {
-            double ox = obs[0], oy = obs[1], or = obs[2] + robotRadius;
+            double ox = obs[0], oy = obs[1], or = obs[2] + robotHalfWidth;
             if (lineCircleIntersection(x1, y1, x2, y2, ox, oy, or)) {
                 return true;
             }
         }
 
-        // Check field walls with buffer (field is centered at 0,0 with ±72" bounds)
-        double wallBuffer = RobotConstants.FIELD_WALL_BUFFER_INCHES + robotRadius;
-        double halfLength = RobotConstants.FIELD_LENGTH_INCHES / 2.0;
-        double halfWidth = RobotConstants.FIELD_WIDTH_INCHES / 2.0;
+        // Check field walls with buffer (field is centered at 0,0 with ±182.88cm bounds)
+        // Robot is square, so use half-width for wall clearance
+        double wallBuffer = RobotConstants.FIELD_WALL_BUFFER_CM + robotHalfWidth;
+        double halfLength = RobotConstants.FIELD_LENGTH_CM / 2.0;
+        double halfWidth = RobotConstants.FIELD_WIDTH_CM / 2.0;
         if (x1 - wallBuffer < -halfLength || x1 + wallBuffer > halfLength
                 || y1 - wallBuffer < -halfWidth || y1 + wallBuffer > halfWidth
                 || x2 - wallBuffer < -halfLength || x2 + wallBuffer > halfLength
@@ -957,45 +959,73 @@ public class DriveTrain {
     }
 
     /**
-     * Drives to the blue side wing.
+     * Drives to the blue hive cell (scoring position).
      */
-    public boolean driveToBlueWing() {
-        return driveTo(Waypoint.fromArray(RobotConstants.BLUE_WING, "BlueWing"));
+    public boolean driveToBlueHiveCell() {
+        return driveTo(Waypoint.fromArray(RobotConstants.BLUE_HIVE_CELL, "BlueHiveCell"));
     }
 
     /**
-     * Drives to the red side wing.
+     * Drives to the red hive cell (scoring position).
      */
-    public boolean driveToRedWing() {
-        return driveTo(Waypoint.fromArray(RobotConstants.RED_WING, "RedWing"));
+    public boolean driveToRedHiveCell() {
+        return driveTo(Waypoint.fromArray(RobotConstants.RED_HIVE_CELL, "RedHiveCell"));
     }
 
     /**
-     * Drives to the blue submersible zone.
+     * Drives to the blue flower (on blue alliance wall).
      */
-    public boolean driveToBlueSubmersible() {
-        return driveTo(Waypoint.fromArray(RobotConstants.BLUE_SUBMERSIBLE, "BlueSubmersible"));
+    public boolean driveToBlueFlower() {
+        return driveTo(Waypoint.fromArray(RobotConstants.BLUE_FLOWER, "BlueFlower"));
     }
 
     /**
-     * Drives to the red submersible zone.
+     * Drives to the red flower (on red alliance wall).
      */
-    public boolean driveToRedSubmersible() {
-        return driveTo(Waypoint.fromArray(RobotConstants.RED_SUBMERSIBLE, "RedSubmersible"));
+    public boolean driveToRedFlower() {
+        return driveTo(Waypoint.fromArray(RobotConstants.RED_FLOWER, "RedFlower"));
     }
 
     /**
-     * Drives to the blue sample zone.
+     * Drives to the audience wall flower (far wall, left side).
      */
-    public boolean driveToBlueSampleZone() {
-        return driveTo(Waypoint.fromArray(RobotConstants.BLUE_SAMPLE_ZONE, "BlueSampleZone"));
+    public boolean driveToAudienceFlower() {
+        return driveTo(Waypoint.fromArray(RobotConstants.AUDIENCE_FLOWER, "AudienceFlower"));
     }
 
     /**
-     * Drives to the red sample zone.
+     * Drives to the far wall flower (far wall, right side).
      */
-    public boolean driveToRedSampleZone() {
-        return driveTo(Waypoint.fromArray(RobotConstants.RED_SAMPLE_ZONE, "RedSampleZone"));
+    public boolean driveToFarWallFlower() {
+        return driveTo(Waypoint.fromArray(RobotConstants.FAR_WALL_FLOWER, "FarWallFlower"));
+    }
+
+    /**
+     * Drives to the blue garden (far wall, right corner from blue perspective).
+     */
+    public boolean driveToBlueGarden() {
+        return driveTo(Waypoint.fromArray(RobotConstants.BLUE_GARDEN, "BlueGarden"));
+    }
+
+    /**
+     * Drives to the red garden (far wall, left corner from red perspective).
+     */
+    public boolean driveToRedGarden() {
+        return driveTo(Waypoint.fromArray(RobotConstants.RED_GARDEN, "RedGarden"));
+    }
+
+    /**
+     * Drives to the blue loading zone.
+     */
+    public boolean driveToBlueLoadingZone() {
+        return driveTo(Waypoint.fromArray(RobotConstants.BLUE_LOADING_ZONE, "BlueLoadingZone"));
+    }
+
+    /**
+     * Drives to the red loading zone.
+     */
+    public boolean driveToRedLoadingZone() {
+        return driveTo(Waypoint.fromArray(RobotConstants.RED_LOADING_ZONE, "RedLoadingZone"));
     }
 
     /**
@@ -1028,7 +1058,7 @@ public class DriveTrain {
 
     /**
      * Creates a path through multiple key points.
-     * Example: driveThroughPath(Waypoint.fromArray(FIELD_CENTER), Waypoint.fromArray(BLUE_SUBMERSIBLE))
+     * Example: driveThroughPath(Waypoint.fromArray(FIELD_CENTER), Waypoint.fromArray(BLUE_HIVE_CELL))
      */
     public boolean driveThroughPath(Waypoint... waypoints) {
         List<Waypoint> list = new ArrayList<>();

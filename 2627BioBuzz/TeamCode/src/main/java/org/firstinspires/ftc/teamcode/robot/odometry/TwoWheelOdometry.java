@@ -13,7 +13,7 @@ import org.firstinspires.ftc.teamcode.robot.debug.TelemetryServer;
 /**
  * Two-wheel dead-wheel odometry localizer paired with the Control Hub IMU.
  * <p>
- * Tracks robot field position {@code (xInches, yInches)} and {@code headingDegrees}
+ * Tracks robot field position {@code (xCm, yCm)} and {@code headingDegrees}
  * using:
  * <ul>
  *   <li>One forward-aligned dead-wheel encoder pod ({@link HardwareNames#ODOMETRY_FORWARD_POD})</li>
@@ -24,6 +24,8 @@ import org.firstinspires.ftc.teamcode.robot.debug.TelemetryServer;
  * Configured pod relative positions in {@link RobotConstants} are used to cancel
  * rotational coupling from off-center pod mounting, and pose-exponential arc
  * integration prevents heading-turn drift.
+ * <p>
+ * All position units are in centimeters.
  */
 public class TwoWheelOdometry {
 
@@ -35,8 +37,8 @@ public class TwoWheelOdometry {
     private int lastStrafeTicks;
     private double lastRawHeadingRadians;
 
-    private double xInches = 0.0;
-    private double yInches = 0.0;
+    private double xCm = 0.0;
+    private double yCm = 0.0;
     private double headingRadians = 0.0;
 
     private int currentForwardTicks = 0;
@@ -77,21 +79,21 @@ public class TwoWheelOdometry {
         lastStrafeTicks = currentStrafeTicks;
         lastRawHeadingRadians = rawHeadingRadians;
 
-        double deltaForwardPodInches = deltaForwardTicks
-                * RobotConstants.ODOMETRY_FORWARD_INCHES_PER_TICK
+        double deltaForwardPodCm = deltaForwardTicks
+                * RobotConstants.ODOMETRY_FORWARD_CM_PER_TICK
                 * RobotConstants.ODOMETRY_FORWARD_POD_DIRECTION;
 
-        double deltaStrafePodInches = deltaStrafeTicks
-                * RobotConstants.ODOMETRY_STRAFE_INCHES_PER_TICK
+        double deltaStrafePodCm = deltaStrafeTicks
+                * RobotConstants.ODOMETRY_STRAFE_CM_PER_TICK
                 * RobotConstants.ODOMETRY_STRAFE_POD_DIRECTION;
 
         // Compensate for each pod's relative offset from the robot tracking center:
         //   v_x = -omega * y  =>  deltaForwardRobot = deltaPodFwd + y_fwd * dTheta
         //   v_y = +omega * x  =>  deltaStrafeRobot  = deltaPodStrafe - x_strafe * dTheta
-        double deltaForwardRobot = deltaForwardPodInches
-                + RobotConstants.ODOMETRY_FORWARD_POD_Y_INCHES * deltaTheta;
-        double deltaStrafeRobot = deltaStrafePodInches
-                - RobotConstants.ODOMETRY_STRAFE_POD_X_INCHES * deltaTheta;
+        double deltaForwardRobot = deltaForwardPodCm
+                + RobotConstants.ODOMETRY_FORWARD_POD_Y_CM * deltaTheta;
+        double deltaStrafeRobot = deltaStrafePodCm
+                - RobotConstants.ODOMETRY_STRAFE_POD_X_CM * deltaTheta;
 
         // Exact pose-exponential integration in the robot frame
         double sineTerm;
@@ -110,8 +112,8 @@ public class TwoWheelOdometry {
         // Rotate robot-frame displacement into field coordinates using previous heading
         double cosHeading = Math.cos(headingRadians);
         double sinHeading = Math.sin(headingRadians);
-        xInches += deltaXRobot * cosHeading - deltaYRobot * sinHeading;
-        yInches += deltaXRobot * sinHeading + deltaYRobot * cosHeading;
+        xCm += deltaXRobot * cosHeading - deltaYRobot * sinHeading;
+        yCm += deltaXRobot * sinHeading + deltaYRobot * cosHeading;
         headingRadians = wrapRadians(headingRadians + deltaTheta);
 
         reportTelemetry();
@@ -125,13 +127,13 @@ public class TwoWheelOdometry {
     /**
      * Sets the current field pose to a known position and heading.
      *
-     * @param xInches        field X in inches
-     * @param yInches        field Y in inches
+     * @param xCm            field X in centimeters
+     * @param yCm            field Y in centimeters
      * @param headingDegrees heading in degrees (0° = +X, CCW positive)
      */
-    public void setPose(double xInches, double yInches, double headingDegrees) {
-        this.xInches = xInches;
-        this.yInches = yInches;
+    public void setPose(double xCm, double yCm, double headingDegrees) {
+        this.xCm = xCm;
+        this.yCm = yCm;
         this.headingRadians = wrapRadians(Math.toRadians(headingDegrees));
 
         currentForwardTicks = forwardPod.getCurrentPosition();
@@ -141,12 +143,12 @@ public class TwoWheelOdometry {
         lastRawHeadingRadians = readRawImuYawRadians();
     }
 
-    public double getXInches() {
-        return xInches;
+    public double getXCm() {
+        return xCm;
     }
 
-    public double getYInches() {
-        return yInches;
+    public double getYCm() {
+        return yCm;
     }
 
     public double getHeadingRadians() {
@@ -181,9 +183,9 @@ public class TwoWheelOdometry {
     private void reportTelemetry() {
         double headingDeg = getHeadingDegrees();
         TelemetryServer server = TelemetryServer.getInstance();
-        server.setPosition(xInches, yInches, headingDeg);
-        server.setSubsystemTelemetry("odometry", "xInches", xInches);
-        server.setSubsystemTelemetry("odometry", "yInches", yInches);
+        server.setPosition(xCm, yCm, headingDeg);
+        server.setSubsystemTelemetry("odometry", "xCm", xCm);
+        server.setSubsystemTelemetry("odometry", "yCm", yCm);
         server.setSubsystemTelemetry("odometry", "headingDegrees", headingDeg);
         server.setSubsystemTelemetry("odometry", "forwardTicks", currentForwardTicks);
         server.setSubsystemTelemetry("odometry", "strafeTicks", currentStrafeTicks);

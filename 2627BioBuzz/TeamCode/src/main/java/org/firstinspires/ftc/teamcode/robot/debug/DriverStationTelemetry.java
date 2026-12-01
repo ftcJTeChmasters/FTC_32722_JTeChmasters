@@ -269,9 +269,9 @@ public class DriverStationTelemetry {
             if (odometry != null) {
                 telemetry.addLine(String.format(
                         Locale.US,
-                        "  Pose: X=<b>%.1f\"</b>  Y=<b>%.1f\"</b>  Hdg=<b>%.1f°</b>  |  Pods: F=<b>%d</b> S=<b>%d</b>",
-                        odometry.getXInches(),
-                        odometry.getYInches(),
+                        "  Pose: X=<b>%.1fcm</b>  Y=<b>%.1fcm</b>  Hdg=<b>%.1f°</b>  |  Pods: F=<b>%d</b> S=<b>%d</b>",
+                        odometry.getXCm(),
+                        odometry.getYCm(),
                         odometry.getHeadingDegrees(),
                         odometry.getForwardTicks(),
                         odometry.getStrafeTicks()

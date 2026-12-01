@@ -90,7 +90,7 @@ public class RobotConstants {
     public static final boolean MECANUM_REVERSE_BACK_RIGHT = false;
 
     // =========================================================================
-    // Two-Wheel Odometry + IMU Configuration (inches & degrees)
+    // Two-Wheel Odometry + IMU Configuration (centimeters & degrees)
     // =========================================================================
     // Robot coordinate convention:
     //   +X = Robot Forward
@@ -104,16 +104,16 @@ public class RobotConstants {
     /** Encoder ticks per full revolution of each odometry dead wheel. */
     public static final double ODOMETRY_TICKS_PER_REV = 2000.0;
 
-    /** Diameter of the odometry dead wheels in inches (e.g., 32mm = 1.25984, 48mm = 1.88976). */
-    public static final double ODOMETRY_WHEEL_DIAMETER_INCHES = 32.0 / 25.4;
+    /** Diameter of the odometry dead wheels in centimeters (e.g., 32mm = 3.2cm, 48mm = 4.8cm). */
+    public static final double ODOMETRY_WHEEL_DIAMETER_CM = 3.2; // 32mm
 
-    /** Linear travel in inches per encoder tick for the forward odometry pod. */
-    public static final double ODOMETRY_FORWARD_INCHES_PER_TICK =
-            (Math.PI * ODOMETRY_WHEEL_DIAMETER_INCHES) / ODOMETRY_TICKS_PER_REV;
+    /** Linear travel in centimeters per encoder tick for the forward odometry pod. */
+    public static final double ODOMETRY_FORWARD_CM_PER_TICK =
+            (Math.PI * ODOMETRY_WHEEL_DIAMETER_CM) / ODOMETRY_TICKS_PER_REV;
 
-    /** Linear travel in inches per encoder tick for the strafe odometry pod. */
-    public static final double ODOMETRY_STRAFE_INCHES_PER_TICK =
-            (Math.PI * ODOMETRY_WHEEL_DIAMETER_INCHES) / ODOMETRY_TICKS_PER_REV;
+    /** Linear travel in centimeters per encoder tick for the strafe odometry pod. */
+    public static final double ODOMETRY_STRAFE_CM_PER_TICK =
+            (Math.PI * ODOMETRY_WHEEL_DIAMETER_CM) / ODOMETRY_TICKS_PER_REV;
 
     /**
      * Direction sign for the forward odometry pod (+1.0 or -1.0).
@@ -127,23 +127,23 @@ public class RobotConstants {
      */
     public static final double ODOMETRY_STRAFE_POD_DIRECTION = 1.0;
 
-    /** Forward pod X position relative to robot center (inches, + = forward). */
-    public static final double ODOMETRY_FORWARD_POD_X_INCHES = 0.0;
+    /** Forward pod X position relative to robot center (centimeters, + = forward). */
+    public static final double ODOMETRY_FORWARD_POD_X_CM = 0.0;
 
     /**
-     * Forward pod Y position relative to robot center (inches, + = left, - = right).
+     * Forward pod Y position relative to robot center (centimeters, + = left, - = right).
      * Used to cancel forward-pod rotation coupling during turns.
      */
-    public static final double ODOMETRY_FORWARD_POD_Y_INCHES = 0.0;
+    public static final double ODOMETRY_FORWARD_POD_Y_CM = 0.0;
 
     /**
-     * Strafe pod X position relative to robot center (inches, + = forward, - = backward).
+     * Strafe pod X position relative to robot center (centimeters, + = forward, - = backward).
      * Used to cancel strafe-pod rotation coupling during turns.
      */
-    public static final double ODOMETRY_STRAFE_POD_X_INCHES = 0.0;
+    public static final double ODOMETRY_STRAFE_POD_X_CM = 0.0;
 
-    /** Strafe pod Y position relative to robot center (inches, + = left). */
-    public static final double ODOMETRY_STRAFE_POD_Y_INCHES = 0.0;
+    /** Strafe pod Y position relative to robot center (centimeters, + = left). */
+    public static final double ODOMETRY_STRAFE_POD_Y_CM = 0.0;
 
     /** Small-angle threshold (radians) for Taylor approximation in pose exponential. */
     public static final double ODOMETRY_SMALL_ANGLE_THRESHOLD = 1e-6;
@@ -436,146 +436,155 @@ public class RobotConstants {
     // =========================================================================
     // Field Dimensions & Obstacles (FTC 2026-27 BIOBUZZ Official Field)
     // =========================================================================
-    // Field coordinate system (inches) - per FTC standard:
+    // Field coordinate system (centimeters) - per FTC standard:
     //   Origin (0,0) = Center of field (where 4 center tiles meet)
     //   +X = Toward Blue alliance wall (left from audience perspective)
     //   +Y = Toward far wall (away from audience)
     //   Heading: 0° = +X (toward Blue), CCW positive
     //   Tile grid: Columns A-F run Red→Blue, Rows 1-6 run far wall→audience
-    //   Each tile = 24" × 24", field = 144" × 144" inside perimeter walls
+    //   Each tile = 60.96cm × 60.96cm (24" × 24"), field = 365.76cm × 365.76cm (144" × 144") inside perimeter walls
+    //   Coordinates from official field CAD (ftc-biobuzz-sim field-manifest.json) and Event Field Setup Guide
 
-    /** Field total width (Y-axis) in inches - inside perimeter walls. */
-    public static final double FIELD_WIDTH_INCHES = 144.0; // 12ft
+    /** Inches to centimeters conversion factor. */
+    public static final double INCHES_TO_CM = 2.54;
 
-    /** Field total length (X-axis) in inches - inside perimeter walls. */
-    public static final double FIELD_LENGTH_INCHES = 144.0; // 12ft
+    /** Field total width (Y-axis) in centimeters - inside perimeter walls. */
+    public static final double FIELD_WIDTH_CM = 144.0 * INCHES_TO_CM; // 365.76cm (12ft)
 
-    /** Field perimeter wall height (inches) above tiles. */
-    public static final double FIELD_WALL_HEIGHT_INCHES = 11.7;
+    /** Field total length (X-axis) in centimeters - inside perimeter walls. */
+    public static final double FIELD_LENGTH_CM = 144.0 * INCHES_TO_CM; // 365.76cm (12ft)
 
-    /** Field perimeter wall thickness buffer (inches) for collision. */
-    public static final double FIELD_WALL_BUFFER_INCHES = 6.0;
+    /** Field perimeter wall height (centimeters) above tiles. */
+    public static final double FIELD_WALL_HEIGHT_CM = 11.7 * INCHES_TO_CM; // 29.718cm
 
-    /** Robot radius for collision checking (inches) - 18" starting cube diagonal / 2 + margin. */
-    public static final double ROBOT_RADIUS_INCHES = 13.0;
+    /** Field perimeter wall thickness buffer (centimeters) for collision. */
+    public static final double FIELD_WALL_BUFFER_CM = 6.0 * INCHES_TO_CM; // 15.24cm
 
-    /** Additional clearance around obstacles (inches). */
-    public static final double OBSTACLE_CLEARANCE_INCHES = 4.0;
+    /** Robot half-width for collision checking (centimeters) - 18" square robot / 2 = 9" = 22.86cm. */
+    public static final double ROBOT_HALF_WIDTH_CM = 9.0 * INCHES_TO_CM; // 22.86cm
 
-    /** Tile size in inches. */
-    public static final double TILE_SIZE_INCHES = 24.0;
+    /** Additional clearance around obstacles (centimeters). */
+    public static final double OBSTACLE_CLEARANCE_CM = 4.0 * INCHES_TO_CM; // 10.16cm
 
-    /** Half field dimensions (center to wall). */
-    public static final double HALF_FIELD_LENGTH = FIELD_LENGTH_INCHES / 2.0; // 72.0
-    public static final double HALF_FIELD_WIDTH = FIELD_WIDTH_INCHES / 2.0; // 72.0
+    /** Tile size in centimeters. */
+    public static final double TILE_SIZE_CM = 24.0 * INCHES_TO_CM; // 60.96cm
 
-    /** Starting positions for autonomous routines (X, Y, Heading in degrees).
+    /** Half field dimensions (center to wall) in centimeters. */
+    public static final double HALF_FIELD_LENGTH_CM = FIELD_LENGTH_CM / 2.0; // 182.88cm (72")
+    public static final double HALF_FIELD_WIDTH_CM = FIELD_WIDTH_CM / 2.0; // 182.88cm (72")
+
+    /** Starting positions for autonomous routines (X, Y, Heading in degrees) - CENTIMETERS.
      *  These are the key named positions that can be easily called.
      *  Format: {x, y, heading} where heading=0 is +X (toward Blue alliance).
      *
-     *  BIOBUZZ Loading Zones (per Event Field Setup Guide):
-     *  - Red Loading Zone: Tile A5 (column A, row 5) = X = -60", Y = 48" (approx)
-     *  - Blue Loading Zone: Tile F2 (column F, row 2) = X = +60", Y = -24" (approx)
-     *  Loading zones are 11" deep × 24" wide, outside field perimeter
-     *  Robot starting configuration limited to 18" cube (R102)
+     *  BIOBUZZ Loading Zones (per Event Field Setup Guide Rev 1.0):
+     *  - Red Loading Zone: Tile A5 (column A, row 5) = X ≈ -182.88cm to -195.58cm, Y = +36" to +48" (+91.44cm to +121.92cm)
+     *  - Blue Loading Zone: Tile F2 (column F, row 2) = X ≈ +182.88cm to +195.58cm, Y = -48" to -36" (-121.92cm to -91.44cm)
+     *  Loading zones are 27.94cm (11") deep × 60.96cm (24") wide, outside field perimeter
+     *  Robot starting configuration limited to 45.72cm (18") cube (R102)
      */
 
-    // Blue Alliance Start Positions (near Blue loading zone, X > 0)
-    /** Blue - Start Position 1: Loading zone left (Tile F2 left edge). */
-    public static final double[] BLUE_START_POS_1 = {60.0, -30.0, 0.0};
+    // Blue Alliance Start Positions (near Blue loading zone, X > 0, Tile F2: Y = -48" to -24")
+    /** Blue - Start Position 1: Loading zone left edge (Tile F2, Y = -48" = -121.92cm). */
+    public static final double[] BLUE_START_POS_1 = {77.5 * INCHES_TO_CM, -48.0 * INCHES_TO_CM, 0.0};
 
-    /** Blue - Start Position 2: Loading zone center (Tile F2 center). */
-    public static final double[] BLUE_START_POS_2 = {60.0, -12.0, 0.0};
+    /** Blue - Start Position 2: Loading zone center (Tile F2, Y = -36" = -91.44cm). */
+    public static final double[] BLUE_START_POS_2 = {77.5 * INCHES_TO_CM, -36.0 * INCHES_TO_CM, 0.0};
 
-    /** Blue - Start Position 3: Loading zone right (Tile F2 right edge). */
-    public static final double[] BLUE_START_POS_3 = {60.0, 6.0, 0.0};
+    /** Blue - Start Position 3: Loading zone right edge (Tile F2, Y = -24" = -60.96cm). */
+    public static final double[] BLUE_START_POS_3 = {77.5 * INCHES_TO_CM, -24.0 * INCHES_TO_CM, 0.0};
 
-    /** Blue - Start Position Unknown: Generic safe start in loading zone. */
-    public static final double[] BLUE_START_POS_UNK = {54.0, -12.0, 0.0};
+    /** Blue - Start Position Unknown: Generic safe start in loading zone center. */
+    public static final double[] BLUE_START_POS_UNK = {77.5 * INCHES_TO_CM, -36.0 * INCHES_TO_CM, 0.0};
 
-    // Red Alliance Start Positions (near Red loading zone, X < 0)
-    /** Red - Start Position 1: Loading zone left (Tile A5 left edge). */
-    public static final double[] RED_START_POS_1 = {-60.0, 42.0, 180.0};
+    // Red Alliance Start Positions (near Red loading zone, X < 0, Tile A5: Y = +24" to +48")
+    /** Red - Start Position 1: Loading zone left edge (Tile A5, Y = +24" = +60.96cm). */
+    public static final double[] RED_START_POS_1 = {-77.5 * INCHES_TO_CM, 24.0 * INCHES_TO_CM, 180.0};
 
-    /** Red - Start Position 2: Loading zone center (Tile A5 center). */
-    public static final double[] RED_START_POS_2 = {-60.0, 60.0, 180.0};
+    /** Red - Start Position 2: Loading zone center (Tile A5, Y = +36" = +91.44cm). */
+    public static final double[] RED_START_POS_2 = {-77.5 * INCHES_TO_CM, 36.0 * INCHES_TO_CM, 180.0};
 
-    /** Red - Start Position 3: Loading zone right (Tile A5 right edge). */
-    public static final double[] RED_START_POS_3 = {-60.0, 78.0, 180.0};
+    /** Red - Start Position 3: Loading zone right edge (Tile A5, Y = +48" = +121.92cm). */
+    public static final double[] RED_START_POS_3 = {-77.5 * INCHES_TO_CM, 48.0 * INCHES_TO_CM, 180.0};
 
-    /** Red - Start Position Unknown: Generic safe start in loading zone. */
-    public static final double[] RED_START_POS_UNK = {-54.0, 60.0, 180.0};
+    /** Red - Start Position Unknown: Generic safe start in loading zone center. */
+    public static final double[] RED_START_POS_UNK = {-77.5 * INCHES_TO_CM, 36.0 * INCHES_TO_CM, 180.0};
 
-    // Key field waypoints (easily callable) - BIOBUZZ field elements
+    // Key field waypoints (easily callable) - BIOBUZZ field elements - CENTIMETERS
     /** Field center (origin). */
     public static final double[] FIELD_CENTER = {0.0, 0.0, 0.0};
 
     /** Blue alliance wall center. */
-    public static final double[] BLUE_WALL_CENTER = {72.0, 0.0, 0.0};
+    public static final double[] BLUE_WALL_CENTER = {72.0 * INCHES_TO_CM, 0.0, 0.0};
 
     /** Red alliance wall center. */
-    public static final double[] RED_WALL_CENTER = {-72.0, 0.0, 180.0};
+    public static final double[] RED_WALL_CENTER = {-72.0 * INCHES_TO_CM, 0.0, 180.0};
 
-    /** Blue garden (far wall, right corner from blue perspective = Tile F6). */
-    public static final double[] BLUE_GARDEN = {60.0, 72.0, 90.0};
+    /** Blue garden (far wall, right corner from blue perspective = Tile F6, X=+60", Y=+72"). */
+    public static final double[] BLUE_GARDEN = {60.0 * INCHES_TO_CM, 72.0 * INCHES_TO_CM, 90.0};
 
-    /** Red garden (far wall, left corner from red perspective = Tile A1). */
-    public static final double[] RED_GARDEN = {-60.0, -72.0, 270.0};
+    /** Red garden (far wall, left corner from red perspective = Tile A1, X=-60", Y=-72"). */
+    public static final double[] RED_GARDEN = {-60.0 * INCHES_TO_CM, -72.0 * INCHES_TO_CM, 270.0};
 
-    // Hive frame positions (center of field, slightly offset)
-    /** Hive frame center - pivots 25.5" apart, frame 49.46"×38.95", pivot height 43.95". */
+    // Hive frame positions (from official CAD: pivots at X=±12.76", Z=0; cells at Z=±9.4")
+    // AndyMark: pivots 25.5" apart, cells 18.8" apart center-to-center on each hive
+    /** Hive frame center (midpoint between two hive pivots). */
     public static final double[] HIVE_CENTER = {0.0, 0.0, 0.0};
 
-    /** Blue hive cell (audience side, starts up with blue nectar). */
-    public static final double[] BLUE_HIVE_CELL = {0.0, -15.4, 0.0};
+    /** Blue hive cell (audience side / +Y, starts up with blue nectar). Pivot at X=+12.76", cell at Y=+9.4". */
+    public static final double[] BLUE_HIVE_CELL = {12.76 * INCHES_TO_CM, 9.4 * INCHES_TO_CM, 0.0};
 
-    /** Red hive cell (far side, starts up with red nectar). */
-    public static final double[] RED_HIVE_CELL = {0.0, 15.4, 180.0};
+    /** Red hive cell (far side / -Y, starts up with red nectar). Pivot at X=-12.74", cell at Y=-9.4". */
+    public static final double[] RED_HIVE_CELL = {-12.74 * INCHES_TO_CM, -9.4 * INCHES_TO_CM, 180.0};
 
-    // Flower positions (centered on each wall, inset ~6.5")
-    /** Blue flower (on Blue alliance wall). */
-    public static final double[] BLUE_FLOWER = {65.5, 0.0, 0.0};
+    // Flower positions (at wall corners per official field CAD, inset ~4" from corners)
+    // Field half-size = 72" (182.88cm), flowers at wall boundaries with ~23.2" (58.9cm) offset from center
+    /** Blue flower (on Blue alliance wall, audience side - Tile F4/F3 boundary, X=+72", Y=-23.2"). */
+    public static final double[] BLUE_FLOWER = {72.0 * INCHES_TO_CM, -23.2 * INCHES_TO_CM, 0.0};
 
-    /** Red flower (on Red alliance wall). */
-    public static final double[] RED_FLOWER = {-65.5, 0.0, 180.0};
+    /** Red flower (on Red alliance wall, far side - Tile A3/A4 boundary, X=-72", Y=+23.2"). */
+    public static final double[] RED_FLOWER = {-72.0 * INCHES_TO_CM, 23.2 * INCHES_TO_CM, 180.0};
 
-    /** Audience wall flower (far wall, left side). */
-    public static final double[] AUDIENCE_FLOWER = {0.0, -65.5, 90.0};
+    /** Audience wall flower (audience wall, blue side - Tile D6/C6 boundary, X=+23.2", Y=-72"). */
+    public static final double[] AUDIENCE_FLOWER = {23.2 * INCHES_TO_CM, -72.0 * INCHES_TO_CM, 90.0};
 
-    /** Far wall flower (far wall, right side). */
-    public static final double[] FAR_WALL_FLOWER = {0.0, 65.5, 270.0};
+    /** Far wall flower (far wall, red side - Tile C1/D1 boundary, X=-23.2", Y=+72"). */
+    public static final double[] FAR_WALL_FLOWER = {-23.2 * INCHES_TO_CM, 72.0 * INCHES_TO_CM, 270.0};
 
-    // Loading zone centers (outside field perimeter)
+    // Loading zone centers (outside field perimeter) - CENTIMETERS
+    // Tile F2 (Blue): X=+72" to +83", center X=+77.5", Z=-36" (row 2 center)
     /** Blue loading zone center (Tile F2). */
-    public static final double[] BLUE_LOADING_ZONE = {72.0 + 5.5, -12.0, 0.0};
+    public static final double[] BLUE_LOADING_ZONE = {77.5 * INCHES_TO_CM, -36.0 * INCHES_TO_CM, 0.0};
 
+    // Tile A5 (Red): X=-72" to -83", center X=-77.5", Z=+36" (row 5 center)
     /** Red loading zone center (Tile A5). */
-    public static final double[] RED_LOADING_ZONE = {-72.0 - 5.5, 60.0, 180.0};
+    public static final double[] RED_LOADING_ZONE = {-77.5 * INCHES_TO_CM, 36.0 * INCHES_TO_CM, 180.0};
 
-    // Obstacle definitions (static field elements) - Each: {centerX, centerY, radius}
-    /** Hive frame obstacle (center of field, large footprint 49.46"×38.95"). */
-    public static final double[] OBSTACLE_HIVE = {0.0, 0.0, 32.0};
+    // Obstacle definitions (static field elements) - Each: {centerX, centerY, radius} - CENTIMETERS
+    // Hive frame: from CAD, spans X≈-12.7" to +12.7", Y≈-25.1" to +25.1" (footprint ~125cm×125cm)
+    /** Hive frame obstacle (center of field, footprint ~125cm×125cm, radius ~65cm). */
+    public static final double[] OBSTACLE_HIVE = {0.0, 0.0, 65.0 * INCHES_TO_CM};
 
-    /** Blue garden obstacle (Tile F6, 23"×2"). */
-    public static final double[] OBSTACLE_BLUE_GARDEN = {60.0, 72.0, 12.0};
+    /** Blue garden obstacle (Tile F6, 58.42cm×5.08cm, center X=+60", Y=+72"). */
+    public static final double[] OBSTACLE_BLUE_GARDEN = {60.0 * INCHES_TO_CM, 72.0 * INCHES_TO_CM, 12.0 * INCHES_TO_CM};
 
-    /** Red garden obstacle (Tile A1, 23"×2"). */
-    public static final double[] OBSTACLE_RED_GARDEN = {-60.0, -72.0, 12.0};
+    /** Red garden obstacle (Tile A1, 58.42cm×5.08cm, center X=-60", Y=-72"). */
+    public static final double[] OBSTACLE_RED_GARDEN = {-60.0 * INCHES_TO_CM, -72.0 * INCHES_TO_CM, 12.0 * INCHES_TO_CM};
 
-    /** Blue flower obstacle. */
-    public static final double[] OBSTACLE_BLUE_FLOWER = {65.5, 0.0, 6.0};
+    /** Blue flower obstacle (X=+72", Y=-23.2"). */
+    public static final double[] OBSTACLE_BLUE_FLOWER = {72.0 * INCHES_TO_CM, -23.2 * INCHES_TO_CM, 6.0 * INCHES_TO_CM};
 
-    /** Red flower obstacle. */
-    public static final double[] OBSTACLE_RED_FLOWER = {-65.5, 0.0, 6.0};
+    /** Red flower obstacle (X=-72", Y=+23.2"). */
+    public static final double[] OBSTACLE_RED_FLOWER = {-72.0 * INCHES_TO_CM, 23.2 * INCHES_TO_CM, 6.0 * INCHES_TO_CM};
 
-    /** Audience flower obstacle. */
-    public static final double[] OBSTACLE_AUDIENCE_FLOWER = {0.0, -65.5, 6.0};
+    /** Audience flower obstacle (X=+23.2", Y=-72"). */
+    public static final double[] OBSTACLE_AUDIENCE_FLOWER = {23.2 * INCHES_TO_CM, -72.0 * INCHES_TO_CM, 6.0 * INCHES_TO_CM};
 
-    /** Far wall flower obstacle. */
-    public static final double[] OBSTACLE_FAR_WALL_FLOWER = {0.0, 65.5, 6.0};
+    /** Far wall flower obstacle (X=-23.2", Y=+72"). */
+    public static final double[] OBSTACLE_FAR_WALL_FLOWER = {-23.2 * INCHES_TO_CM, 72.0 * INCHES_TO_CM, 6.0 * INCHES_TO_CM};
 
     /** Field perimeter walls (treated as boundaries, not circular obstacles). */
-    // Wall boundaries handled separately in checkPathObstacle with FIELD_WALL_BUFFER_INCHES
+    // Wall boundaries handled separately in checkPathObstacle with FIELD_WALL_BUFFER_CM
 
     // =========================================================================
     // Odometry Auto-Drive Configuration
@@ -587,8 +596,8 @@ public class RobotConstants {
     /** Maximum turn speed for auto-drive (0.0 to 1.0). */
     public static final double AUTO_TURN_MAX_SPEED = 0.5;
 
-    /** Position tolerance for reaching waypoint (inches). */
-    public static final double AUTO_DRIVE_POS_TOLERANCE_INCHES = 2.0;
+    /** Position tolerance for reaching waypoint (centimeters). */
+    public static final double AUTO_DRIVE_POS_TOLERANCE_CM = 2.0 * INCHES_TO_CM; // 5.08cm
 
     /** Heading tolerance for reaching waypoint (degrees). */
     public static final double AUTO_DRIVE_HEADING_TOLERANCE_DEGREES = 3.0;

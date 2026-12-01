@@ -46,6 +46,9 @@ Before making a change:
 For the gamepad layout, operating controls, and coordinate convention, see
 [`driverinfo.md`](../driverinfo.md).
 
+For complete field layout coordinates, game element positions, loading zones, and autonomous start poses, see
+[`field-reference.md`](field-reference.md).
+
 ## 2. Build and deploy
 
 ### Requirements
