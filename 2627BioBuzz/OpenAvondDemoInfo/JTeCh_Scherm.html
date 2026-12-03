@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JTeCh Masters – Robotscherm</title>
+<style>
+:root{--bg:#0a2a5e;--ice:#e6f0ff;--dim:#9dbbea;--blue:#1e6bff;--cyan:#5fd4ff;--line:rgba(230,240,255,.45);--bad:#ff7a7a;
+--f:Bahnschrift,"Arial Narrow","Roboto Condensed",sans-serif}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html{font-size:clamp(14px,1.9vh,24px)}
+html,body{height:100%;overflow:hidden;cursor:none}
+body{background:var(--bg) linear-gradient(rgba(230,240,255,.07) 1px,transparent 1px) 0 0/40px 40px,linear-gradient(90deg,rgba(230,240,255,.07) 1px,transparent 1px) 0 0/40px 40px;color:var(--ice);font-family:var(--f)}
+#c{position:fixed;inset:0;width:100vw;height:100vh}
+#ui{position:relative;height:100%;display:grid;grid-template-columns:1fr minmax(340px,31vw)}
+.left{display:flex;flex-direction:column;min-width:0;min-height:0}
+#vr{position:relative;flex:1;min-height:0}
+.brand{position:absolute;left:1.4rem;top:1.2rem;display:flex;align-items:center;gap:.9rem}
+.brand svg{height:3.6rem}.brand b{font-size:1.7rem;font-weight:700}
+.cap{position:absolute;left:1.4rem;bottom:1.2rem}
+.cap h1{font-size:3.4rem;line-height:1;font-weight:700}
+.cap p{margin-top:.3rem;font-size:1.2rem;color:var(--cyan)}
+.strip{display:flex;height:26vh;border-top:1px solid var(--line)}
+.sp{flex:1;padding:.5rem 1rem;border-left:1px solid var(--line);min-width:0;overflow:hidden;font-size:1.05rem}
+.sp:first-child{border:0}.sp.w{flex:1.4}
+.sp h3,.blk h3{font-size:1.15rem;font-weight:700;margin-bottom:.3rem}
+#pg{width:100%;height:44%;display:block;border:1px solid var(--line)}
+.terms{display:flex;gap:.3rem 1rem;margin-top:.35rem;flex-wrap:wrap}.terms span{color:var(--dim)}.terms b{color:var(--cyan)}
+aside{border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+aside>*{border-bottom:1px solid var(--line)}
+#vf{flex:1;min-height:12vh;position:relative}
+#vf span{position:absolute;left:.8rem;top:.5rem;font-size:1rem;color:var(--dim)}
+.sb{padding:.7rem 1.1rem;border-left:.45rem solid var(--ice)}
+.sb.act{border-left-color:var(--cyan)}.sb.err{border-left-color:var(--bad)}
+#st{font-size:2.4rem;font-weight:700;line-height:1}
+#task{font-size:1.3rem;margin-top:.2rem}
+.blk{padding:.6rem 1.1rem}
+#pt{font-size:1rem;line-height:1.3;color:var(--dim)}
+dl div,.ck{display:flex;align-items:baseline;gap:.5rem;font-size:1.1rem;padding:.1rem 0}
+dl i,.ck i{flex:1;border-bottom:2px dotted var(--line);transform:translateY(-.25rem)}
+dd{font-weight:700;color:var(--cyan)}
+.ck b.ok{color:var(--cyan)}.ck b.bad{color:var(--bad)}.ck b.wait{color:var(--dim)}
+.mh{display:flex;justify-content:space-between;align-items:baseline}
+.mh b{font-size:1.5rem}.mh span{font-size:2rem;font-weight:700;color:var(--cyan)}
+.bar{position:relative;height:.5rem;border:1px solid var(--line);margin:.35rem 0}
+.bar i{display:block;height:100%;background:var(--cyan)}.bar u{position:absolute;top:-.3rem;bottom:-.3rem;width:2px;background:var(--ice)}
+.blk small{color:var(--dim);font-size:.95rem}
+.tot{font-size:2.2rem;font-weight:700;color:var(--cyan);float:right;line-height:1}
+#ev{list-style:none;padding:0;font-size:1.05rem}#ev li{padding:.1rem 0;color:var(--dim)}#ev li:first-child{color:var(--ice)}
+.tb{display:grid;grid-template-columns:1.3fr 1fr 1.2fr;padding:0;border-bottom:0}
+.tb div{padding:.5rem 1rem;border-left:1px solid var(--line);font-size:1.15rem;font-weight:700}
+.tb div:first-child{border:0}.tb small{display:block;font-size:.8rem;font-weight:400;color:var(--dim)}
+.mb{display:flex;align-items:center;gap:.5rem;font-size:1rem;padding:.05rem 0}.mb span{width:6.5em;white-space:nowrap;overflow:hidden}.mb b{width:3.2em;text-align:right;color:var(--cyan)}
+.mb u{flex:1;height:.55rem;border:1px solid var(--line);position:relative}.mb u i{position:absolute;top:0;bottom:0;background:var(--cyan)}
+#vf em{position:absolute;left:.8rem;bottom:.5rem;font-style:normal;font-size:1.05rem;color:var(--cyan)}
+#err{position:absolute;right:1.4rem;top:1.2rem;max-width:min(46%,34rem);background:rgba(74,12,26,.95);border:2px solid var(--bad);border-left-width:.6rem;padding:.7rem 1rem}
+#err.warn{background:rgba(72,54,8,.95);border-color:#ffcf5f}
+#err h2{font-size:1.5rem;line-height:1.1;margin-top:.15rem}#err p{margin-top:.35rem;font-size:1.05rem}#err small{color:var(--dim)}
+#help{position:fixed;inset:0;background:rgba(6,24,56,.96);padding:3rem 4rem;font-size:1.1rem;line-height:1.6;overflow:auto;cursor:auto;display:none}
+#help h2{font-size:2rem;margin-bottom:.6rem}
+#help pre{font:.85rem/1.45 ui-monospace,Consolas,monospace;color:var(--cyan);margin:.6rem 0 1rem}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <div class="left">
+    <section id="vr">
+      <div class="brand"><span id="logo"></span><b>JTeCh Masters</b></div>
+      <div class="cap"><h1 id="pn"></h1><p id="inv" hidden></p></div>
+      <div id="err" hidden></div>
+    </section>
+    <div class="strip" id="strip" hidden>
+      <div class="sp w" id="pPid" hidden><h3 id="pgn"></h3><canvas id="pg"></canvas><div class="terms" id="ptm"></div></div>
+      <div class="sp" id="pPath" hidden><h3>Route</h3><dl id="pd"></dl></div>
+      <div class="sp" id="pChk" hidden><h3 id="ckh"></h3><div id="ck"></div></div>
+      <div class="sp" id="pSen" hidden><h3>Sensoren</h3><dl id="sd"></dl></div>
+      <div class="sp" id="pMot" hidden><h3>Motoren en servo’s</h3><div id="mt2"></div></div>
+      <div class="sp" id="pPad" hidden><h3>Bestuurder</h3><canvas id="gc" style="width:100%;height:60%"></canvas><div id="gb" class="terms"></div></div>
+      <div class="sp" id="pSys" hidden><h3>Systeem</h3><dl id="sy"></dl><canvas id="sk" style="width:100%;height:26%"></canvas></div>
+    </div>
+  </div>
+  <aside>
+    <div id="vf"><span>Het veld</span><em id="pose"></em></div>
+    <div class="sb" id="sb"><div id="st">WACHT</div><div id="task">–</div></div>
+    <div class="blk" id="pMatch" hidden><div class="mh"><b id="mp"></b><span id="mt"></span></div><div class="bar"><i id="mb"></i><u id="mk"></u></div><small id="mn"></small></div>
+    <div class="blk" id="pScore" hidden><h3>Score <span class="tot" id="tot"></span></h3><dl id="sc"></dl></div>
+    <div class="blk" id="pPart" hidden><p id="pt"></p><dl id="ps" style="margin-top:.5rem"></dl></div>
+    <div class="blk" id="pEv" hidden><ul id="ev"></ul></div>
+    <div class="blk" id="pSes" hidden><h3>Vandaag</h3><dl id="ses"></dl></div>
+    <div class="tb"><div>JTeCh Masters<small>FTC-team</small></div><div id="bat">–<small>accu</small></div><div id="cn">–<small>verbinding</small></div></div>
+  </aside>
+</div>
+
+<div id="help">
+  <h2>Beheer (alleen voor het team). Panelen verschijnen alleen als de robot er data voor stuurt.</h2>
+  Toetsen: <b>1</b> start · <b>2</b> volgend onderdeel · <b>3</b> terug naar overzicht · <b>4</b> stop · <b>S</b> ESP32-knoppen koppelen (Chrome/Edge) · <b>F</b> volledig scherm · <b>H</b> sluit dit venster.<br>
+  De ESP32 stuurt de woorden START, NEXT, VIEW en STOP over USB (115200 baud).<br>
+  Websocket: <b>ws://192.168.43.1:8765</b>, of zet <b>?ws=ws://…</b> achter de bestandsnaam. Zonder verbinding draait een demo. Bij Start en Stop stuurt het scherm {"cmd":"start"} of {"cmd":"stop"} naar de robot. Zonder internet: zet three.min.js (r128) naast dit bestand.
+<pre>{ "status": "ACTIEF",            // WACHT | ACTIEF | FOUT
+  "task": "Vliegwiel opspinnen",
+  "battery": 12.6,
+  "part": "launcher",            // overview | drive | odo | electronics | intake | gearbox | ramp | pusher | launcher | aimer
+  "stats": { "flywheelRpm": 4200, "flywheelTarget": 4500, "speed": 0.4, "heading": 90, "power": 0.9 },
+  "pose": { "x": 0.4, "y": 0.8, "heading": 1.57 },   // meter vanaf veldmidden, radialen
+  "pid": { "name": "Vliegwiel", "target": 4500, "actual": 4200, "p": 0.12, "i": 0.03, "d": -0.01, "out": 0.14, "kp": 0.0004, "ki": 0.0001, "kd": 0.00002 },
+  "path": { "algo": "A* + Pure Pursuit", "waypoints": [[-1.4,1.2],[-1.25,0.75],[-1,0.3]], "index": 1, "remaining": 0.6, "cte": 1.5, "eta": 1.0, "nodes": 184 },   // of null
+  "checks": [ { "name": "Gyro (IMU)", "state": "ok" } ],   // ok | fail | wait
+  "errors": [ { "level": "err", "code": "E501", "text": "Camera niet verbonden", "hint": "Controleer de USB-kabel" } ],   // err | warn
+  "hive": { "red": 1, "blue": -1 },   // 1 = cel aan publieksleer-kant omhoog, -1 = cel aan achterkant omhoog
+  "match": { "elapsed": 42 },   // seconden sinds start (30 auto, 8 overgang, 120 teleop)
+  "score": { "tips": 2, "cellItems": 3, "flowerItems": 4, "bottomBonus": 1, "garden": 2 },
+  "sensors": { "imu": 12.5, "tag": 6, "tagDist": 1.1, "fps": 30, "loop": 8 },   // tag: null als niets zichtbaar
+  "inv": { "pollen": 3, "nectar": 0 },
+  "event": "Bijenkorf gekanteld",
+  "motors": [ { "name": "Voor links", "power": 0.6, "rpm": 420, "amps": 1.2 } ],
+  "servos": [ { "name": "Duwer", "pos": 0.35 } ],
+  "gamepad": { "lx": 0, "ly": -0.5, "rx": 0, "ry": 0, "lt": 0, "rt": 0.8, "btn": ["A","RB"] },
+  "system": { "loop": 8.2, "volts": 12.4, "amps": 6.1, "wifi": -48, "ping": 11, "hubTemp": 41 },
+  "session": { "runtime": 1850, "cycles": 12, "scored": 24, "accuracy": 86, "avgCycle": 14.2, "distance": 210.5 } }</pre>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" onerror="this.onerror=null;this.src='three.min.js'"></script>
+<script>
+const $=s=>document.querySelector(s);
+/* ---------- logo ---------- */
+function gear(cx,cy,ro,ri,n,h){let d='';const s=Math.PI*2/n;
+ for(let i=0;i<n;i++){const a=i*s;[[ri,a],[ro,a+s*.18],[ro,a+s*.42],[ri,a+s*.6]].forEach(([r,t],j)=>d+=(i+j?'L':'M')+(cx+r*Math.cos(t)).toFixed(1)+' '+(cy+r*Math.sin(t)).toFixed(1))}
+ return '<path d="'+d+'ZM'+(cx+h)+' '+cy+'A'+h+' '+h+' 0 1 0 '+(cx-h)+' '+cy+'A'+h+' '+h+' 0 1 0 '+(cx+h)+' '+cy+'Z" fill="#000" fill-rule="evenodd"/>'}
+const tx=(x,y,s,t)=>'<text x="'+x+'" y="'+y+'" font-size="'+s+'" font-weight="700" text-anchor="middle" font-family="Bahnschrift,Arial Narrow,sans-serif">'+t+'</text>';
+$('#logo').innerHTML='<svg viewBox="0 0 200 190"><circle cx="100" cy="95" r="94" fill="#fff"/>'+gear(80,100,50,42,16,34)+gear(140,52,22,17,10,12)+gear(146,138,28,23,12,19)+tx(80,108,21,'JTeCh')+tx(146,141,9.5,'Masters')+'</svg>';
+
+/* ---------- onderdelen (aanpassen zodra de robotschets er is) ---------- */
+const HW={flywheel:false,aimer:false};   // zet op true zodra het vliegwiel / de mikker gemonteerd is
+const PARTS={
+ overview:{n:'Hele robot',t:'Drie lagen: onderin het chassis met wielen en elektronica, in het midden de intake en de helling, bovenin de launcher met het mik-systeem.',a:[0,.15,0],z:.8,s:[['Accu','battery','V']]},
+ drive:{n:'Aandrijving',t:'Vier wielen aan de hoeken van twee stevige rails. De motoren draaien de wielen, zodat de robot precies naar de juiste plek rijdt.',a:[0,.06,0],z:.5,s:[['Snelheid','speed','m/s'],['Koers','heading','°']]},
+ odo:{n:'Odometrie',t:'Twee losse meetwielen tellen hoe ver de robot rijdt, los van de aandrijfwielen. Zo weet hij ook zonder camera heel precies waar hij staat.',a:[0,.1,.065],z:.22,s:[['Meetwiel x','odoX',''],['Meetwiel y','odoY','']]},
+ electronics:{n:'Elektronica',t:'De Control Hub draait ons programma. De Expansion Hub geeft extra poorten voor motoren en servo’s.',a:[-.02,.1,-.03],z:.26,s:[['Accu','battery','V'],['Temperatuur','hubTemp','°C'],['Stroom','current','A']]},
+ intake:{n:'Intake',t:'Een roller met rubberen banden trekt pollen en nectar naar binnen. Rubberen bandjes tussen de rails sturen ze omhoog de robot in.',a:[.26,.07,0],z:.3,s:[['Vermogen','power','%'],['Object gepakt','hasItem','']]},
+ gearbox:{n:'Motor en overbrenging',t:'Een motor met een 4:1- en 5:1-tandwielkast levert veel kracht. Een 90°-tandwielkast draait de aandrijving een kwartslag, en een ketting brengt de kracht naar de intake.',a:[-.15,.09,-.15],z:.22,s:[['Motor','motorRpm','rpm'],['Na tandwielkast','outRpm','rpm']]},
+ ramp:{n:'Helling',t:'Een schuin aflopende plaat laat de ballen naar het vliegwiel rollen. Wandjes duwen ze naar het midden en een smalle sleuf zet ze precies op één lijn.',a:[0,.14,0],z:.34,s:[['Ballen op de helling','ballsOnRamp','']]},
+ pusher:{n:'Duwer',t:'Een servo duwt de bal omhoog het vliegwiel in, precies op het goede moment, zodat er steeds één bal tegelijk wegvliegt.',a:[-.17,.15,.04],z:.2,s:[['Servo-stand','servoPos','%']]},
+ launcher:{n:'Launcher',t:'Het vliegwiel draait razendsnel op een eigen motor zonder tandwielkast. Een bal die ertegenaan wordt geduwd, vliegt weg met die snelheid.',a:[-.1,.22,0],z:.24,s:[['Toerental','flywheelRpm','rpm'],['Doel','flywheelTarget','rpm']]},
+ aimer:{n:'Mikker',t:'De mikker is een verstelbare kap boven het vliegwiel. Een servo kantelt hem, zodat de bal onder de juiste hoek de bijenkorf in gaat.',a:[-.2,.26,0],z:.22,s:[['Hoek','aimAngle','°'],['Doel','aimTarget','°']]}};
+if(!HW.flywheel)PARTS.launcher.t='Nog niet gemonteerd. Straks: '+PARTS.launcher.t;
+if(!HW.aimer)PARTS.aimer.t='Nog niet gemonteerd. Straks: '+PARTS.aimer.t;
+const PH=['overview','drive','odo','electronics','intake','gearbox','ramp','pusher','launcher','aimer'];
+let S={status:'WACHT',task:'Verbinden met de robot…',battery:12.5,part:'overview',stats:{},pose:{x:0,y:0,heading:0}};
+let live=false,ws=null,lastTask='',lastErr='',lastHive='',lastBad=-1e9,evs=[];
+const ev=t=>{evs.unshift({t:performance.now(),x:t});evs.length=Math.min(evs.length,4)};
+const mmss=x=>Math.floor(x/60)+':'+String(Math.floor(x%60)).padStart(2,'0');
+function fmt(k,x){return x==null?'–':typeof x==='boolean'?(x?'ja':'nee'):typeof x!=='number'?x:(k==='power'||k==='servoPos')?Math.round(x*100):Math.abs(x)>=100?Math.round(x):+x.toFixed(1)}
+const nf=(x,d=2)=>x==null?'–':(+x).toFixed(d),row=(l,v)=>'<div><dt>'+l+'</dt><i></i><dd>'+v+'</dd></div>';
+function show(){
+ const now=performance.now(),p=PARTS[S.part]||PARTS.overview,v=Object.assign({battery:S.battery},S.stats),act=S.part!=='overview';
+ $('#st').textContent=S.status;$('#sb').className='sb '+(S.status==='ACTIEF'?'act':S.status==='FOUT'?'err':'');
+ $('#task').textContent=S.task;$('#pn').textContent=p.n;
+ if(S.task!==lastTask){lastTask=S.task;ev(S.task)}
+ const hs=S.hive?S.hive.red+','+S.hive.blue:'';if(lastHive&&hs!==lastHive)ev('Bijenkorf gekanteld');lastHive=hs;
+ $('#inv').hidden=!S.inv;if(S.inv)$('#inv').textContent='Aan boord: '+S.inv.pollen+' pollen'+(S.inv.nectar?' en '+S.inv.nectar+' nectar':'');
+ $('#pPart').hidden=!act;$('#pt').textContent=p.t;
+ $('#ps').innerHTML=p.s.map(([l,k,u])=>{const x=fmt(k,v[k]);return row(l,x+(u&&x!=='–'&&typeof x==='number'?' '+u:''))}).join('');
+ const m=S.match,e=m?m.elapsed:0;$('#pMatch').hidden=!m;
+ if(m){const ph=e<30?['Autonoom',30]:e<38?['Overgang',38]:e<158?['Teleop',158]:['Klaar',158];
+  $('#mp').textContent=ph[0];$('#mt').textContent=mmss(Math.max(0,ph[1]-e));$('#mb').style.width=Math.min(100,e/158*100)+'%';$('#mk').style.left=(98/158*100)+'%';
+  $('#mn').textContent=e<98?'Nectar in bloemen mag vanaf 1:00 resttijd':'Bloemen zijn vrij: nectar mag erin'}
+ const sc=S.score;$('#pScore').hidden=!m||!sc;
+ if(sc){const R=[['Bijenkorf gekanteld',sc.tips,20],['Elementen in cel',sc.cellItems,2],['In eigen bloemen',sc.flowerItems,2],['Onderste nectar',sc.bottomBonus,5],['Tuin',sc.garden,1]];
+  $('#tot').textContent=R.reduce((a,r)=>a+(r[1]||0)*r[2],0);$('#sc').innerHTML=R.map(r=>row(r[0],(r[1]||0)+' × '+r[2])).join('')}
+ const L=evs.filter(x=>now-x.t<9000);$('#pEv').hidden=!L.length;$('#ev').innerHTML=L.map(x=>'<li>'+x.x+'</li>').join('');
+ $('#bat').firstChild.textContent=S.battery?(+S.battery).toFixed(1)+' V':'–';$('#cn').firstChild.textContent=live?'robot':'demo';
+ /* strip */
+ const pd=S.pid,pa=S.path,ck=S.checks||[],sn=S.sensors,fails=ck.filter(c=>c.state==='fail');
+ if(ck.some(c=>c.state!=='ok'))lastBad=now;
+ const er=(S.errors||[]).concat(fails.map(c=>({level:'err',code:'CHK',text:'Controle mislukt: '+c.name,hint:c.detail||'Controleer dit onderdeel.'})));
+ const mo=S.motors||[],sv=S.servos||[],gp=S.gamepad,sy=S.system,gpOn=gp&&(Math.abs(gp.lx)+Math.abs(gp.ly)+Math.abs(gp.rx)+Math.abs(gp.ry)+(gp.lt||0)+(gp.rt||0)>.1||(gp.btn&&gp.btn.length));
+ const want=[['pChk',ck.length&&now-lastBad<6000],['pPid',!!pd&&act],['pPath',!!pa],['pMot',mo.some(m=>Math.abs(m.power)>.02)||(sv.length&&act)],['pSen',!!sn&&(sn.tag!=null||!!pa)],['pPad',!!gpOn],['pSys',!!sy]];
+ let nv=0;const vis={};want.forEach(([k,v])=>{vis[k]=!!v&&nv<4;if(vis[k])nv++});
+ for(const k in vis)$('#'+k).hidden=!vis[k];$('#strip').hidden=!nv;
+ if(vis.pMot)$('#mt2').innerHTML=mo.map(m=>'<div class="mb"><span>'+m.name+'</span><u><i style="left:'+(50+Math.min(0,m.power)*50)+'%;width:'+Math.abs(m.power)*50+'%"></i></u><b>'+(m.rpm!=null?Math.round(m.rpm):'')+'</b></div>').join('')+sv.map(q=>'<div class="mb"><span>'+q.name+'</span><u><i style="left:0;width:'+Math.max(0,Math.min(1,q.pos))*100+'%"></i></u><b>'+Math.round(q.pos*100)+'%</b></div>').join('');
+ if(vis.pPad)$('#gb').innerHTML=(gp.btn||[]).map(x=>'<span><b>'+x+'</b></span>').join('');
+ if(vis.pSys)$('#sy').innerHTML=row('Looptijd',nf(sy.loop,1)+' ms')+row('Spanning',nf(sy.volts,1)+' V')+row('Stroom',nf(sy.amps,1)+' A')+row('Wi-Fi',sy.wifi+' dBm')+row('Ping',sy.ping+' ms');
+ const ss=S.session;$('#pSes').hidden=!ss||(!!S.match&&S.match.elapsed<158);
+ if(ss)$('#ses').innerHTML=row('Aan het werk',mmss(ss.runtime))+row('Rondes',ss.cycles)+row('Pollen gescoord',ss.scored)+row('Nauwkeurigheid',ss.accuracy+'%')+row('Gem. rondetijd',nf(ss.avgCycle,1)+' s')+row('Afstand gereden',nf(ss.distance,0)+' m');
+ const po=S.pose;$('#pose').textContent=po?'x '+nf(po.x)+' m · y '+nf(po.y)+' m · koers '+Math.round((po.heading||0)*57.3)+'°':'';
+ if(pd){$('#pgn').textContent='Regelaar: '+pd.name+' (PID)';$('#ptm').innerHTML=[['P',nf(pd.p)],['I',nf(pd.i)],['D',nf(pd.d)],['uit',nf(pd.out)],['fout',nf(pd.target-pd.actual,0)],['kP/kI/kD',[pd.kp,pd.ki,pd.kd].join(' / ')]].map(([l,x])=>'<span>'+l+' <b>'+x+'</b></span>').join('')}
+ if(pa)$('#pd').innerHTML=row('Algoritme',pa.algo)+row('Waypoint',pa.index+' van '+pa.waypoints.length)+row('Resterend',nf(pa.remaining)+' m')+row('Afwijking van de lijn',nf(pa.cte,1)+' cm')+row('Geschatte tijd',nf(pa.eta,1)+' s')+row('Knopen bekeken',pa.nodes);
+ if(sn)$('#sd').innerHTML=row('Gyro (koers)',nf(sn.imu,1)+'°')+row('AprilTag',sn.tag==null?'geen':'#'+sn.tag)+(sn.tag!=null?row('Afstand tot tag',nf(sn.tagDist)+' m'):'')+row('Camerabeeld',sn.fps+' fps')+row('Looptijd',sn.loop+' ms');
+ $('#ckh').textContent='Controles '+ck.filter(c=>c.state==='ok').length+' van '+ck.length;
+ $('#ck').innerHTML=ck.map(c=>'<div class="ck">'+c.name+'<i></i><b class="'+(c.state==='ok'?'ok':c.state==='fail'?'bad':'wait')+'">'+(c.state==='ok'?'OK':c.state==='fail'?'FOUT':'bezig')+'</b></div>').join('');
+ const tp=er.find(x=>x.level==='err')||er[0],key=tp?tp.code+tp.text:'';$('#err').hidden=!tp;
+ if(tp){$('#err').className=tp.level==='warn'?'warn':'';$('#err').innerHTML='<small>'+(tp.level==='warn'?'Waarschuwing':'Fout')+' '+tp.code+(er.length>1?' · nog '+(er.length-1)+' melding(en)':'')+'</small><h2>'+tp.text+'</h2><p>Wat te doen: '+(tp.hint||'–')+'</p>'}
+ if(key&&key!==lastErr)ev((tp.level==='warn'?'Waarschuwing ':'Fout ')+tp.code);lastErr=key;
+}
+
+/* ---------- websocket ---------- */
+const URL_=new URLSearchParams(location.search).get('ws')||'ws://192.168.43.1:8765';
+function connect(){
+ try{ws=new WebSocket(URL_)}catch(e){return setTimeout(connect,3000)}
+ ws.onmessage=e=>{try{const m=JSON.parse(e.data);live=true;
+  if(m.status)S.status=m.status;if(m.task)S.task=m.task;if(m.battery!=null)S.battery=m.battery;
+  if(m.part)S.part=PH.includes(m.part)?m.part:'overview';if(m.stats)S.stats=m.stats;if(m.pose)S.pose=m.pose;['pid','path','checks','errors','hive','match','score','sensors','inv','motors','servos','gamepad','system','session'].forEach(k=>{if(k in m)S[k]=m[k]});if(m.event)ev(m.event)}catch(_){}};
+ ws.onclose=()=>{live=false;setTimeout(connect,3000)};ws.onerror=()=>ws.close();
+}
+connect();
+
+/* ---------- demo (draait zolang er geen robot verbonden is; slaat niet-gemonteerde onderdelen over) ---------- */
+const DEMO=[['Positie bepalen met odometrie','odo'],['Rijden naar het startpunt','drive'],['Object oppakken','intake'],['Motor trekt de intake aan','gearbox'],['Ballen naar boven geleiden','ramp'],HW.flywheel&&['Vliegwiel opspinnen','launcher'],HW.aimer&&['Mikken op de bijenkorf','aimer'],HW.flywheel&&['Schieten','pusher'],['Terug naar start','drive'],['Wachten op de volgende ronde','overview']].filter(Boolean);
+const CK=['Accu boven 12 V','Motoren gevonden','Camera','Gyro (IMU)','Odometrie-wielen','Driver Station'];
+const ix=n=>DEMO.findIndex(x=>x[1]===n);
+function demo(t){
+ const N=DEMO.length,u=t%168,pre=u<8,e=pre?0:u-8,done=e>=158,c=Math.floor(e/(N*4)),k=pre||done?N-1:Math.floor(e/4)%N,f=(e%4)/4,d=DEMO[k],P=d[1],bk=N-2,
+  A=[-1.4,1.2],M=[-1.25,.75],B=[-1,.3],w=k===1?f:k>1&&k<bk?1:k===bk?1-f:0,
+  Lp=(a,b,q)=>[a[0]+(b[0]-a[0])*q,a[1]+(b[1]-a[1])*q],pp=w<.5?Lp(A,M,w*2):Lp(M,B,w*2-1),
+  drv=P==='drive',fl=P==='launcher'||P==='pusher',aim=P==='aimer',on=!pre&&!done,run=on&&k<N-1,
+  bad=c%4===3&&k===bk,warn=c%2===1&&P==='launcher',rem=(k===1?1-w:w)*.98,n3=Math.sin(t*3)*30,
+  tg=fl?4500:aim?32:17,ac=fl?(P==='launcher'?4500*f:4500+n3):aim?32*Math.min(1,f*1.6):17*w*.97,
+  kp=fl?.0004:.05,ki=fl?.0001:.01,kd=fl?.00002:.004,er=tg-ac,dd=-kd*(fl?n3:3),sx=ix('pusher'),ir=ix('ramp'),ia=ix('aimer'),drive_in=P==='intake'||P==='gearbox';
+ S={status:bad?'FOUT':run?'ACTIEF':'WACHT',task:pre?'Controles voor de wedstrijd':done?'Wedstrijd afgelopen':d[0],battery:12.4-((t/600)%1)*.3,part:pre?'electronics':P,
+  pose:{x:pp[0],y:pp[1],heading:run?.3*w:0},
+  stats:{speed:drv?.6:0,heading:Math.round(17*w),odoX:Math.round(pp[0]*2000),odoY:Math.round(pp[1]*2000),hubTemp:38+Math.round(e/30),current:2+(fl?3:0),power:drive_in?.9:0,hasItem:k>=ir&&k<bk,motorRpm:drive_in?5200:0,outRpm:drive_in?260:0,ballsOnRamp:P==='ramp'?2:k>ir&&k<bk?1:0,servoPos:P==='pusher'?Math.abs(Math.sin(f*Math.PI*2)):0,flywheelTarget:fl?4500:0,flywheelRpm:fl?(P==='launcher'?4500*f:4500+n3):0,aimAngle:aim?Math.round(32*Math.min(1,f*1.6)):ia>=0&&k>ia&&k<bk?32:0,aimTarget:ia>=0&&k>=ia&&k<bk?32:0},
+  pid:run&&(drv||fl||aim)?{name:fl?'Vliegwiel':aim?'Mikhoek':'Koers',target:tg,actual:ac,p:kp*er,i:ki*er*3,d:dd,out:kp*er+ki*er*3+dd,kp,ki,kd}:null,
+  path:run&&drv?{algo:'A* + Pure Pursuit',waypoints:[A,M,B],index:w<.5?1:2,remaining:rem,cte:Math.sin(t*2)*2,eta:rem/.6,nodes:184}:null,
+  checks:CK.map((x,i)=>({name:x,state:bad&&i===2?'fail':pre&&u<(i+1)*1.2?'wait':'ok',detail:'Controleer de USB-kabel van de camera.'})),
+  errors:warn?[{level:'warn',code:'W310',text:'Vliegwiel haalt het doeltoerental niet',hint:'Accu bijna leeg? Controleer de spanning.'}]:[],
+  match:pre?null:{elapsed:e},
+  sensors:run?{imu:17*w,tag:P==='odo'||fl||aim?6:null,tagDist:1.1,fps:30,loop:8}:null,
+  inv:on?{pollen:k<=ir?3:sx>=0&&k===sx?Math.max(0,4-Math.floor(f*4)):sx>=0&&k>sx?0:4,nectar:0}:null};
+ S.motors=[['Voor links',drv?.6:0],['Voor rechts',drv?.6:0],['Achter links',drv?.6:0],['Achter rechts',drv?.6:0],['Intake',drive_in?.9:0]].map(([name,power])=>({name,power,rpm:power*430,amps:Math.abs(power)*2.2})).concat(HW.flywheel?[{name:'Vliegwiel',power:fl?.8:0,rpm:S.stats.flywheelRpm,amps:fl?3:0}]:[]);
+ S.servos=[{name:'Duwer',pos:S.stats.servoPos}].concat(HW.aimer?[{name:'Mikker',pos:S.stats.aimAngle/90}]:[]);
+ S.system={loop:8+Math.sin(t*5),volts:S.battery,amps:S.motors.reduce((a,m)=>a+m.amps,0)+1.2,wifi:-48,ping:11,hubTemp:S.stats.hubTemp};
+ S.gamepad=on&&e>=38&&k<N-1?{lx:Math.sin(t)*.3,ly:drv?-.6:0,rx:0,ry:0,lt:0,rt:P==='intake'?.9:0,btn:P==='pusher'?['A']:[]}:null;
+ S.session={runtime:t,cycles:Math.floor(t/(N*4)),scored:HW.flywheel?Math.floor(t/(N*4))*4:0,accuracy:86,avgCycle:N*4,distance:t*.12};
+ if(HW.flywheel){S.hive={red:k<bk?1:-1,blue:-1};S.score=pre?null:{tips:c+(k>=bk?1:0),cellItems:k>=bk?3:0,flowerItems:e>98?Math.min(8,Math.floor((e-98)/6)):0,bottomBonus:e>140?1:0,garden:Math.min(4,Math.floor(e/30))}}
+}
+
+/* ---------- bediening (knoppenkast of toetsen) ---------- */
+let dT=0,dRun=true,focus=null,fUntil=0;
+function cmd(c){const o=ws&&ws.readyState===1;
+ if(c==='START'){dT=0;dRun=true;focus=null;if(o)ws.send(JSON.stringify({cmd:'start'}))}
+ else if(c==='STOP'){dRun=false;focus=null;S={status:'WACHT',task:'Gestopt',battery:S.battery,part:'overview',stats:{},pose:S.pose};if(o)ws.send(JSON.stringify({cmd:'stop'}))}
+ else if(c==='NEXT'){focus=PH[(PH.indexOf(focus||S.part)+1)%PH.length];fUntil=performance.now()+10000}
+ else if(c==='VIEW')focus=null}
+async function serial(){
+ if(!('serial' in navigator))return;
+ try{const port=await navigator.serial.requestPort();await port.open({baudRate:115200});
+  const rd=port.readable.pipeThrough(new TextDecoderStream()).getReader();let b='';
+  for(;;){const {value,done}=await rd.read();if(done)break;b+=value;let i;while((i=b.indexOf('\n'))>=0){cmd(b.slice(0,i).trim());b=b.slice(i+1)}}}catch(e){}}
+addEventListener('keydown',e=>{const k=e.key.toLowerCase(),c={1:'START',2:'NEXT',3:'VIEW',4:'STOP'}[k];
+ if(c)cmd(c);else if(k==='s')serial();
+ else if(k==='f')document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+ else if(k==='h'){const h=$('#help');h.style.display=h.style.display==='block'?'none':'block'}});
+
+/* ---------- 3D: één canvas, twee beelden (robot + veld) ---------- */
+let ren,scene,cam,cam2,robot,walls,ring,hives,pathG,trail,tpts=[],V,view,spin={w:[],i:null,f:[],arm:null,aim:null},ok=false;
+function init3d(){
+ if(!window.THREE){$('#task').textContent='three.js niet geladen: controleer internet of zet three.min.js naast dit bestand.';return}
+ V=THREE.Vector3;view={t:new V(),z:.8};
+ ren=new THREE.WebGLRenderer({canvas:$('#c'),antialias:true,alpha:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.setClearColor(0,0);
+ scene=new THREE.Scene();scene.add(new THREE.AmbientLight(0xffffff,.75));
+ const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(3,6,2);scene.add(dl);
+ cam=new THREE.OrthographicCamera(-1,1,1,-1,.1,80);cam2=new THREE.OrthographicCamera(-1,1,1,-1,.1,80);
+ const M=c=>new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide}),
+ box=(w,h,d,c,x,y,z,p)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c));m.position.set(x,y,z);(p||scene).add(m);return m},
+ cz=(r,l,c,x,y,z,p,s)=>{const g=new THREE.CylinderGeometry(r,r,l,24);g.rotateX(Math.PI/2);const m=new THREE.Mesh(g,M(c));m.position.set(x,y,z);if(s)box(r*2.1,r*.25,l*1.1,0xe6f0ff,0,0,0,m);(p||scene).add(m);return m},
+ cx=(r,l,c,x,y,z,p)=>{const g=new THREE.CylinderGeometry(r,r,l,16);g.rotateZ(Math.PI/2);const m=new THREE.Mesh(g,M(c));m.position.set(x,y,z);(p||scene).add(m);return m},
+ ball=(r,c,x,y,z,p)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(r,14,10),M(c));m.position.set(x,y,z);(p||scene).add(m)},
+ RED=0xe24b4b,BLU=0x2f6dff,ICE=0xe6f0ff,F=3.66,T=F/6,tp=(x,z,w,d,c)=>box(w,.004,d,c,x,.003,z);
+ /* ===== VELD (BIOBUZZ, 6x6 tegels; rood links, publiek aan +z; rij A..F = x, kolom 1..6 = z) ===== */
+ const tx=r=>-F/2+T*(r+.5),tz=c=>F/2-T*(c-.5);
+ for(let r=0;r<6;r++)for(let c=1;c<=6;c++)box(T-.014,.02,T-.014,(r+c)%2?0x14459a:0x103b86,tx(r),-.01,tz(c));
+ walls=new THREE.Group();scene.add(walls);
+ [[0,-F/2,F+.08,.05],[0,F/2,F+.08,.05],[-F/2,0,.05,F],[F/2,0,.05,F]].forEach(([x,z,w,d])=>{const m=box(w,.3,d,ICE,x,.15,z,walls);m.material.transparent=true;m.material.opacity=.5});
+ /* alliantiegebieden (buiten het veld, 246 x 137 cm, tussen tegelnaad 1 en 5) */
+ [[-1,RED],[1,BLU]].forEach(([s,c])=>{tp(s*(F/2+1.3715),0,.05,2.44,c);[1,-1].forEach(q=>tp(s*(F/2+.686),q*1.2195,1.3715,.05,c))});
+ /* laadzones: rood op A5, blauw op F2 (58 x 28 cm, 3 stukken tape) */
+ [[0,5,RED,-1],[5,2,BLU,1]].forEach(([r,c,col,s])=>{const zc=tz(c),w=s*F/2;[1,-1].forEach(q=>tp(w-s*.14,zc+q*.3048,.2795,.05,col));tp(w-s*.2795,zc,.05,.61,col)});
+ /* tuinen: rood op A1, blauw op F6, elk met 4 pollen in een rij */
+ [[-1,1,RED],[1,-1,BLU]].forEach(([sx,sz,col])=>{const x0=sx*F/2,z0=sz*F/2;tp(x0-sx*.292,z0-sz*.095,.584,.05,col);for(let k=0;k<4;k++)ball(.0356,0xffd23f,x0-sx*(.0356+k*.0716),.0356,z0-sz*.0356)});
+ /* frame: twee driehoeken, kruisbalk, draaipunt 111,65 cm hoog */
+ box(1.2565,.03,.03,ICE,0,1.1165,0);
+ [-.628,.628].forEach(x=>[1,-1].forEach(sg=>{const l=box(.04,1.2213,.04,ICE,x,.558,sg*.2475);l.rotation.x=-sg*.4177;box(.04,.02,.99,ICE,x,.01,0)}));
+ /* bijenkorven: 2 cellen per korf, 47,8 cm uit elkaar; rood begint met publiekskant omhoog, blauw met achterkant omhoog */
+ const cell=(c,up)=>{const g=new THREE.Group(),h=.356,d=.305,w=.508,yc=.3,zc=.239;
+  const P=(a,b,e,x,y,z)=>{const m=box(a,b,e,c,x,y,z,g);m.material.transparent=true;m.material.opacity=.6};
+  P(w,h,.01,0,yc,zc-d/2);P(.01,h,d,-w/2,yc,zc);P(.01,h,d,w/2,yc,zc);P(w,.01,d,0,yc-h/2,zc);P(w,.01,d,0,yc+h/2,zc);
+  if(up)for(let k=0;k<3;k++)ball(.0455,c,(k-1)*.1,yc-h/2+.0455,zc-d/2+.06,g);return g};
+ hives=[[RED,-.29,1],[BLU,.29,-1]].map(([c,x,sg])=>{const g=new THREE.Group();g.position.set(x,1.1165,0);scene.add(g);
+  box(.5,.03,.5,0x0a1a3a,0,0,0,g);const a=cell(c,sg>0),b=cell(c,sg<0);b.rotation.y=Math.PI;g.add(a,b);g.rotation.x=-sg*.38;return g});
+ /* bloemen (4, aan de rand; plek bij benadering): 4 pollen, ring boven op 54,6 cm, middenring, onderring op de tegel */
+ [[-F/2+1.22,-F/2,0,.09],[F/2,-F/2+1.22,-.09,0],[F/2-1.22,F/2,0,-.09],[-F/2,F/2-1.22,.09,0]].forEach(([x,z,dx,dz])=>{
+  const g=new THREE.Group();g.position.set(x+dx,0,z+dz);scene.add(g);
+  const ring=(y,r,t)=>{const m=new THREE.Mesh(new THREE.TorusGeometry(r,t,8,24).rotateX(Math.PI/2),M(ICE));m.position.y=y;g.add(m)};
+  ring(.546,.0508,.007);ring(.2,.0508,.007);
+  const lr=new THREE.Mesh(new THREE.RingGeometry(.0355,.06,24).rotateX(-Math.PI/2),M(ICE));lr.position.y=.006;g.add(lr);
+  for(let k=0;k<4;k++){const a=k*Math.PI/2+.8;cz(.006,.346,ICE,Math.cos(a)*.0508,.373,Math.sin(a)*.0508,g).rotation.x=Math.PI/2*0;}
+  box(.015,.2,.015,ICE,-dx*.6,.1,-dz*.6,g);box(dx?.02:.1,.032,dx?.1:.02,ICE,-dx*.75,.562,-dz*.75,g);
+  for(let k=0;k<4;k++)ball(.0356,0xffd23f,(k%2?.004:-.004),.0356+k*.0716,0,g)});
+ pathG=new THREE.Group();scene.add(pathG);
+ trail=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.6}));scene.add(trail);
+ /* ===== ROBOT (voorkant = +x), gebouwd naar de foto van robot 32722 en de schets ===== */
+ robot=new THREE.Group();scene.add(robot);
+ ring=new THREE.Mesh(new THREE.RingGeometry(.32,.44,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x5fd4ff}));ring.position.y=.01;robot.add(ring);
+ const SV=0xb7bfca,BK=0x15181f,WD=0xd9b77e,CB=0xcfa66b,CR=0xe9dcc0,RD=0xe8554a,SB=0x4fb8f0,GY=0x8d95a3,PU=0x8a3ffc,GR=0x58d68d,DK=0x2a3347,OR=0xff9a1f,
+ ghost=m=>{m.traverse(o=>{if(o.material){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.22}});return m},
+ link=(a,b,t,c)=>{const dx=b[0]-a[0],dy=b[1]-a[1],m=box(Math.hypot(dx,dy),t,t,c,(a[0]+b[0])/2,(a[1]+b[1])/2,a[2],robot);m.rotation.z=Math.atan2(dy,dx);return m};
+ [-.115,.115].forEach(z=>{box(.46,.05,.035,SV,0,.05,z,robot);[.2,.36].forEach(y=>box(.4,.02,.02,SV,-.02,y,z,robot));[-.2,-.02,.15].forEach(x=>box(.02,.32,.02,SV,x,.21,z,robot))});
+ [-.2,.15].forEach(x=>[.2,.36].forEach(y=>box(.02,.02,.23,SV,x,y,0,robot)));
+ [-.2,.1].forEach(x=>box(.02,.02,.26,SV,x,.075,0,robot));
+ [[.16,.19],[.16,-.19],[-.16,.19],[-.16,-.19]].forEach(([x,z])=>spin.w.push(cz(.048,.04,BK,x,.048,z,robot,1)));
+ box(.1,.03,.09,BK,-.08,.1,-.03,robot);box(.1,.03,.09,BK,.03,.1,-.03,robot);box(.012,.006,.012,0x39ff7a,.03,.12,0,robot);
+ cz(.024,.012,BK,-.06,.024,.065,robot);cx(.024,.012,BK,.05,.024,.065,robot);[-.06,.05].forEach(x=>box(.03,.03,.03,SB,x,.07,.065,robot));
+ cx(.017,.08,RD,-.13,.09,-.15,robot);box(.03,.03,.03,SB,-.19,.09,-.15,robot);
+ cx(.02,.09,GY,.14,.16,-.15,robot);
+ spin.i=new THREE.Group();spin.i.position.set(.26,.07,0);robot.add(spin.i);
+ cz(.008,.4,SV,0,0,0,spin.i);[-.15,.15].forEach(z=>cz(.065,.01,WD,0,0,z,spin.i));cz(.02,.008,BK,0,0,-.17,spin.i);
+ for(let k=0;k<8;k++){const a=k*Math.PI/4;cz(.003,.3,CR,Math.cos(a)*.055,Math.sin(a)*.055,0,spin.i)}
+ link([.26,.07,-.17],[.16,.16,-.17],.008,BK);
+ [.18,.14].forEach(x=>box(.008,.008,.22,CR,x,.12,0,robot));
+ const sh=new THREE.Shape();sh.moveTo(.2,-.13);sh.lineTo(.2,.13);sh.lineTo(-.17,.08);sh.lineTo(-.17,-.08);sh.closePath();
+ const ramp=new THREE.Group();ramp.position.set(0,.12,0);ramp.rotation.z=.1;robot.add(ramp);
+ ramp.add(new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI/2),M(CB)));
+ [1,-1].forEach(q=>{const w=box(.38,.03,.008,CB,.01,.015,q*.105,ramp);w.rotation.y=-q*.134});
+ [1,-1].forEach(q=>box(.03,.03,.03,SV,-.17,.015,q*.06,ramp));
+ box(.03,.03,.04,SB,-.17,.12,.075,robot);spin.arm=box(.02,.07,.03,OR,-.17,.16,0,robot);
+ /* nog niet gemonteerd: vliegwiel + motor, mikker + servo (spookbeeld tot HW op true staat) */
+ const fg=new THREE.Group(),ag=new THREE.Group();robot.add(fg,ag);
+ box(.02,.16,.02,SV,-.1,.18,.09,fg);box(.02,.16,.02,SV,-.1,.18,-.09,fg);
+ spin.f=[cz(.06,.03,DK,-.1,.22,0,fg,1)];cz(.005,.3,SV,-.1,.22,0,fg);cz(.02,.07,RD,-.1,.22,.15,fg);
+ spin.aim=box(.09,.05,.16,PU,-.2,.26,0,ag);box(.03,.03,.03,GR,-.2,.26,.11,ag);
+ if(!HW.flywheel)ghost(fg);if(!HW.aimer)ghost(ag);
+ /* achterkant: nummerbord 32722, accu, aan/uit-knop */
+ const cv=document.createElement('canvas');cv.width=256;cv.height=96;const g2=cv.getContext('2d');g2.fillStyle='#1c2a6b';g2.fillRect(0,0,256,96);g2.fillStyle='#fff';g2.font='bold 80px Arial Narrow,Arial,sans-serif';g2.textAlign='center';g2.textBaseline='middle';g2.fillText('32722',128,52);
+ const pm=new THREE.Mesh(new THREE.PlaneGeometry(.22,.082),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),side:THREE.DoubleSide}));pm.position.set(-.236,.2,0);pm.rotation.y=-Math.PI/2;robot.add(pm);
+ box(.06,.06,.1,0x1a1a1f,-.205,.27,-.02,robot);box(.008,.025,.07,0xf4f4f4,-.215,.245,.07,robot);
+ ren.setSize(innerWidth,innerHeight,false);ok=true;
+}
+addEventListener('resize',()=>ok&&ren.setSize(innerWidth,innerHeight,false));
+let pSig='';
+function setPath(p){const sg=p?JSON.stringify(p.waypoints)+p.index:'';if(sg===pSig)return;pSig=sg;pathG.children.slice().forEach(o=>pathG.remove(o));if(!p)return;
+ const pts=p.waypoints.map(q=>new V(q[0],.03,q[1]));
+ pathG.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x5fd4ff})));
+ pts.forEach((q,k)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(k===p.index?.09:.05,12,8),new THREE.MeshBasicMaterial({color:k===p.index?0xffffff:0x5fd4ff}));m.position.copy(q);pathG.add(m)})}
+const hT=[],hA=[];let pn='';
+function pushPid(){const p=S.pid;if(!p)return;if(p.name!==pn){pn=p.name;hT.length=hA.length=0}hT.push(p.target);hA.push(p.actual);if(hT.length>200){hT.shift();hA.shift()}}
+function drawPG(){const c=$('#pg'),r=devicePixelRatio||1,w=c.clientWidth*r,h=c.clientHeight*r;if(!w)return;if(c.width!==w||c.height!==h){c.width=w;c.height=h}
+ const x=c.getContext('2d');x.clearRect(0,0,w,h);if(hT.length<2)return;
+ const all=hT.concat(hA),hi=Math.max(...all)*1.15||1,lo=Math.min(0,...all),Y=v=>h-(v-lo)/(hi-lo)*h*.92-h*.04,X=i=>i/199*w;
+ x.lineWidth=r;x.strokeStyle='rgba(230,240,255,.2)';for(let k=1;k<4;k++){x.beginPath();x.moveTo(0,h*k/4);x.lineTo(w,h*k/4);x.stroke()}
+ [[hT,'#e6f0ff',1],[hA,'#5fd4ff',2.5]].forEach(([a,col,lw])=>{x.beginPath();x.strokeStyle=col;x.lineWidth=lw*r;a.forEach((v,i)=>{i?x.lineTo(X(i),Y(v)):x.moveTo(X(i),Y(v))});x.stroke()})}
+function draw(el,c,zf,t){const r=el.getBoundingClientRect(),a=r.width/r.height,y=innerHeight-r.bottom,z=zf(a);
+ ren.setViewport(r.left,y,r.width,r.height);ren.setScissor(r.left,y,r.width,r.height);ren.setScissorTest(true);
+ c.left=-z*a;c.right=z*a;c.top=z;c.bottom=-z;c.position.set(t.x+10,t.y+10,t.z+10);c.lookAt(t);c.updateProjectionMatrix();ren.render(scene,c)}
+const lh=[];
+function drawExtra(){
+ const cv=(id)=>{const c=$(id),r=devicePixelRatio||1,w=c.clientWidth*r,h=c.clientHeight*r;if(!w)return null;if(c.width!==w||c.height!==h){c.width=w;c.height=h}const x=c.getContext('2d');x.clearRect(0,0,w,h);return[x,w,h,r]};
+ if(S.system){lh.push(S.system.loop);if(lh.length>120)lh.shift()}
+ if(!$('#pPad').hidden&&S.gamepad){const q=cv('#gc');if(q){const [x,w,h,r]=q,g=S.gamepad,R=Math.min(h*.42,w*.2);x.strokeStyle='rgba(230,240,255,.5)';x.fillStyle='#5fd4ff';x.lineWidth=r;
+  [[w*.25,g.lx,g.ly],[w*.75,g.rx,g.ry]].forEach(([c0,sx,sy])=>{x.beginPath();x.arc(c0,h/2,R,0,7);x.stroke();x.beginPath();x.arc(c0+sx*R,h/2+sy*R,R*.2,0,7);x.fill()});
+  x.fillRect(w*.47,h*(1-(g.lt||0)),w*.02,h*(g.lt||0));x.fillRect(w*.51,h*(1-(g.rt||0)),w*.02,h*(g.rt||0))}}
+ if(!$('#pSys').hidden&&lh.length>1){const q=cv('#sk');if(q){const [x,w,h,r]=q,hi=Math.max(...lh,1)*1.2;x.strokeStyle='#5fd4ff';x.lineWidth=2*r;x.beginPath();lh.forEach((v,i)=>{const X=i/119*w,Y=h-v/hi*h;i?x.lineTo(X,Y):x.moveTo(X,Y)});x.stroke()}}}
+let last=0,ls=0,lp=0;
+function frame(ms){requestAnimationFrame(frame);const dt=Math.min((ms-last)/1000,.1);last=ms;
+ if(!live&&dRun){dT+=dt;demo(dT)}if(focus&&ms<fUntil)S.part=focus;
+ if(ms-ls>150){ls=ms;show()}
+ if(ms-lp>50){lp=ms;pushPid();drawPG();drawExtra()}
+ if(!ok)return;
+ const P=S.pose;robot.position.lerp(new V(P.x,0,P.y),.15);robot.rotation.y+=((P.heading||0)-robot.rotation.y)*.1;robot.updateMatrixWorld();
+ {const q=robot.position,l=tpts[tpts.length-1],dd=l?Math.hypot(q.x-l.x,q.z-l.z):9;if(dd>.04){if(dd>1)tpts.length=0;tpts.push(new V(q.x,.02,q.z));if(tpts.length>150)tpts.shift();trail.geometry.setFromPoints(tpts)}}
+ hives.forEach((g,k)=>{const v=S.hive?(k?S.hive.blue:S.hive.red):(k?-1:1);g.rotation.x+=(-v*.38-g.rotation.x)*.05});setPath(S.path);
+ const p=PARTS[S.part]||PARTS.overview;
+ view.t.lerp(robot.localToWorld(new V(...p.a)),.06);view.z+=(p.z-view.z)*.06;
+ const sp=S.stats||{};spin.w.forEach(w=>w.rotation.z+=(sp.speed||0)*dt*14);
+ spin.i.rotation.z-=(sp.power||0)*dt*14;
+ spin.f.forEach(f=>f.rotation.z+=(sp.flywheelRpm||0)/60*6.28*.04*dt);
+ spin.arm.position.y=.16+(sp.servoPos||0)*.05;spin.aim.rotation.z=-(sp.aimAngle||0)*.012;
+ walls.visible=ring.visible=pathG.visible=trail.visible=false;draw($('#vr'),cam,()=>view.z,view.t);
+ walls.visible=ring.visible=pathG.visible=trail.visible=true;draw($('#vf'),cam2,a=>Math.max(3.3,4.7/a),new V(0,0,0));
+}
+init3d();show();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
