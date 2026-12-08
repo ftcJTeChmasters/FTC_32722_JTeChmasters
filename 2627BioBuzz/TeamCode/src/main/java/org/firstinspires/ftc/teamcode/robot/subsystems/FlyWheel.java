@@ -38,6 +38,7 @@ public class FlyWheel {
 
     public FlyWheel(HardwareMap hardwareMap) {
         flyWheelMotor = hardwareMap.get(DcMotor.class, HardwareNames.FLY_WHEEL_MOTOR);
+        flyWheelMotor.setDirection(DcMotor.Direction.REVERSE);
         MotorUtils.clearMotorState(flyWheelMotor);
 
         faultDetector = new MotorFaultDetector(flyWheelMotor, "flyWheel", "flywheel");

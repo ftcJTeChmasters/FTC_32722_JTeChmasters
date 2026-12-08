@@ -47,6 +47,7 @@ public class Intake {
 
     public Intake(HardwareMap hardwareMap) {
         intakeMotor = hardwareMap.get(DcMotor.class, HardwareNames.INTAKE_MOTOR);
+        intakeMotor.setDirection(DcMotor.Direction.REVERSE);
         MotorUtils.clearMotorState(intakeMotor);
 
         faultDetector = new MotorFaultDetector(intakeMotor, "intake", "intake");
