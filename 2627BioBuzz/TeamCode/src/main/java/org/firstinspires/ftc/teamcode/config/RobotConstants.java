@@ -167,7 +167,7 @@ public class RobotConstants {
     public static final double FLYWHEEL_DEFAULT_TARGET_SPEED = FLYWHEEL_LARGE_BALL_TARGET_SPEED;
 
     /** Overspeed threshold as a fraction above the target speed (e.g., 0.5 = 50%). */
-    public static final double FLYWHEEL_OVERSPEED_THRESHOLD_FRACTION = 0.05;
+    public static final double FLYWHEEL_OVERSPEED_THRESHOLD_FRACTION = 0.15;
 
     /** Time (ms) the flywheel may remain above the overspeed threshold before Auto E-Stop. */
     public static final long FLYWHEEL_OVERSPEED_TIMEOUT_MS = 1000;
