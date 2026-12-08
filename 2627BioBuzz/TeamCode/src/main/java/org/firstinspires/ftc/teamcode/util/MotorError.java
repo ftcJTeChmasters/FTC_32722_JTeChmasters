@@ -31,7 +31,9 @@ public final class MotorError {
         /** Velocity/position PID output is pinned at saturation limit. */
         PID_SATURATED(Severity.WARNING, "PID_SAT"),
         /** Actual speed deviates from target speed beyond allowed tolerance. */
-        SPEED_ERROR(Severity.WARNING, "SPD_ERR");
+        SPEED_ERROR(Severity.WARNING, "SPD_ERR"),
+        /** Actual speed remains substantially above the target speed. */
+        OVERSPEED(Severity.ERROR, "OVERSPEED");
 
         private final Severity severity;
         private final String shortLabel;

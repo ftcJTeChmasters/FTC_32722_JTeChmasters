@@ -133,6 +133,9 @@ public class FlyWheel {
             pid.reset();
             faultDetector.update(0.0, flyWheelMotor.getCurrentPosition(), currentSpeed);
             faultDetector.updatePidStatus(false, false, currentTarget, currentSpeed, 0.0);
+            faultDetector.updateOverspeedStatus(false, currentTarget, currentSpeed,
+                    RobotConstants.FLYWHEEL_OVERSPEED_THRESHOLD_FRACTION,
+                    RobotConstants.FLYWHEEL_OVERSPEED_TIMEOUT_MS);
             reportTelemetry(currentSpeed, currentTarget);
             return;
         }
@@ -150,6 +153,9 @@ public class FlyWheel {
             speedErrorExceeded = speedError > allowedError;
 
             faultDetector.updatePidStatus(true, pidSaturated, currentTarget, currentSpeed, allowedError);
+            faultDetector.updateOverspeedStatus(true, currentTarget, currentSpeed,
+                    RobotConstants.FLYWHEEL_OVERSPEED_THRESHOLD_FRACTION,
+                    RobotConstants.FLYWHEEL_OVERSPEED_TIMEOUT_MS);
 
             if (shouldTriggerAutoEStop()) {
                 String reason = faultDetector.getPrimaryError().getShortLabel()
@@ -169,6 +175,9 @@ public class FlyWheel {
             speedErrorExceeded = false;
             faultDetector.update(0.0, flyWheelMotor.getCurrentPosition(), currentSpeed);
             faultDetector.updatePidStatus(false, false, currentTarget, currentSpeed, 0.0);
+            faultDetector.updateOverspeedStatus(false, currentTarget, currentSpeed,
+                    RobotConstants.FLYWHEEL_OVERSPEED_THRESHOLD_FRACTION,
+                    RobotConstants.FLYWHEEL_OVERSPEED_TIMEOUT_MS);
         }
 
         reportTelemetry(currentSpeed, currentTarget);
@@ -178,7 +187,8 @@ public class FlyWheel {
         if (!RobotConstants.AUTO_ESTOP_FLYWHEEL_ENABLED) {
             return false;
         }
-        return (RobotConstants.AUTO_ESTOP_FLYWHEEL_ON_STALL && faultDetector.isStallDetected())
+        return (RobotConstants.AUTO_ESTOP_FLYWHEEL_ON_OVERSPEED && faultDetector.isOverspeedDetected())
+                || (RobotConstants.AUTO_ESTOP_FLYWHEEL_ON_STALL && faultDetector.isStallDetected())
                 || (RobotConstants.AUTO_ESTOP_FLYWHEEL_ON_ENCODER_FAULT && faultDetector.isEncoderFault())
                 || (RobotConstants.AUTO_ESTOP_FLYWHEEL_ON_OVERCURRENT && faultDetector.isOvercurrentDetected());
     }
@@ -193,6 +203,7 @@ public class FlyWheel {
         server.setSubsystemTelemetry(SUBSYSTEM_KEY, "encoderFault", isEncoderFault());
         server.setSubsystemTelemetry(SUBSYSTEM_KEY, "pidSaturated", pidSaturated);
         server.setSubsystemTelemetry(SUBSYSTEM_KEY, "speedErrorExceeded", speedErrorExceeded);
+        server.setSubsystemTelemetry(SUBSYSTEM_KEY, "overspeedDetected", faultDetector.isOverspeedDetected());
         server.setSubsystemTelemetry(SUBSYSTEM_KEY, "error", faultDetector.getPrimaryError().name());
         server.setSubsystemTelemetry(SUBSYSTEM_KEY, "eStopped", isEStopped());
         server.setPidGraph(currentTarget, currentSpeed);

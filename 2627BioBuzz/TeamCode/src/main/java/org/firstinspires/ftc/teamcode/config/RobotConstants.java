@@ -160,6 +160,12 @@ public class RobotConstants {
     /** Default target speed for the flywheel (encoder ticks per second). */
     public static final double FLYWHEEL_DEFAULT_TARGET_SPEED = 1250.0;
 
+    /** Overspeed threshold as a fraction above the target speed (e.g., 0.5 = 50%). */
+    public static final double FLYWHEEL_OVERSPEED_THRESHOLD_FRACTION = 0.05;
+
+    /** Time (ms) the flywheel may remain above the overspeed threshold before Auto E-Stop. */
+    public static final long FLYWHEEL_OVERSPEED_TIMEOUT_MS = 1000;
+
     /** FlyWheel PID proportional gain. */
     public static final double FLYWHEEL_P = 0.0002;
 
@@ -411,6 +417,9 @@ public class RobotConstants {
 
     /** Auto E-Stop FlyWheel when overcurrent is detected (DcMotorEx). */
     public static final boolean AUTO_ESTOP_FLYWHEEL_ON_OVERCURRENT = true;
+
+    /** Auto E-Stop FlyWheel when overspeed is detected (prevents flywheel damage). */
+    public static final boolean AUTO_ESTOP_FLYWHEEL_ON_OVERSPEED = true;
 
     /** Master switch for automatic Intake E-Stop on critical faults. */
     public static final boolean AUTO_ESTOP_INTAKE_ENABLED = true;

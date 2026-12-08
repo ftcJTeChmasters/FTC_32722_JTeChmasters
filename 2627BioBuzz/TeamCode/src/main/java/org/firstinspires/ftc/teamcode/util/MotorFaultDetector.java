@@ -21,7 +21,7 @@ import java.util.Map;
  *   <li>Motor stalls ({@link MotorError.ErrorType#STALLED})</li>
  *   <li>Overcurrent spikes ({@link MotorError.ErrorType#OVERCURRENT}, DcMotorEx only)</li>
  *   <li>Reversed encoder direction ({@link MotorError.ErrorType#REVERSED_ENCODER})</li>
- *   <li>PID saturation &amp; speed tracking error (via {@link #updatePidStatus})</li>
+ *   <li>PID saturation, speed tracking error, and overspeed (via PID status updates)</li>
  * </ul>
  * <p>
  * Automatically tracks fault timers only while power is actively applied above
@@ -67,6 +67,7 @@ public class MotorFaultDetector implements MotorError.FaultSource {
     private long reversedTimerStartMs = -1;
     private long pidSaturationTimerStartMs = -1;
     private long speedErrorTimerStartMs = -1;
+    private long overspeedTimerStartMs = -1;
 
     // Active fault flags
     private boolean hardwareMissing = false;
@@ -76,6 +77,7 @@ public class MotorFaultDetector implements MotorError.FaultSource {
     private boolean reversedEncoderDetected = false;
     private boolean pidSaturatedDetected = false;
     private boolean speedErrorDetected = false;
+    private boolean overspeedDetected = false;
 
     // Last sampled metrics & diagnostics
     private double lastPower = 0.0;
@@ -401,6 +403,40 @@ public class MotorFaultDetector implements MotorError.FaultSource {
         updateFaultCount();
     }
 
+    /**
+     * Updates the timed overspeed fault state for a closed-loop motor.
+     *
+     * @param active           whether closed-loop control is currently active
+     * @param targetSpeed      target velocity/setpoint
+     * @param actualSpeed      actual measured velocity
+     * @param thresholdFraction fraction above target that begins overspeed timing
+     * @param timeoutMs        duration overspeed must persist before detection
+     */
+    public void updateOverspeedStatus(
+            boolean active,
+            double targetSpeed,
+            double actualSpeed,
+            double thresholdFraction,
+            long timeoutMs
+    ) {
+        long now = System.currentTimeMillis();
+        lastTargetSpeed = targetSpeed;
+        lastSpeed = actualSpeed;
+
+        double overspeedThreshold = Math.abs(targetSpeed) * (1.0 + thresholdFraction);
+        if (active && Math.abs(actualSpeed) > overspeedThreshold) {
+            if (overspeedTimerStartMs < 0) {
+                overspeedTimerStartMs = now;
+            }
+            overspeedDetected = (now - overspeedTimerStartMs) >= timeoutMs;
+        } else {
+            overspeedTimerStartMs = -1;
+            overspeedDetected = false;
+        }
+
+        updateFaultCount();
+    }
+
     private void updateFaultCount() {
         boolean activeNow = hasAnyFault();
         if (activeNow && !hadActiveFault) {
@@ -446,6 +482,11 @@ public class MotorFaultDetector implements MotorError.FaultSource {
         return speedErrorDetected;
     }
 
+    /** Returns true if overspeed persisted beyond its configured timeout. */
+    public boolean isOverspeedDetected() {
+        return overspeedDetected;
+    }
+
     /** Returns true if any fault or warning is currently active. */
     public boolean hasAnyFault() {
         return hardwareMissing
@@ -454,7 +495,8 @@ public class MotorFaultDetector implements MotorError.FaultSource {
                 || overcurrentDetected
                 || reversedEncoderDetected
                 || pidSaturatedDetected
-                || speedErrorDetected;
+                || speedErrorDetected
+                || overspeedDetected;
     }
 
     /** Returns the highest-priority active error type. */
@@ -464,6 +506,7 @@ public class MotorFaultDetector implements MotorError.FaultSource {
         if (encoderFault) return MotorError.ErrorType.ENCODER_FAULT;
         if (stallDetected) return MotorError.ErrorType.STALLED;
         if (reversedEncoderDetected) return MotorError.ErrorType.REVERSED_ENCODER;
+        if (overspeedDetected) return MotorError.ErrorType.OVERSPEED;
         if (pidSaturatedDetected) return MotorError.ErrorType.PID_SATURATED;
         if (speedErrorDetected) return MotorError.ErrorType.SPEED_ERROR;
         return MotorError.ErrorType.NONE;
@@ -477,6 +520,7 @@ public class MotorFaultDetector implements MotorError.FaultSource {
         if (stallDetected) errors.add(MotorError.ErrorType.STALLED);
         if (overcurrentDetected) errors.add(MotorError.ErrorType.OVERCURRENT);
         if (reversedEncoderDetected) errors.add(MotorError.ErrorType.REVERSED_ENCODER);
+        if (overspeedDetected) errors.add(MotorError.ErrorType.OVERSPEED);
         if (pidSaturatedDetected) errors.add(MotorError.ErrorType.PID_SATURATED);
         if (speedErrorDetected) errors.add(MotorError.ErrorType.SPEED_ERROR);
         return errors;
@@ -496,6 +540,8 @@ public class MotorFaultDetector implements MotorError.FaultSource {
                 return String.format(Locale.US, "Stalled at pwr=%.2f vel=%.0f t/s", lastPower, lastSpeed);
             case REVERSED_ENCODER:
                 return String.format(Locale.US, "Encoder opposite power (pwr=%.2f vel=%.0f)", lastPower, lastSpeed);
+            case OVERSPEED:
+                return String.format(Locale.US, "Overspeed (tgt=%.0f act=%.0f)", lastTargetSpeed, lastSpeed);
             case PID_SATURATED:
                 return String.format(Locale.US, "PID saturated (tgt=%.0f act=%.0f)", lastTargetSpeed, lastSpeed);
             case SPEED_ERROR:
@@ -558,6 +604,7 @@ public class MotorFaultDetector implements MotorError.FaultSource {
         reversedTimerStartMs = -1;
         pidSaturationTimerStartMs = -1;
         speedErrorTimerStartMs = -1;
+        overspeedTimerStartMs = -1;
 
         encoderFault = false;
         stallDetected = false;
@@ -565,6 +612,7 @@ public class MotorFaultDetector implements MotorError.FaultSource {
         reversedEncoderDetected = false;
         pidSaturatedDetected = false;
         speedErrorDetected = false;
+        overspeedDetected = false;
         hadActiveFault = hardwareMissing;
     }
 
@@ -584,6 +632,7 @@ public class MotorFaultDetector implements MotorError.FaultSource {
         snapshot.put("reversedEncoder", reversedEncoderDetected);
         snapshot.put("pidSaturated", pidSaturatedDetected);
         snapshot.put("speedError", speedErrorDetected);
+        snapshot.put("overspeed", overspeedDetected);
         snapshot.put("currentAmps", lastCurrentAmps);
         snapshot.put("faultCount", totalFaultCount);
         snapshot.put("lastPosition", lastPosition);
