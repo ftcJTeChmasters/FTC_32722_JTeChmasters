@@ -157,8 +157,14 @@ public class RobotConstants {
     // FlyWheel Constants
     // =========================================================================
 
+    /** Target speed for large balls (encoder ticks per second). */
+    public static final double FLYWHEEL_LARGE_BALL_TARGET_SPEED = 1250.0;
+
+    /** Target speed for small balls (encoder ticks per second). */
+    public static final double FLYWHEEL_SMALL_BALL_TARGET_SPEED = 1350.0;
+
     /** Default target speed for the flywheel (encoder ticks per second). */
-    public static final double FLYWHEEL_DEFAULT_TARGET_SPEED = 1250.0;
+    public static final double FLYWHEEL_DEFAULT_TARGET_SPEED = FLYWHEEL_LARGE_BALL_TARGET_SPEED;
 
     /** Overspeed threshold as a fraction above the target speed (e.g., 0.5 = 50%). */
     public static final double FLYWHEEL_OVERSPEED_THRESHOLD_FRACTION = 0.05;
@@ -175,8 +181,11 @@ public class RobotConstants {
     /** FlyWheel PID derivative gain. */
     public static final double FLYWHEEL_D = 0.00002;
 
-    /** FlyWheel PID feedforward gain. (1 / Max Speed Motor, No Load) */
-    public static final double FLYWHEEL_F = 0.0003;
+    /** Reference voltage for flywheel feedforward voltage compensation. */
+    public static final double FLYWHEEL_F_REFERENCE_VOLTAGE = 12.30;
+
+    /** FlyWheel PID feedforward gain at the reference voltage. */
+    public static final double FLYWHEEL_F = 0.00045;
 
     // =========================================================================
     // Intake Constants

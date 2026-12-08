@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.robot.subsystems;
 
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
 
 import org.firstinspires.ftc.teamcode.config.HardwareNames;
 import org.firstinspires.ftc.teamcode.config.RobotConstants;
@@ -18,6 +19,7 @@ import org.firstinspires.ftc.teamcode.util.PIDController;
 public class FlyWheel {
 
     private final DcMotor flyWheelMotor;
+    private final VoltageSensor voltageSensor;
     private final MotorFaultDetector faultDetector;
     private final PIDController pid = new PIDController(
             RobotConstants.FLYWHEEL_P,
@@ -27,6 +29,7 @@ public class FlyWheel {
     );
 
     private volatile double targetSpeed = RobotConstants.FLYWHEEL_DEFAULT_TARGET_SPEED;
+    private volatile double configuredFeedforward = RobotConstants.FLYWHEEL_F;
     private boolean running = false;
 
     private boolean pidSaturated = false;
@@ -38,6 +41,7 @@ public class FlyWheel {
 
     public FlyWheel(HardwareMap hardwareMap) {
         flyWheelMotor = hardwareMap.get(DcMotor.class, HardwareNames.FLY_WHEEL_MOTOR);
+        voltageSensor = findVoltageSensor(hardwareMap);
         flyWheelMotor.setDirection(DcMotor.Direction.REVERSE);
         MotorUtils.clearMotorState(flyWheelMotor);
 
@@ -48,6 +52,7 @@ public class FlyWheel {
         TelemetryServer.getInstance().setTargetedPidListener((target, proportional, integral, derivative, feedforward, setpoint) -> {
             if (SUBSYSTEM_KEY.equals(target)) {
                 pid.setPIDF(proportional, integral, derivative, feedforward);
+                configuredFeedforward = feedforward;
                 if (setpoint != null) {
                     targetSpeed = setpoint;
                 }
@@ -72,6 +77,11 @@ public class FlyWheel {
     /** Starts the flywheel at the default target speed from RobotConstants. */
     public void start() {
         start(RobotConstants.FLYWHEEL_DEFAULT_TARGET_SPEED);
+    }
+
+    /** Updates the target speed without resetting the running PID controller. */
+    public void setTargetSpeed(double targetSpeed) {
+        this.targetSpeed = targetSpeed;
     }
 
     /** Stops the flywheel. */
@@ -142,6 +152,7 @@ public class FlyWheel {
         }
 
         if (running) {
+            updateVoltageCompensatedFeedforward();
             double power = pid.calculate(currentTarget, currentSpeed);
             lastPower = power;
             flyWheelMotor.setPower(power);
@@ -192,6 +203,27 @@ public class FlyWheel {
                 || (RobotConstants.AUTO_ESTOP_FLYWHEEL_ON_STALL && faultDetector.isStallDetected())
                 || (RobotConstants.AUTO_ESTOP_FLYWHEEL_ON_ENCODER_FAULT && faultDetector.isEncoderFault())
                 || (RobotConstants.AUTO_ESTOP_FLYWHEEL_ON_OVERCURRENT && faultDetector.isOvercurrentDetected());
+    }
+
+    private void updateVoltageCompensatedFeedforward() {
+        double measuredVoltage = voltageSensor == null ? Double.NaN : voltageSensor.getVoltage();
+        boolean voltageValid = measuredVoltage > 0.0 && Double.isFinite(measuredVoltage);
+        double voltage = voltageValid ? measuredVoltage : RobotConstants.FLYWHEEL_F_REFERENCE_VOLTAGE;
+        double feedforward = configuredFeedforward
+                * RobotConstants.FLYWHEEL_F_REFERENCE_VOLTAGE / voltage;
+        pid.setKF(feedforward);
+
+        TelemetryServer server = TelemetryServer.getInstance();
+        server.setSubsystemTelemetry(SUBSYSTEM_KEY, "batteryVoltage", voltageValid ? measuredVoltage : 0.0);
+        server.setSubsystemTelemetry(SUBSYSTEM_KEY, "voltageCompensationActive", voltageValid);
+        server.setSubsystemTelemetry(SUBSYSTEM_KEY, "feedforwardGain", feedforward);
+    }
+
+    private static VoltageSensor findVoltageSensor(HardwareMap hardwareMap) {
+        for (VoltageSensor sensor : hardwareMap.voltageSensor) {
+            return sensor;
+        }
+        return null;
     }
 
     private void reportTelemetry(double currentSpeed, double currentTarget) {
