@@ -158,10 +158,10 @@ public class RobotConstants {
     // =========================================================================
 
     /** Target speed for large balls (encoder ticks per second). */
-    public static final double FLYWHEEL_LARGE_BALL_TARGET_SPEED = 1250.0;
+    public static final double FLYWHEEL_LARGE_BALL_TARGET_SPEED = 1350.0;
 
     /** Target speed for small balls (encoder ticks per second). */
-    public static final double FLYWHEEL_SMALL_BALL_TARGET_SPEED = 1350.0;
+    public static final double FLYWHEEL_SMALL_BALL_TARGET_SPEED = 1550.0;
 
     /** Default target speed for the flywheel (encoder ticks per second). */
     public static final double FLYWHEEL_DEFAULT_TARGET_SPEED = FLYWHEEL_LARGE_BALL_TARGET_SPEED;
