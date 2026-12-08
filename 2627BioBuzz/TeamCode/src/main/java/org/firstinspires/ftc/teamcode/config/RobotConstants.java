@@ -176,7 +176,7 @@ public class RobotConstants {
     public static final double FLYWHEEL_D = 0.00002;
 
     /** FlyWheel PID feedforward gain. (1 / Max Speed Motor, No Load) */
-    public static final double FLYWHEEL_F = 0.0020;
+    public static final double FLYWHEEL_F = 0.0003;
 
     // =========================================================================
     // Intake Constants
