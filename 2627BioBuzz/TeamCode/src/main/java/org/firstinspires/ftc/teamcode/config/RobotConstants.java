@@ -158,10 +158,10 @@ public class RobotConstants {
     // =========================================================================
 
     /** Target speed for large balls (encoder ticks per second). */
-    public static final double FLYWHEEL_LARGE_BALL_TARGET_SPEED = 1370.0;
+    public static final double FLYWHEEL_LARGE_BALL_TARGET_SPEED = 1620.0;
 
     /** Target speed for small balls (encoder ticks per second). */
-    public static final double FLYWHEEL_SMALL_BALL_TARGET_SPEED = 1620.0;
+    public static final double FLYWHEEL_SMALL_BALL_TARGET_SPEED = 1370.0;
 
     /** Default target speed for the flywheel (encoder ticks per second). */
     public static final double FLYWHEEL_DEFAULT_TARGET_SPEED = FLYWHEEL_LARGE_BALL_TARGET_SPEED;
@@ -374,10 +374,10 @@ public class RobotConstants {
     // =========================================================================
 
     /** Aimer servo position for large balls (blue/red) - range 0.0 to 1.0. */
-    public static final double AIMER_POSITION_LARGE_BALLS = 0.0;
+    public static final double AIMER_POSITION_LARGE_BALLS = 0.35;
 
     /** Aimer servo position for small balls (yellow) - range 0.0 to 1.0. */
-    public static final double AIMER_POSITION_SMALL_BALLS = 0.4;
+    public static final double AIMER_POSITION_SMALL_BALLS = 0.0;
 
     /** Color sensor HSV hue range for BLUE balls (large) - approximate center 210. */
     public static final int COLOR_BLUE_HUE_MIN = 180;
