@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.robot;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
+import org.firstinspires.ftc.teamcode.config.RobotConstants;
 import org.firstinspires.ftc.teamcode.robot.debug.TelemetryServer;
 import org.firstinspires.ftc.teamcode.robot.subsystems.Aimer;
 import org.firstinspires.ftc.teamcode.robot.subsystems.DriveTrain;
@@ -47,6 +48,11 @@ public class RobotHardware {
 
     public void updateAll() {
         aimer.update();
+        if (aimer.isAtLargeBallPosition()) {
+            flyWheel.setTargetSpeed(RobotConstants.FLYWHEEL_LARGE_BALL_TARGET_SPEED);
+        } else if (aimer.isAtSmallBallPosition()) {
+            flyWheel.setTargetSpeed(RobotConstants.FLYWHEEL_SMALL_BALL_TARGET_SPEED);
+        }
         driveTrain.update();
         flyWheel.update();
         intake.update();
