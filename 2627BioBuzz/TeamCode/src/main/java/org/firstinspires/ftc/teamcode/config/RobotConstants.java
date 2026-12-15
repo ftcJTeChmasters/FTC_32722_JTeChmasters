@@ -161,10 +161,10 @@ public class RobotConstants {
     public static final double FLYWHEEL_LARGE_BALL_TARGET_SPEED = 1620.0;
 
     /** Target speed for small balls (encoder ticks per second). */
-    public static final double FLYWHEEL_SMALL_BALL_TARGET_SPEED = 1370.0;
+    public static final double FLYWHEEL_SMALL_BALL_TARGET_SPEED = 1350.0;
 
     /** Default target speed for the flywheel (encoder ticks per second). */
-    public static final double FLYWHEEL_DEFAULT_TARGET_SPEED = FLYWHEEL_LARGE_BALL_TARGET_SPEED;
+    public static final double FLYWHEEL_DEFAULT_TARGET_SPEED = FLYWHEEL_SMALL_BALL_TARGET_SPEED;
 
     /** Overspeed threshold as a fraction above the target speed (e.g., 0.5 = 50%). */
     public static final double FLYWHEEL_OVERSPEED_THRESHOLD_FRACTION = 0.15;
@@ -374,7 +374,7 @@ public class RobotConstants {
     // =========================================================================
 
     /** Aimer servo position for large balls (blue/red) - range 0.0 to 1.0. */
-    public static final double AIMER_POSITION_LARGE_BALLS = 0.35;
+    public static final double AIMER_POSITION_LARGE_BALLS = 0.45;
 
     /** Aimer servo position for small balls (yellow) - range 0.0 to 1.0. */
     public static final double AIMER_POSITION_SMALL_BALLS = 0.0;

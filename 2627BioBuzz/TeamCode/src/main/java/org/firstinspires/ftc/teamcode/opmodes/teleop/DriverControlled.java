@@ -125,7 +125,7 @@ public class DriverControlled extends LinearOpMode {
         }
 
         robot.driveTrain.stopImmediately();
-        robot.flyWheel.stop();
+        robot.flyWheel.start(0.0);
         monitor.stop();
     }
 
