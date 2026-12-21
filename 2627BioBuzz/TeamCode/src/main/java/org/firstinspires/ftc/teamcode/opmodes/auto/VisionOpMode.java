@@ -34,7 +34,7 @@ public class VisionOpMode extends LinearOpMode {
         monitor.setCurrentTask("Scanning AprilTags");
 
         while (opModeIsActive()) {
-            monitor.setDsExtra("AprilTags", aprilTag.getDetections().size());
+            monitor.setDriverStationExtra("AprilTags", aprilTag.getDetections().size());
             monitor.update();
         }
 

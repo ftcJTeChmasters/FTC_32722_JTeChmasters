@@ -389,15 +389,15 @@ public class TelemetryServer {
             }
             json.put("motorErrors", motorErrArr);
 
-            JSONObject eStopObj = new JSONObject();
-            eStopObj.put("globalActive", globalEStopped);
-            eStopObj.put("globalReason", globalEStopReason);
-            JSONObject subEStopObj = new JSONObject();
+            JSONObject emergencyStopObject = new JSONObject();
+            emergencyStopObject.put("globalActive", globalEStopped);
+            emergencyStopObject.put("globalReason", globalEStopReason);
+            JSONObject subsystemEmergencyStopObject = new JSONObject();
             for (Map.Entry<String, String> entry : subsystemEStops.entrySet()) {
-                subEStopObj.put(entry.getKey(), entry.getValue());
+                subsystemEmergencyStopObject.put(entry.getKey(), entry.getValue());
             }
-            eStopObj.put("subsystems", subEStopObj);
-            json.put("eStop", eStopObj);
+            emergencyStopObject.put("subsystems", subsystemEmergencyStopObject);
+            json.put("eStop", emergencyStopObject);
 
             if (lastException != null) {
                 json.put("lastException", lastException);

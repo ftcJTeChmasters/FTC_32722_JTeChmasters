@@ -37,7 +37,7 @@ public class Aimer {
     private BallType lastDetectedBallType = BallType.UNKNOWN;
 
     /** Current HSV values from color sensor. */
-    private float[] hsvValues = new float[3];
+    private float[] hsvValues = new float[RobotConstants.COLOR_MODEL_COMPONENT_COUNT];
 
     /** Whether auto-detection is enabled (default true). */
     private boolean autoDetectEnabled = true;
@@ -135,12 +135,14 @@ public class Aimer {
 
     /** Returns true if the aimer servo is currently at the large ball position. */
     public boolean isAtLargeBallPosition() {
-        return Math.abs(targetPosition - RobotConstants.AIMER_POSITION_LARGE_BALLS) < 0.05;
+        return Math.abs(targetPosition - RobotConstants.AIMER_POSITION_LARGE_BALLS)
+                < RobotConstants.AIMER_POSITION_TOLERANCE;
     }
 
     /** Returns true if the aimer servo is currently at the small ball position. */
     public boolean isAtSmallBallPosition() {
-        return Math.abs(targetPosition - RobotConstants.AIMER_POSITION_SMALL_BALLS) < 0.05;
+        return Math.abs(targetPosition - RobotConstants.AIMER_POSITION_SMALL_BALLS)
+                < RobotConstants.AIMER_POSITION_TOLERANCE;
     }
 
     /**
@@ -163,13 +165,13 @@ public class Aimer {
 
         // Auto-adjust aimer position based on detected ball type
         if (autoDetectEnabled && detectedType != BallType.UNKNOWN) {
-            boolean shouldBeLarge = (detectedType == BallType.LARGE_BLUE || detectedType == BallType.LARGE_RED);
+            boolean isLargeBall = (detectedType == BallType.LARGE_BLUE || detectedType == BallType.LARGE_RED);
 
             // Check team color restriction: blue alliance doesn't shoot red balls, red alliance doesn't shoot blue balls
             boolean isOpponentColor = (RobotConstants.TEAM_COLOR_BLUE && detectedType == BallType.LARGE_RED)
                     || (!RobotConstants.TEAM_COLOR_BLUE && detectedType == BallType.LARGE_BLUE);
 
-            if (shouldBeLarge && !isOpponentColor) {
+            if (isLargeBall && !isOpponentColor) {
                 if (!isAtLargeBallPosition()) {
                     setLargeBallPosition();
                 }
@@ -225,31 +227,37 @@ public class Aimer {
     /**
      * Converts RGB values (0-255) to HSV (hue 0-360, saturation 0-1, value 0-1).
      */
-    private float[] rgbToHsv(int r, int g, int b) {
-        float rf = r / 255.0f;
-        float gf = g / 255.0f;
-        float bf = b / 255.0f;
+    private float[] rgbToHsv(int redChannel, int greenChannel, int blueChannel) {
+        float normalizedRed = redChannel / 255.0f;
+        float normalizedGreen = greenChannel / 255.0f;
+        float normalizedBlue = blueChannel / 255.0f;
 
-        float max = Math.max(rf, Math.max(gf, bf));
-        float min = Math.min(rf, Math.min(gf, bf));
-        float delta = max - min;
+        float maximumChannel = Math.max(
+                normalizedRed,
+                Math.max(normalizedGreen, normalizedBlue)
+        );
+        float minimumChannel = Math.min(
+                normalizedRed,
+                Math.min(normalizedGreen, normalizedBlue)
+        );
+        float channelDifference = maximumChannel - minimumChannel;
 
-        float h = 0;
-        float s = (max == 0) ? 0 : delta / max;
-        float v = max;
+        float hueDegrees = 0.0f;
+        float saturation = (maximumChannel == 0.0f) ? 0.0f : channelDifference / maximumChannel;
+        float value = maximumChannel;
 
-        if (delta != 0) {
-            if (max == rf) {
-                h = 60 * (((gf - bf) / delta) % 6);
-            } else if (max == gf) {
-                h = 60 * (((bf - rf) / delta) + 2);
+        if (channelDifference != 0.0f) {
+            if (maximumChannel == normalizedRed) {
+                hueDegrees = 60.0f * (((normalizedGreen - normalizedBlue) / channelDifference) % 6.0f);
+            } else if (maximumChannel == normalizedGreen) {
+                hueDegrees = 60.0f * (((normalizedBlue - normalizedRed) / channelDifference) + 2.0f);
             } else {
-                h = 60 * (((rf - gf) / delta) + 4);
+                hueDegrees = 60.0f * (((normalizedRed - normalizedGreen) / channelDifference) + 4.0f);
             }
         }
-        if (h < 0) h += 360;
+        if (hueDegrees < 0.0f) hueDegrees += 360.0f;
 
-        return new float[]{h, s, v};
+        return new float[]{hueDegrees, saturation, value};
     }
 
     /** Sets the team color (called from gamepad, not hardcoded). */

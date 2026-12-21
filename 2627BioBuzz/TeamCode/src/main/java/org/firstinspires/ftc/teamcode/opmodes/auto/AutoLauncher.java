@@ -150,24 +150,23 @@ public abstract class AutoLauncher extends LinearOpMode {
         RobotConstants.TEAM_COLOR_BLUE = (allianceColor == AllianceColor.BLUE);
 
         monitor.init();
-        robot.init();
 
         // Initialize auto-drive system
         robot.driveTrain.initAutoDrive();
 
         // Get start position and set odometry
-        DriveTrain.Waypoint startWp = getStartWaypoint();
-        if (startWp != null && robot.driveTrain.getOdometry() != null) {
-            robot.driveTrain.getOdometry().setPose(startWp.x, startWp.y, startWp.heading);
-            monitor.setDsExtra("StartPose", String.format("X=%.0f Y=%.0f H=%.0f", startWp.x, startWp.y, startWp.heading));
+        DriveTrain.Waypoint startWaypoint = getStartWaypoint();
+        if (startWaypoint != null && robot.driveTrain.getOdometry() != null) {
+            robot.driveTrain.getOdometry().setPose(startWaypoint.x, startWaypoint.y, startWaypoint.heading);
+            monitor.setDriverStationExtra("StartPose", String.format("X=%.0f Y=%.0f H=%.0f", startWaypoint.x, startWaypoint.y, startWaypoint.heading));
         }
 
         // Log configuration
         telemetry.addLine(String.format("=== Auto Launcher ==="));
         telemetry.addLine(String.format("Alliance: %s", allianceColor));
         telemetry.addLine(String.format("Start Position: %s", startPosition));
-        if (startWp != null) {
-            telemetry.addLine(String.format("Start Pose: X=%.0f Y=%.0f H=%.0f°", startWp.x, startWp.y, startWp.heading));
+        if (startWaypoint != null) {
+            telemetry.addLine(String.format("Start Pose: X=%.0f Y=%.0f H=%.0f°", startWaypoint.x, startWaypoint.y, startWaypoint.heading));
         }
         telemetry.update();
 
@@ -216,27 +215,26 @@ public abstract class AutoLauncher extends LinearOpMode {
      */
     protected boolean driveToWaypoint(DriveTrain.Waypoint waypoint) {
         if (!robot.driveTrain.driveTo(waypoint)) {
-            monitor.setDsExtra("AutoDriveError", robot.driveTrain.getLastAutoDriveError());
+            monitor.setDriverStationExtra("AutoDriveError", robot.driveTrain.getLastAutoDriveError());
             return false;
         }
 
         while (robot.driveTrain.isAutoDriveActive() && opModeIsActive()) {
             robot.driveTrain.updateAutoDrive();
-            robot.updateAll();
             monitor.update();
 
             // Show progress on telemetry
             double currentX = robot.driveTrain.getPoseX();
             double currentY = robot.driveTrain.getPoseY();
-            monitor.setDsExtra("CurrentPose", String.format("X=%.0f Y=%.0f", currentX, currentY));
-            monitor.setDsExtra("TargetWP", robot.driveTrain.getCurrentWaypointName());
+            monitor.setDriverStationExtra("CurrentPose", String.format("X=%.0f Y=%.0f", currentX, currentY));
+            monitor.setDriverStationExtra("TargetWP", robot.driveTrain.getCurrentWaypointName());
         }
 
         // Check result
         DriveTrain.AutoDriveResult result = robot.driveTrain.getLastAutoDriveResult();
         if (result != DriveTrain.AutoDriveResult.SUCCESS) {
-            monitor.setDsExtra("AutoDriveResult", result.name());
-            monitor.setDsExtra("AutoDriveError", robot.driveTrain.getLastAutoDriveError());
+            monitor.setDriverStationExtra("AutoDriveResult", result.name());
+            monitor.setDriverStationExtra("AutoDriveError", robot.driveTrain.getLastAutoDriveError());
             return false;
         }
 

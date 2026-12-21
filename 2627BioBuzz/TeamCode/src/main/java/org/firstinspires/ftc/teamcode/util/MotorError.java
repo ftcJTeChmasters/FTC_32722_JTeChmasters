@@ -97,7 +97,7 @@ public final class MotorError {
         private final double lastSpeedTicksPerSec;
         private final double lastCurrentAmps;
         private final int totalFaultCount;
-        private final long timestampMs;
+        private final long timestampMilliseconds;
 
         public MotorErrorReport(
                 String subsystem,
@@ -110,7 +110,7 @@ public final class MotorError {
                 double lastSpeedTicksPerSec,
                 double lastCurrentAmps,
                 int totalFaultCount,
-                long timestampMs
+                long timestampMilliseconds
         ) {
             this.subsystem = subsystem == null ? "unknown" : subsystem;
             this.motorName = motorName == null ? "motor" : motorName;
@@ -124,7 +124,7 @@ public final class MotorError {
             this.lastSpeedTicksPerSec = lastSpeedTicksPerSec;
             this.lastCurrentAmps = lastCurrentAmps;
             this.totalFaultCount = totalFaultCount;
-            this.timestampMs = timestampMs;
+            this.timestampMilliseconds = timestampMilliseconds;
         }
 
         public String getSubsystem() {
@@ -167,8 +167,8 @@ public final class MotorError {
             return totalFaultCount;
         }
 
-        public long getTimestampMs() {
-            return timestampMs;
+        public long getTimestampMilliseconds() {
+            return timestampMilliseconds;
         }
 
         public boolean hasFault() {

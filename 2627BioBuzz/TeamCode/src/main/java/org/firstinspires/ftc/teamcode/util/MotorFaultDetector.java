@@ -38,36 +38,36 @@ public class MotorFaultDetector implements MotorError.FaultSource {
 
     // Encoder fault thresholds
     private double encoderFaultPowerThreshold = RobotConstants.DRIVETRAIN_ENCODER_FAULT_POWER_THRESHOLD;
-    private long encoderFaultTimeoutMs = RobotConstants.DRIVETRAIN_ENCODER_FAULT_TIMEOUT_MS;
+    private long encoderFaultTimeoutMilliseconds = RobotConstants.DRIVETRAIN_ENCODER_FAULT_TIMEOUT_MS;
 
     // Stall detection thresholds
     private double stallPowerThreshold = RobotConstants.DRIVETRAIN_STALL_POWER_THRESHOLD;
     private double stallSpeedThreshold = RobotConstants.DRIVETRAIN_STALL_SPEED_THRESHOLD;
-    private long stallTimeoutMs = (long) (RobotConstants.MOTOR_STALL_TIMEOUT_SECONDS * 1000);
+    private long stallTimeoutMilliseconds = (long) (RobotConstants.MOTOR_STALL_TIMEOUT_SECONDS * 1000);
 
     // Overcurrent thresholds (DcMotorEx)
     private double overcurrentAmps = RobotConstants.MOTOR_OVERCURRENT_AMPS;
-    private long overcurrentTimeoutMs = RobotConstants.MOTOR_OVERCURRENT_TIMEOUT_MS;
+    private long overcurrentTimeoutMilliseconds = RobotConstants.MOTOR_OVERCURRENT_TIMEOUT_MS;
 
     // Reversed encoder thresholds
     private double reversedPowerThreshold = RobotConstants.MOTOR_REVERSED_ENCODER_POWER_THRESHOLD;
     private double reversedSpeedThreshold = RobotConstants.MOTOR_REVERSED_ENCODER_SPEED_THRESHOLD;
-    private long reversedTimeoutMs = RobotConstants.MOTOR_REVERSED_ENCODER_TIMEOUT_MS;
+    private long reversedTimeoutMilliseconds = RobotConstants.MOTOR_REVERSED_ENCODER_TIMEOUT_MS;
 
     // PID fault thresholds
-    private long pidSaturationTimeoutMs = RobotConstants.MOTOR_PID_SATURATION_TIMEOUT_MS;
-    private long speedErrorTimeoutMs = RobotConstants.MOTOR_SPEED_ERROR_TIMEOUT_MS;
+    private long pidSaturationTimeoutMilliseconds = RobotConstants.MOTOR_PID_SATURATION_TIMEOUT_MS;
+    private long speedErrorTimeoutMilliseconds = RobotConstants.MOTOR_SPEED_ERROR_TIMEOUT_MS;
 
     // Internal timing & position state
     private int lastPosition = 0;
-    private long lastPositionChangeMs = 0;
-    private long encoderFaultTimerStartMs = -1;
-    private long stallTimerStartMs = -1;
-    private long overcurrentTimerStartMs = -1;
-    private long reversedTimerStartMs = -1;
-    private long pidSaturationTimerStartMs = -1;
-    private long speedErrorTimerStartMs = -1;
-    private long overspeedTimerStartMs = -1;
+    private long lastPositionChangeMilliseconds = 0;
+    private long encoderFaultTimerStartMilliseconds = -1;
+    private long stallTimerStartMilliseconds = -1;
+    private long overcurrentTimerStartMilliseconds = -1;
+    private long reversedTimerStartMilliseconds = -1;
+    private long pidSaturationTimerStartMilliseconds = -1;
+    private long speedErrorTimerStartMilliseconds = -1;
+    private long overspeedTimerStartMilliseconds = -1;
 
     // Active fault flags
     private boolean hardwareMissing = false;
@@ -86,7 +86,7 @@ public class MotorFaultDetector implements MotorError.FaultSource {
     private double lastTargetSpeed = 0.0;
     private int totalFaultCount = 0;
     private boolean hadActiveFault = false;
-    private long lastUpdateMs = 0;
+    private long lastUpdateMilliseconds = 0;
 
     /**
      * Creates a new MotorFaultDetector for the given motor and subsystem.
@@ -99,14 +99,14 @@ public class MotorFaultDetector implements MotorError.FaultSource {
         this.motor = motor;
         this.subsystem = subsystem == null ? "robot" : subsystem;
         this.name = name == null ? "motor" : name;
-        this.lastUpdateMs = System.currentTimeMillis();
+        this.lastUpdateMilliseconds = System.currentTimeMillis();
         if (motor == null) {
             this.hardwareMissing = true;
             this.totalFaultCount = 1;
             this.hadActiveFault = true;
         } else {
             this.lastPosition = motor.getCurrentPosition();
-            this.lastPositionChangeMs = this.lastUpdateMs;
+            this.lastPositionChangeMilliseconds = this.lastUpdateMilliseconds;
         }
     }
 
@@ -141,9 +141,9 @@ public class MotorFaultDetector implements MotorError.FaultSource {
             encoderFault = false;
             stallDetected = false;
             reversedEncoderDetected = false;
-            encoderFaultTimerStartMs = -1;
-            stallTimerStartMs = -1;
-            reversedTimerStartMs = -1;
+            encoderFaultTimerStartMilliseconds = -1;
+            stallTimerStartMilliseconds = -1;
+            reversedTimerStartMilliseconds = -1;
         }
     }
 
@@ -155,11 +155,11 @@ public class MotorFaultDetector implements MotorError.FaultSource {
      * Sets the encoder fault detection thresholds.
      *
      * @param powerThreshold minimum motor power (0.0-1.0) above which to check for encoder faults
-     * @param timeoutMs      milliseconds with no position change while powered before declaring fault
+     * @param timeoutMilliseconds      milliseconds with no position change while powered before declaring fault
      */
-    public void setEncoderFaultThresholds(double powerThreshold, long timeoutMs) {
+    public void setEncoderFaultThresholds(double powerThreshold, long timeoutMilliseconds) {
         this.encoderFaultPowerThreshold = Math.max(0, Math.min(1.0, powerThreshold));
-        this.encoderFaultTimeoutMs = Math.max(0, timeoutMs);
+        this.encoderFaultTimeoutMilliseconds = Math.max(0, timeoutMilliseconds);
     }
 
     /**
@@ -167,20 +167,20 @@ public class MotorFaultDetector implements MotorError.FaultSource {
      *
      * @param powerThreshold minimum motor power (0.0-1.0) above which to check for stalls
      * @param speedThreshold speed (ticks/sec) below which motor is considered stalled
-     * @param timeoutMs      milliseconds while powered and below speed before declaring stall
+     * @param timeoutMilliseconds      milliseconds while powered and below speed before declaring stall
      */
-    public void setStallThresholds(double powerThreshold, double speedThreshold, long timeoutMs) {
+    public void setStallThresholds(double powerThreshold, double speedThreshold, long timeoutMilliseconds) {
         this.stallPowerThreshold = Math.max(0, Math.min(1.0, powerThreshold));
         this.stallSpeedThreshold = Math.max(0, speedThreshold);
-        this.stallTimeoutMs = Math.max(0, timeoutMs);
+        this.stallTimeoutMilliseconds = Math.max(0, timeoutMilliseconds);
     }
 
     /**
      * Sets overcurrent detection thresholds (applies to {@link DcMotorEx} motors).
      */
-    public void setOvercurrentThresholds(double amps, long timeoutMs) {
-        this.overcurrentAmps = Math.max(0.5, amps);
-        this.overcurrentTimeoutMs = Math.max(0, timeoutMs);
+    public void setOvercurrentThresholds(double amps, long timeoutMilliseconds) {
+        this.overcurrentAmps = Math.max(RobotConstants.MOTOR_OVERCURRENT_MINIMUM_AMPS, amps);
+        this.overcurrentTimeoutMilliseconds = Math.max(0, timeoutMilliseconds);
     }
 
     /**
@@ -239,7 +239,7 @@ public class MotorFaultDetector implements MotorError.FaultSource {
      */
     public void update(double motorPower, int currentPosition, double currentSpeed) {
         long now = System.currentTimeMillis();
-        lastUpdateMs = now;
+        lastUpdateMilliseconds = now;
         lastPower = motorPower;
         lastSpeed = currentSpeed;
 
@@ -257,19 +257,19 @@ public class MotorFaultDetector implements MotorError.FaultSource {
             boolean positionChanged = currentPosition != lastPosition;
             if (positionChanged) {
                 lastPosition = currentPosition;
-                lastPositionChangeMs = now;
+                lastPositionChangeMilliseconds = now;
                 encoderFault = false;
-                encoderFaultTimerStartMs = -1;
+                encoderFaultTimerStartMilliseconds = -1;
             } else if (absPower > encoderFaultPowerThreshold) {
-                if (encoderFaultTimerStartMs < 0) {
-                    encoderFaultTimerStartMs = now;
+                if (encoderFaultTimerStartMilliseconds < 0) {
+                    encoderFaultTimerStartMilliseconds = now;
                 }
-                if ((now - encoderFaultTimerStartMs) >= encoderFaultTimeoutMs) {
+                if ((now - encoderFaultTimerStartMilliseconds) >= encoderFaultTimeoutMilliseconds) {
                     encoderFault = true;
                 }
             } else {
                 // Not meaningfully powered -> reset timer and clear transient fault
-                encoderFaultTimerStartMs = -1;
+                encoderFaultTimerStartMilliseconds = -1;
                 encoderFault = false;
             }
 
@@ -277,14 +277,14 @@ public class MotorFaultDetector implements MotorError.FaultSource {
             // If encoderFault is already active (literally zero ticks ever changing), keep
             // encoderFault as the distinct root cause unless speed is genuinely non-zero/oscillating.
             if (absPower > stallPowerThreshold && absSpeed < stallSpeedThreshold) {
-                if (stallTimerStartMs < 0) {
-                    stallTimerStartMs = now;
+                if (stallTimerStartMilliseconds < 0) {
+                    stallTimerStartMilliseconds = now;
                 }
-                if ((now - stallTimerStartMs) >= stallTimeoutMs && !encoderFault) {
+                if ((now - stallTimerStartMilliseconds) >= stallTimeoutMilliseconds && !encoderFault) {
                     stallDetected = true;
                 }
             } else {
-                stallTimerStartMs = -1;
+                stallTimerStartMilliseconds = -1;
                 stallDetected = false;
             }
 
@@ -292,23 +292,23 @@ public class MotorFaultDetector implements MotorError.FaultSource {
             if (absPower > reversedPowerThreshold
                     && absSpeed > reversedSpeedThreshold
                     && Math.signum(currentSpeed) != Math.signum(motorPower)) {
-                if (reversedTimerStartMs < 0) {
-                    reversedTimerStartMs = now;
+                if (reversedTimerStartMilliseconds < 0) {
+                    reversedTimerStartMilliseconds = now;
                 }
-                if ((now - reversedTimerStartMs) >= reversedTimeoutMs) {
+                if ((now - reversedTimerStartMilliseconds) >= reversedTimeoutMilliseconds) {
                     reversedEncoderDetected = true;
                 }
             } else {
-                reversedTimerStartMs = -1;
+                reversedTimerStartMilliseconds = -1;
                 reversedEncoderDetected = false;
             }
         } else {
             encoderFault = false;
             stallDetected = false;
             reversedEncoderDetected = false;
-            encoderFaultTimerStartMs = -1;
-            stallTimerStartMs = -1;
-            reversedTimerStartMs = -1;
+            encoderFaultTimerStartMilliseconds = -1;
+            stallTimerStartMilliseconds = -1;
+            reversedTimerStartMilliseconds = -1;
         }
 
         // Overcurrent detection for DcMotorEx
@@ -317,14 +317,14 @@ public class MotorFaultDetector implements MotorError.FaultSource {
             if (!Double.isNaN(amps) && !Double.isInfinite(amps)) {
                 lastCurrentAmps = amps;
                 if (amps >= overcurrentAmps) {
-                    if (overcurrentTimerStartMs < 0) {
-                        overcurrentTimerStartMs = now;
+                    if (overcurrentTimerStartMilliseconds < 0) {
+                        overcurrentTimerStartMilliseconds = now;
                     }
-                    if ((now - overcurrentTimerStartMs) >= overcurrentTimeoutMs) {
+                    if ((now - overcurrentTimerStartMilliseconds) >= overcurrentTimeoutMilliseconds) {
                         overcurrentDetected = true;
                     }
                 } else {
-                    overcurrentTimerStartMs = -1;
+                    overcurrentTimerStartMilliseconds = -1;
                     overcurrentDetected = false;
                 }
             }
@@ -369,34 +369,34 @@ public class MotorFaultDetector implements MotorError.FaultSource {
         if (!active) {
             pidSaturatedDetected = false;
             speedErrorDetected = false;
-            pidSaturationTimerStartMs = -1;
-            speedErrorTimerStartMs = -1;
+            pidSaturationTimerStartMilliseconds = -1;
+            speedErrorTimerStartMilliseconds = -1;
             updateFaultCount();
             return;
         }
 
         if (saturated) {
-            if (pidSaturationTimerStartMs < 0) {
-                pidSaturationTimerStartMs = now;
+            if (pidSaturationTimerStartMilliseconds < 0) {
+                pidSaturationTimerStartMilliseconds = now;
             }
-            if ((now - pidSaturationTimerStartMs) >= pidSaturationTimeoutMs) {
+            if ((now - pidSaturationTimerStartMilliseconds) >= pidSaturationTimeoutMilliseconds) {
                 pidSaturatedDetected = true;
             }
         } else {
-            pidSaturationTimerStartMs = -1;
+            pidSaturationTimerStartMilliseconds = -1;
             pidSaturatedDetected = false;
         }
 
         double absError = Math.abs(targetSpeed - actualSpeed);
         if (absError > errorThresholdAbs) {
-            if (speedErrorTimerStartMs < 0) {
-                speedErrorTimerStartMs = now;
+            if (speedErrorTimerStartMilliseconds < 0) {
+                speedErrorTimerStartMilliseconds = now;
             }
-            if ((now - speedErrorTimerStartMs) >= speedErrorTimeoutMs) {
+            if ((now - speedErrorTimerStartMilliseconds) >= speedErrorTimeoutMilliseconds) {
                 speedErrorDetected = true;
             }
         } else {
-            speedErrorTimerStartMs = -1;
+            speedErrorTimerStartMilliseconds = -1;
             speedErrorDetected = false;
         }
 
@@ -410,14 +410,14 @@ public class MotorFaultDetector implements MotorError.FaultSource {
      * @param targetSpeed      target velocity/setpoint
      * @param actualSpeed      actual measured velocity
      * @param thresholdFraction fraction above target that begins overspeed timing
-     * @param timeoutMs        duration overspeed must persist before detection
+     * @param timeoutMilliseconds        duration overspeed must persist before detection
      */
     public void updateOverspeedStatus(
             boolean active,
             double targetSpeed,
             double actualSpeed,
             double thresholdFraction,
-            long timeoutMs
+            long timeoutMilliseconds
     ) {
         long now = System.currentTimeMillis();
         lastTargetSpeed = targetSpeed;
@@ -425,12 +425,12 @@ public class MotorFaultDetector implements MotorError.FaultSource {
 
         double overspeedThreshold = Math.abs(targetSpeed) * (1.0 + thresholdFraction);
         if (active && Math.abs(actualSpeed) > overspeedThreshold) {
-            if (overspeedTimerStartMs < 0) {
-                overspeedTimerStartMs = now;
+            if (overspeedTimerStartMilliseconds < 0) {
+                overspeedTimerStartMilliseconds = now;
             }
-            overspeedDetected = (now - overspeedTimerStartMs) >= timeoutMs;
+            overspeedDetected = (now - overspeedTimerStartMilliseconds) >= timeoutMilliseconds;
         } else {
-            overspeedTimerStartMs = -1;
+            overspeedTimerStartMilliseconds = -1;
             overspeedDetected = false;
         }
 
@@ -573,7 +573,7 @@ public class MotorFaultDetector implements MotorError.FaultSource {
                 lastSpeed,
                 lastCurrentAmps,
                 totalFaultCount,
-                lastUpdateMs
+                lastUpdateMilliseconds
         );
     }
 
@@ -590,21 +590,21 @@ public class MotorFaultDetector implements MotorError.FaultSource {
     /** Resets the fault detection state (e.g., after motor reconfiguration). */
     public void reset() {
         long now = System.currentTimeMillis();
-        lastUpdateMs = now;
+        lastUpdateMilliseconds = now;
         if (motor != null) {
             lastPosition = motor.getCurrentPosition();
-            lastPositionChangeMs = now;
+            lastPositionChangeMilliseconds = now;
             hardwareMissing = false;
         } else {
             hardwareMissing = true;
         }
-        encoderFaultTimerStartMs = -1;
-        stallTimerStartMs = -1;
-        overcurrentTimerStartMs = -1;
-        reversedTimerStartMs = -1;
-        pidSaturationTimerStartMs = -1;
-        speedErrorTimerStartMs = -1;
-        overspeedTimerStartMs = -1;
+        encoderFaultTimerStartMilliseconds = -1;
+        stallTimerStartMilliseconds = -1;
+        overcurrentTimerStartMilliseconds = -1;
+        reversedTimerStartMilliseconds = -1;
+        pidSaturationTimerStartMilliseconds = -1;
+        speedErrorTimerStartMilliseconds = -1;
+        overspeedTimerStartMilliseconds = -1;
 
         encoderFault = false;
         stallDetected = false;
@@ -636,7 +636,7 @@ public class MotorFaultDetector implements MotorError.FaultSource {
         snapshot.put("currentAmps", lastCurrentAmps);
         snapshot.put("faultCount", totalFaultCount);
         snapshot.put("lastPosition", lastPosition);
-        snapshot.put("lastPositionChangeMs", lastPositionChangeMs);
+        snapshot.put("lastPositionChangeMilliseconds", lastPositionChangeMilliseconds);
         return snapshot;
     }
 }

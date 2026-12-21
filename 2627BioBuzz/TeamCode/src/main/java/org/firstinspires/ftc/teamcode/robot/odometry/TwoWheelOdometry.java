@@ -13,7 +13,7 @@ import org.firstinspires.ftc.teamcode.robot.debug.TelemetryServer;
 /**
  * Two-wheel dead-wheel odometry localizer paired with the Control Hub IMU.
  * <p>
- * Tracks robot field position {@code (xCm, yCm)} and {@code headingDegrees}
+ * Tracks robot field position {@code (xPositionCentimeters, yPositionCentimeters)} and {@code headingDegrees}
  * using:
  * <ul>
  *   <li>One forward-aligned dead-wheel encoder pod ({@link HardwareNames#ODOMETRY_FORWARD_POD})</li>
@@ -37,8 +37,8 @@ public class TwoWheelOdometry {
     private int lastStrafeTicks;
     private double lastRawHeadingRadians;
 
-    private double xCm = 0.0;
-    private double yCm = 0.0;
+    private double xPositionCentimeters = 0.0;
+    private double yPositionCentimeters = 0.0;
     private double headingRadians = 0.0;
 
     private int currentForwardTicks = 0;
@@ -112,8 +112,8 @@ public class TwoWheelOdometry {
         // Rotate robot-frame displacement into field coordinates using previous heading
         double cosHeading = Math.cos(headingRadians);
         double sinHeading = Math.sin(headingRadians);
-        xCm += deltaXRobot * cosHeading - deltaYRobot * sinHeading;
-        yCm += deltaXRobot * sinHeading + deltaYRobot * cosHeading;
+        xPositionCentimeters += deltaXRobot * cosHeading - deltaYRobot * sinHeading;
+        yPositionCentimeters += deltaXRobot * sinHeading + deltaYRobot * cosHeading;
         headingRadians = wrapRadians(headingRadians + deltaTheta);
 
         reportTelemetry();
@@ -127,13 +127,13 @@ public class TwoWheelOdometry {
     /**
      * Sets the current field pose to a known position and heading.
      *
-     * @param xCm            field X in centimeters
-     * @param yCm            field Y in centimeters
+     * @param xPositionCentimeters            field X in centimeters
+     * @param yPositionCentimeters            field Y in centimeters
      * @param headingDegrees heading in degrees (0° = +X, CCW positive)
      */
-    public void setPose(double xCm, double yCm, double headingDegrees) {
-        this.xCm = xCm;
-        this.yCm = yCm;
+    public void setPose(double xPositionCentimeters, double yPositionCentimeters, double headingDegrees) {
+        this.xPositionCentimeters = xPositionCentimeters;
+        this.yPositionCentimeters = yPositionCentimeters;
         this.headingRadians = wrapRadians(Math.toRadians(headingDegrees));
 
         currentForwardTicks = forwardPod.getCurrentPosition();
@@ -143,12 +143,12 @@ public class TwoWheelOdometry {
         lastRawHeadingRadians = readRawImuYawRadians();
     }
 
-    public double getXCm() {
-        return xCm;
+    public double getXPositionCentimeters() {
+        return xPositionCentimeters;
     }
 
-    public double getYCm() {
-        return yCm;
+    public double getYPositionCentimeters() {
+        return yPositionCentimeters;
     }
 
     public double getHeadingRadians() {
@@ -172,10 +172,10 @@ public class TwoWheelOdometry {
     }
 
     private static double wrapRadians(double angleRadians) {
-        double twoPi = 2.0 * Math.PI;
-        double wrapped = (angleRadians + Math.PI) % twoPi;
+        double fullCircleRadians = 2.0 * Math.PI;
+        double wrapped = (angleRadians + Math.PI) % fullCircleRadians;
         if (wrapped < 0) {
-            wrapped += twoPi;
+            wrapped += fullCircleRadians;
         }
         return wrapped - Math.PI;
     }
@@ -183,9 +183,9 @@ public class TwoWheelOdometry {
     private void reportTelemetry() {
         double headingDeg = getHeadingDegrees();
         TelemetryServer server = TelemetryServer.getInstance();
-        server.setPosition(xCm, yCm, headingDeg);
-        server.setSubsystemTelemetry("odometry", "xCm", xCm);
-        server.setSubsystemTelemetry("odometry", "yCm", yCm);
+        server.setPosition(xPositionCentimeters, yPositionCentimeters, headingDeg);
+        server.setSubsystemTelemetry("odometry", "xCm", xPositionCentimeters);
+        server.setSubsystemTelemetry("odometry", "yCm", yPositionCentimeters);
         server.setSubsystemTelemetry("odometry", "headingDegrees", headingDeg);
         server.setSubsystemTelemetry("odometry", "forwardTicks", currentForwardTicks);
         server.setSubsystemTelemetry("odometry", "strafeTicks", currentStrafeTicks);

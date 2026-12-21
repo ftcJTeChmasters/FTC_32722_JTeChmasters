@@ -28,8 +28,8 @@ public final class EmergencyStop {
     private volatile String globalReason = "";
     private final Map<String, String> subsystemEStops = new ConcurrentHashMap<>();
 
-    private long triggerHoldStartMs = -1;
-    private long resetHoldStartMs = -1;
+    private long triggerHoldStartMilliseconds = -1;
+    private long resetHoldStartMilliseconds = -1;
     private boolean requireTriggerRelease = false;
     private boolean requireResetRelease = false;
 
@@ -47,8 +47,8 @@ public final class EmergencyStop {
         globalEStopped = false;
         globalReason = "";
         subsystemEStops.clear();
-        triggerHoldStartMs = -1;
-        resetHoldStartMs = -1;
+        triggerHoldStartMilliseconds = -1;
+        resetHoldStartMilliseconds = -1;
         requireTriggerRelease = false;
         requireResetRelease = false;
     }
@@ -76,26 +76,26 @@ public final class EmergencyStop {
         boolean resetHeld = backButton1 || backButton2;
 
         if (!panicTriggersHeld) {
-            triggerHoldStartMs = -1;
+            triggerHoldStartMilliseconds = -1;
             requireTriggerRelease = false;
         } else if (!requireTriggerRelease && !globalEStopped) {
-            if (triggerHoldStartMs < 0) {
-                triggerHoldStartMs = now;
+            if (triggerHoldStartMilliseconds < 0) {
+                triggerHoldStartMilliseconds = now;
             }
-            if ((now - triggerHoldStartMs) >= RobotConstants.ESTOP_TRIGGER_HOLD_MS) {
+            if ((now - triggerHoldStartMilliseconds) >= RobotConstants.ESTOP_TRIGGER_HOLD_MS) {
                 triggerGlobal("Manual E-Stop (Triggers)");
                 requireTriggerRelease = true;
             }
         }
 
         if (!resetHeld) {
-            resetHoldStartMs = -1;
+            resetHoldStartMilliseconds = -1;
             requireResetRelease = false;
         } else if (!requireResetRelease && hasAnyStop()) {
-            if (resetHoldStartMs < 0) {
-                resetHoldStartMs = now;
+            if (resetHoldStartMilliseconds < 0) {
+                resetHoldStartMilliseconds = now;
             }
-            if ((now - resetHoldStartMs) >= RobotConstants.ESTOP_RESET_HOLD_MS) {
+            if ((now - resetHoldStartMilliseconds) >= RobotConstants.ESTOP_RESET_HOLD_MS) {
                 clearGlobal();
                 clearAllSubsystems();
                 requireResetRelease = true;
@@ -177,10 +177,10 @@ public final class EmergencyStop {
 
     /** Returns 0.0 to 1.0 progress while BACK is being held to clear an active E-Stop. */
     public double getResetHoldProgress() {
-        if (resetHoldStartMs < 0 || !hasAnyStop() || requireResetRelease) {
+        if (resetHoldStartMilliseconds < 0 || !hasAnyStop() || requireResetRelease) {
             return 0.0;
         }
-        long elapsed = System.currentTimeMillis() - resetHoldStartMs;
+        long elapsed = System.currentTimeMillis() - resetHoldStartMilliseconds;
         return Math.max(0.0, Math.min(1.0, (double) elapsed / RobotConstants.ESTOP_RESET_HOLD_MS));
     }
 }

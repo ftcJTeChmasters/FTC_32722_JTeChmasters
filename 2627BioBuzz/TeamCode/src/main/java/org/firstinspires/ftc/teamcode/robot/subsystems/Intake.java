@@ -103,11 +103,11 @@ public class Intake {
      * E-Stop latch (keeping the intake off) so the driver can safely restart.
      */
     public void toggle() {
-        EmergencyStop eStop = EmergencyStop.getInstance();
-        if (eStop.isGlobalEStopped()) {
+        EmergencyStop emergencyStop = EmergencyStop.getInstance();
+        if (emergencyStop.isGlobalEStopped()) {
             return;
         }
-        if (eStop.isSubsystemAutoEStopped(SUBSYSTEM_KEY)) {
+        if (emergencyStop.isSubsystemAutoEStopped(SUBSYSTEM_KEY)) {
             clearAutoEStop();
             return;
         }
@@ -181,8 +181,8 @@ public class Intake {
         lastSpeed = speed;
         double absSpeed = Math.abs(speed);
 
-        EmergencyStop eStop = EmergencyStop.getInstance();
-        if (eStop.isSubsystemStopped(SUBSYSTEM_KEY)) {
+        EmergencyStop emergencyStop = EmergencyStop.getInstance();
+        if (emergencyStop.isSubsystemStopped(SUBSYSTEM_KEY)) {
             enabled = false;
             wasEnabled = false;
             recoveryStage = 0;
@@ -241,7 +241,7 @@ public class Intake {
                                 && RobotConstants.AUTO_ESTOP_INTAKE_ON_JAM_FAIL) {
                             enabled = false;
                             wasEnabled = false;
-                            eStop.triggerSubsystem(SUBSYSTEM_KEY, "JAMMED: Reverse + super retry failed");
+                            emergencyStop.triggerSubsystem(SUBSYSTEM_KEY, "JAMMED: Reverse + super retry failed");
                         }
                     } else {
                         recoveryStage = 1;
@@ -302,7 +302,7 @@ public class Intake {
         if (shouldTriggerAutoEStop()) {
             String reason = faultDetector.getPrimaryError().getShortLabel()
                     + ": " + faultDetector.getErrorMessage();
-            eStop.triggerSubsystem(SUBSYSTEM_KEY, reason);
+            emergencyStop.triggerSubsystem(SUBSYSTEM_KEY, reason);
             enabled = false;
             wasEnabled = false;
             recoveryStage = 0;
@@ -331,7 +331,7 @@ public class Intake {
         server.setSubsystemTelemetry("intake", "encoderFault", isEncoderFault());
         server.setSubsystemTelemetry("intake", "recoveryStage", recoveryStage);
         server.setSubsystemTelemetry("intake", "error", faultDetector.getPrimaryError().name());
-        server.setSubsystemTelemetry("intake", "eStopped", isEStopped());
+        server.setSubsystemTelemetry("intake", "emergencyStopped", isEStopped());
     }
 
     private void enterState(int state, long now) {

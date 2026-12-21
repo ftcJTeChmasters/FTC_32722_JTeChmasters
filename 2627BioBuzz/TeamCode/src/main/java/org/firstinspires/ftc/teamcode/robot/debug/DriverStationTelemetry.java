@@ -166,21 +166,21 @@ public class DriverStationTelemetry {
     }
 
     private void renderEmergencyStops() {
-        EmergencyStop eStop = EmergencyStop.getInstance();
-        if (!eStop.hasAnyStop()) {
+        EmergencyStop emergencyStop = EmergencyStop.getInstance();
+        if (!emergencyStop.hasAnyStop()) {
             return;
         }
 
-        if (eStop.isGlobalEStopped()) {
+        if (emergencyStop.isGlobalEStopped()) {
             telemetry.addLine(String.format(
                     Locale.US,
                     "<font color=\"%s\"><b> ▒████ GLOBAL E-STOP ████▒:</b> %s</font>",
                     COLOR_ERROR,
-                    escapeHtml(eStop.getGlobalReason())
+                    escapeHtml(emergencyStop.getGlobalReason())
             ));
         }
 
-        Map<String, String> subsystemStops = eStop.getActiveSubsystemEStops();
+        Map<String, String> subsystemStops = emergencyStop.getActiveSubsystemEStops();
         for (Map.Entry<String, String> entry : subsystemStops.entrySet()) {
             telemetry.addLine(String.format(
                     Locale.US,
@@ -191,7 +191,7 @@ public class DriverStationTelemetry {
             ));
         }
 
-        double resetProgress = eStop.getResetHoldProgress();
+        double resetProgress = emergencyStop.getResetHoldProgress();
         if (resetProgress > 0.0) {
             int pct = (int) Math.round(resetProgress * PERCENT_SCALE);
             telemetry.addLine(String.format(
@@ -254,7 +254,7 @@ public class DriverStationTelemetry {
         String speedTag = driveTrain.getSpeedMultiplier() >= RobotConstants.FAST_SPEED_MULTIPLIER
                 ? "FAST"
                 : "SLOW";
-        String eStopTag = driveTrain.isEStopped()
+        String emergencyStopTag = driveTrain.isEStopped()
                 ? String.format(Locale.US, "  |  <font color=\"%s\"><b>[E-STOP]</b></font>", COLOR_ERROR)
                 : "";
 
@@ -264,7 +264,7 @@ public class DriverStationTelemetry {
                 COLOR_DRIVE,
                 speedPct,
                 speedTag,
-                eStopTag
+                emergencyStopTag
         ));
 
         TwoWheelOdometry odometry = driveTrain.getOdometry();
@@ -272,8 +272,8 @@ public class DriverStationTelemetry {
             telemetry.addLine(String.format(
                     Locale.US,
                     "  Pose: X=<b>%.1fcm</b>  Y=<b>%.1fcm</b>  Hdg=<b>%.1f°</b>  |  Pods: F=<b>%d</b> S=<b>%d</b>",
-                    odometry.getXCm(),
-                    odometry.getYCm(),
+                    odometry.getXPositionCentimeters(),
+                    odometry.getYPositionCentimeters(),
                     odometry.getHeadingDegrees(),
                     odometry.getForwardTicks(),
                     odometry.getStrafeTicks()
@@ -304,10 +304,10 @@ public class DriverStationTelemetry {
     private void renderFlyWheel(FlyWheel flyWheel) {
         if (flyWheel == null) return;
 
-        boolean eStopped = flyWheel.isEStopped();
+        boolean emergencyStopped = flyWheel.isEStopped();
         boolean running = flyWheel.isRunning();
-        String statusText = eStopped ? "E-STOP" : (running ? "ON" : "OFF");
-        String statusColor = eStopped ? COLOR_ERROR : (running ? COLOR_OK : COLOR_MUTED);
+        String statusText = emergencyStopped ? "E-STOP" : (running ? "ON" : "OFF");
+        String statusColor = emergencyStopped ? COLOR_ERROR : (running ? COLOR_OK : COLOR_MUTED);
 
         StringBuilder flags = new StringBuilder();
         if (flyWheel.isPidSaturated()) {
@@ -333,9 +333,9 @@ public class DriverStationTelemetry {
     private void renderIntake(Intake intake) {
         if (intake == null) return;
 
-        boolean eStopped = intake.isEStopped();
-        String enabledText = eStopped ? "E-STOP" : (intake.enabled ? "ON" : "OFF");
-        String enabledColor = eStopped ? COLOR_ERROR : (intake.enabled ? COLOR_OK : COLOR_MUTED);
+        boolean emergencyStopped = intake.isEStopped();
+        String enabledText = emergencyStopped ? "E-STOP" : (intake.enabled ? "ON" : "OFF");
+        String enabledColor = emergencyStopped ? COLOR_ERROR : (intake.enabled ? COLOR_OK : COLOR_MUTED);
         String recoverySuffix = intake.getRecoveryStage() > 0
                 ? String.format(Locale.US, "  |  <font color=\"%s\">Recov:%d</font>", COLOR_WARN, intake.getRecoveryStage())
                 : "";

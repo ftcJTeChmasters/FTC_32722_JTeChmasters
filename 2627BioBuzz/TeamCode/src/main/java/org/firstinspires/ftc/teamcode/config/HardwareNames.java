@@ -61,4 +61,10 @@ public final class HardwareNames {
 
     /** Color sensor - detects ball color (blue/red=large, yellow=small) before flywheel */
     public static final String COLOR_SENSOR = "ColorSensor";
+
+    /** Servo that pushes a ball into the flywheel. */
+    public static final String BALL_PUSHER_SERVO = "BallPusherServo";
+
+    /** Servo that holds the next ball back until the current ball is fed. */
+    public static final String EARLY_STOPPER_SERVO = "EarlyStopperServo";
 }

@@ -24,7 +24,7 @@ public class RobotMonitor {
     private final LinearOpMode opMode;
     private final RobotHardware robot;
     private VoltageSensor voltageSensor;
-    private DriverStationTelemetry dsTelemetry;
+    private DriverStationTelemetry driverStationTelemetry;
     private double lastBatteryVoltage = 0.0;
 
     public RobotMonitor(LinearOpMode opMode, RobotHardware robot) {
@@ -52,9 +52,9 @@ public class RobotMonitor {
         String opModeName = opMode.getClass().getSimpleName();
         TelemetryServer.getInstance().setStarted(false);
 
-        dsTelemetry = new DriverStationTelemetry(opMode.telemetry, opModeName);
-        dsTelemetry.setRobotState("WAITING");
-        dsTelemetry.render(
+        driverStationTelemetry = new DriverStationTelemetry(opMode.telemetry, opModeName);
+        driverStationTelemetry.setRobotState("WAITING");
+        driverStationTelemetry.render(
                 opMode.getRuntime(),
                 lastBatteryVoltage,
                 robot.driveTrain,
@@ -67,8 +67,8 @@ public class RobotMonitor {
     /** Marks the OpMode as started in both TelemetryServer and DriverStationTelemetry. */
     public void start() {
         TelemetryServer.getInstance().setStarted(true);
-        if (dsTelemetry != null) {
-            dsTelemetry.setRobotState("RUNNING");
+        if (driverStationTelemetry != null) {
+            driverStationTelemetry.setRobotState("RUNNING");
         }
     }
 
@@ -76,10 +76,10 @@ public class RobotMonitor {
     public void stop() {
         TelemetryServer.getInstance().setStarted(false);
         TelemetryServer.getInstance().setCurrentTask("Stopped");
-        if (dsTelemetry != null) {
-            dsTelemetry.setRobotState("STOPPED");
-            dsTelemetry.setCurrentTask("Stopped");
-            dsTelemetry.render(
+        if (driverStationTelemetry != null) {
+            driverStationTelemetry.setRobotState("STOPPED");
+            driverStationTelemetry.setCurrentTask("Stopped");
+            driverStationTelemetry.render(
                     opMode.getRuntime(),
                     lastBatteryVoltage,
                     robot.driveTrain,
@@ -93,20 +93,20 @@ public class RobotMonitor {
     /** Updates the current task shown on both the Driver Station and TelemetryServer. */
     public void setCurrentTask(String task) {
         TelemetryServer.getInstance().setCurrentTask(task);
-        if (dsTelemetry != null) {
-            dsTelemetry.setCurrentTask(task);
+        if (driverStationTelemetry != null) {
+            driverStationTelemetry.setCurrentTask(task);
         }
     }
 
     /** Adds or updates a custom key/value line on the Driver Station telemetry viewer. */
-    public void setDsExtra(String key, Object value) {
-        if (dsTelemetry != null) {
-            dsTelemetry.setExtra(key, value);
+    public void setDriverStationExtra(String key, Object value) {
+        if (driverStationTelemetry != null) {
+            driverStationTelemetry.setExtra(key, value);
         }
     }
 
     public DriverStationTelemetry getDriverStationTelemetry() {
-        return dsTelemetry;
+        return driverStationTelemetry;
     }
 
     /**
@@ -116,8 +116,8 @@ public class RobotMonitor {
      * @return true if global E-Stop is currently active
      */
     public boolean pollEmergencyStop() {
-        EmergencyStop eStop = EmergencyStop.getInstance();
-        eStop.updateGamepadInputs(
+        EmergencyStop emergencyStop = EmergencyStop.getInstance();
+        emergencyStop.updateGamepadInputs(
                 opMode.gamepad1.left_trigger,
                 opMode.gamepad1.right_trigger,
                 opMode.gamepad1.back,
@@ -126,19 +126,19 @@ public class RobotMonitor {
                 opMode.gamepad2.back
         );
 
-        if (eStop.isGlobalEStopped()) {
+        if (emergencyStop.isGlobalEStopped()) {
             robot.driveTrain.stopImmediately();
             robot.flyWheel.stop();
             robot.intake.setSpeed(0.0);
-            if (dsTelemetry != null) {
-                dsTelemetry.setRobotState("E-STOP");
+            if (driverStationTelemetry != null) {
+                driverStationTelemetry.setRobotState("E-STOP");
             }
             TelemetryServer.getInstance().setRobotState("estop");
             return true;
         }
 
-        if (dsTelemetry != null && opMode.opModeIsActive()) {
-            dsTelemetry.setRobotState("RUNNING");
+        if (driverStationTelemetry != null && opMode.opModeIsActive()) {
+            driverStationTelemetry.setRobotState("RUNNING");
             TelemetryServer.getInstance().setRobotState("running");
         }
         return false;
@@ -158,17 +158,17 @@ public class RobotMonitor {
         }
 
         double runtime = opMode.getRuntime();
-        EmergencyStop eStop = EmergencyStop.getInstance();
+        EmergencyStop emergencyStop = EmergencyStop.getInstance();
         TelemetryServer server = TelemetryServer.getInstance();
         server.setMotorErrors(MotorErrorTracker.getInstance().getActiveErrors());
         server.setEmergencyStop(
-                eStop.isGlobalEStopped(),
-                eStop.getGlobalReason(),
-                eStop.getActiveSubsystemEStops()
+                emergencyStop.isGlobalEStopped(),
+                emergencyStop.getGlobalReason(),
+                emergencyStop.getActiveSubsystemEStops()
         );
 
-        if (dsTelemetry != null) {
-            dsTelemetry.render(
+        if (driverStationTelemetry != null) {
+            driverStationTelemetry.render(
                     runtime,
                     lastBatteryVoltage,
                     robot.driveTrain,

@@ -277,6 +277,9 @@ public class RobotConstants {
     /** Minimum battery voltage before warning (volts). */
     public static final double LOW_BATTERY_VOLTAGE_THRESHOLD = 11.0;
 
+    /** Minimum accepted overcurrent threshold for DcMotorEx motors (Amps). */
+    public static final double MOTOR_OVERCURRENT_MINIMUM_AMPS = 0.5;
+
     /** Overcurrent threshold for DcMotorEx motors (Amps). */
     public static final double MOTOR_OVERCURRENT_AMPS = 8.5;
 
@@ -399,8 +402,91 @@ public class RobotConstants {
     /** Minimum color sensor value (brightness) to consider a valid color reading. */
     public static final double COLOR_MIN_VALUE = 0.2;
 
+    /** Number of components in one HSV color-model sample. */
+    public static final int COLOR_MODEL_COMPONENT_COUNT = 3;
+
+    /** Position tolerance for considering the aimer settled at a ball-size target. */
+    public static final double AIMER_POSITION_TOLERANCE = 0.05;
+
     /** Team color: true = BLUE alliance, false = RED alliance. Set via gamepad, not code. */
     public static boolean TEAM_COLOR_BLUE = true;
+
+    // =========================================================================
+    // Ball Launch Sequence Configuration
+    // =========================================================================
+
+    /** Neutral placeholders; calibrate these values for the physical servos before use. */
+    public static final double SERVO_POSITION_MINIMUM = 0.0;
+    public static final double SERVO_POSITION_MAXIMUM = 1.0;
+    public static final double BALL_PUSHER_START_POSITION = 0.5;
+    public static final double BALL_PUSHER_STAGE_POSITION = 0.5;
+    public static final double BALL_PUSHER_FULL_POSITION = 0.5;
+    public static final double EARLY_STOPPER_CLOSED_POSITION = 0.5;
+    public static final double EARLY_STOPPER_OPEN_POSITION = 0.5;
+
+    /** Minimum flywheel speed used during initial detection and final spin-down, in encoder ticks per second. */
+    public static final double LAUNCH_MINIMUM_FLYWHEEL_SPEED_TICKS_PER_SECOND = 50.0;
+
+    /** Maximum relative flywheel speed error accepted before a shot. */
+    public static final double LAUNCH_FLYWHEEL_READY_TOLERANCE_FRACTION = 0.05;
+
+    /** Maximum time allowed for the flywheel and aimer to reach their pre-shot targets. */
+    public static final long LAUNCH_FLYWHEEL_READY_TIMEOUT_MS = 8000;
+
+    /** Time allowed for the aimer's commanded servo position to settle. */
+    public static final long LAUNCH_AIMER_SETTLE_TIME_MS = 600;
+
+    /** Relative target-speed drop required to confirm that a ball reached the flywheel. */
+    public static final double LAUNCH_FLYWHEEL_SPEED_DROP_FRACTION = 0.25;
+
+    /** Maximum time to observe the flywheel speed drop after feeding a ball. */
+    public static final long LAUNCH_FLYWHEEL_DROP_TIMEOUT_MS = 3000;
+
+    /** Time to wait after a confirmed shot before retracting the pusher. */
+    public static final long LAUNCH_POST_SHOT_DELAY_MS = 2000;
+
+    /** Maximum time to wait for the next detected ball after a shot. */
+    public static final long LAUNCH_NEXT_BALL_DETECTION_TIMEOUT_MS = 1200;
+
+    /** Number of balls fired by one Cross press at most. */
+    public static final int LAUNCH_MAXIMUM_SHOTS_PER_SEQUENCE = 4;
+
+    /** Servo settling intervals used between feed mechanism motions. */
+    public static final long LAUNCH_PUSHER_STAGE_SETTLE_TIME_MS = 250;
+    public static final long LAUNCH_STOPPER_OPEN_SETTLE_TIME_MS = 250;
+    public static final long LAUNCH_PUSHER_RETRACT_SETTLE_TIME_MS = 250;
+    public static final long LAUNCH_STOPPER_CLOSE_SETTLE_TIME_MS = 250;
+
+    /** Maximum time allowed for the flywheel to slow to minimum speed before it is disabled. */
+    public static final long LAUNCH_FLYWHEEL_SHUTDOWN_TIMEOUT_MS = 8000;
+
+    /** Relative tolerance used when checking that the flywheel has slowed to minimum speed. */
+    public static final double LAUNCH_SHUTDOWN_SPEED_TOLERANCE_FRACTION = 0.10;
+
+    /** Number of coordinates in one field pose: X, Y, and heading. */
+    public static final int FIELD_POSE_COORDINATE_COUNT = 3;
+
+    /** Number of coordinates in one launch waypoint. */
+    public static final int LAUNCH_POSITION_COORDINATE_COUNT = FIELD_POSE_COORDINATE_COUNT;
+
+    /** NaN marks a launch waypoint that still needs to be configured. */
+    public static final double LAUNCH_POSITION_UNCONFIGURED = Double.NaN;
+
+    /** Blue alliance launch poses: four {X cm, Y cm, heading degrees} entries to configure. */
+    public static final double[][] BLUE_LAUNCH_POSITIONS = {
+            {LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED},
+            {LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED},
+            {LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED},
+            {LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED}
+    };
+
+    /** Red alliance launch poses: four {X cm, Y cm, heading degrees} entries to configure. */
+    public static final double[][] RED_LAUNCH_POSITIONS = {
+            {LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED},
+            {LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED},
+            {LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED},
+            {LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED}
+    };
 
     // =========================================================================
     // Emergency Stop (E-Stop) & Auto E-Stop Constants
@@ -629,6 +715,18 @@ public class RobotConstants {
 
     /** Maximum time to wait for a waypoint before timeout (ms). */
     public static final long AUTO_DRIVE_WAYPOINT_TIMEOUT_MS = 8000;
+
+    /** Integral clamp for auto-drive X/Y position controllers. */
+    public static final double AUTO_DRIVE_POSITION_INTEGRAL_LIMIT = 0.5;
+
+    /** Integral clamp for the auto-drive heading controller. */
+    public static final double AUTO_DRIVE_HEADING_INTEGRAL_LIMIT = 0.3;
+
+    /** Motor power above which auto-drive checks for odometry faults. */
+    public static final double AUTO_DRIVE_ODOMETRY_FAULT_POWER_THRESHOLD = 0.15;
+
+    /** Minimum position change that counts as movement during auto-drive (centimeters). */
+    public static final double AUTO_DRIVE_ODOMETRY_FAULT_MINIMUM_MOVEMENT_CM = 0.1 * INCHES_TO_CM;
 
     /** Minimum speed to consider robot "moving" for fault detection (ticks/sec). */
     public static final double AUTO_DRIVE_MIN_MOVE_SPEED = 50.0;
