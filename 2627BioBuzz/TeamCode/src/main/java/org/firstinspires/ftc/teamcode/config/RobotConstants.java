@@ -539,13 +539,14 @@ public class RobotConstants {
     // =========================================================================
     // Field coordinate system (centimeters) - per FTC standard:
     //   Origin (0,0) = Center of field (where 4 center tiles meet)
-    //   +X = Toward Blue alliance wall (left from audience perspective)
+    //   +X = Toward Blue alliance wall
     //   +Y = Toward far wall (away from audience)
     //   Heading: 0° = +X (toward Blue), CCW positive
     //   Robot poses (X, Y) mark the center of the robot, not an edge or corner
     //   Tile grid: Columns A-F run Red→Blue, Rows 1-6 run far wall→audience
     //   Each tile = 60.96cm × 60.96cm (24" × 24"), field = 365.76cm × 365.76cm (144" × 144") inside perimeter walls
-    //   Coordinates from official field CAD (ftc-biobuzz-sim field-manifest.json) and Event Field Setup Guide
+    //   Loading zone = approximately 58.42cm wide × 27.94cm deep (23" × 11")
+    //   Field dimensions and loading-zone size follow the official 2026-27 BIOBUZZ Competition Manual, Sections 9.2-9.3
 
     /** Inches to centimeters conversion factor. */
     public static final double INCHES_TO_CM = 2.54;
@@ -559,8 +560,14 @@ public class RobotConstants {
     /** Field perimeter wall height (centimeters) above tiles. */
     public static final double FIELD_WALL_HEIGHT_CM = 11.7 * INCHES_TO_CM; // 29.718cm
 
-    /** Field perimeter wall thickness buffer (centimeters) for collision. */
+    /** Extra path-planning clearance from the inside field boundary (centimeters). */
     public static final double FIELD_WALL_BUFFER_CM = 6.0 * INCHES_TO_CM; // 15.24cm
+
+    /** Loading-zone width along the field Y axis (centimeters), per the BIOBUZZ manual. */
+    public static final double LOADING_ZONE_WIDTH_CM = 23.0 * INCHES_TO_CM;
+
+    /** Loading-zone depth from the field wall (centimeters), per the BIOBUZZ manual. */
+    public static final double LOADING_ZONE_DEPTH_CM = 11.0 * INCHES_TO_CM;
 
     /** Robot width across its sides (centimeters). */
     public static final double ROBOT_WIDTH_CM = 44.0;
@@ -597,54 +604,69 @@ public class RobotConstants {
      *  These are the key named positions that can be easily called.
      *  Format: {x, y, heading} where heading=0 is +X (toward Blue alliance).
      *
-     *  BIOBUZZ Loading Zones (per Event Field Setup Guide Rev 1.0):
-     *  - Red Loading Zone: Tile A5 (column A, row 5) = X ≈ -182.88cm to -195.58cm, Y = +36" to +48" (+91.44cm to +121.92cm)
-     *  - Blue Loading Zone: Tile F2 (column F, row 2) = X ≈ +182.88cm to +195.58cm, Y = -48" to -36" (-121.92cm to -91.44cm)
-     *  Loading zones are 27.94cm (11") deep × 60.96cm (24") wide, outside field perimeter
-     *  Robot starting configuration limited to 45.72cm (18") cube (R102)
+     *  BIOBUZZ loading zones are approximately 23" wide × 11" deep and centered on Tile F2 (Blue)
+     *  at Y=-36" or Tile A5 (Red) at Y=+36". Their Y extents are -47.5" to -24.5" (Blue) and
+     *  +24.5" to +47.5" (Red). Robot poses identify the robot center; edge poses are inset by
+     *  half the robot width.
      */
 
-    // Blue Alliance Start Positions (near Blue loading zone, X > 0, Tile F2: Y = -48" to -24")
+    // Blue Alliance start poses, expressed at the robot center.
     /** Blue - Start Position 1: robot center inset from the loading-zone left edge. */
     public static final double[] BLUE_START_POS_1 = {
-            77.5 * INCHES_TO_CM,
-            -48.0 * INCHES_TO_CM + ROBOT_HALF_WIDTH_CM,
+            HALF_FIELD_LENGTH_CM + ROBOT_HALF_LENGTH_CM,
+            -36.0 * INCHES_TO_CM - LOADING_ZONE_WIDTH_CM / 2.0 + ROBOT_HALF_WIDTH_CM,
             0.0
     };
 
-    /** Blue - Start Position 2: Loading zone center (Tile F2, Y = -36" = -91.44cm). */
-    public static final double[] BLUE_START_POS_2 = {77.5 * INCHES_TO_CM, -36.0 * INCHES_TO_CM, 0.0};
+    /** Blue - Start Position 2: robot center at the middle of the loading zone. */
+    public static final double[] BLUE_START_POS_2 = {
+            HALF_FIELD_LENGTH_CM + ROBOT_HALF_LENGTH_CM,
+            -36.0 * INCHES_TO_CM,
+            0.0
+    };
 
     /** Blue - Start Position 3: robot center inset from the loading-zone right edge. */
     public static final double[] BLUE_START_POS_3 = {
-            77.5 * INCHES_TO_CM,
-            -24.0 * INCHES_TO_CM - ROBOT_HALF_WIDTH_CM,
+            HALF_FIELD_LENGTH_CM + ROBOT_HALF_LENGTH_CM,
+            -36.0 * INCHES_TO_CM + LOADING_ZONE_WIDTH_CM / 2.0 - ROBOT_HALF_WIDTH_CM,
             0.0
     };
 
     /** Blue - Start Position Unknown: Generic safe start in loading zone center. */
-    public static final double[] BLUE_START_POS_UNK = {77.5 * INCHES_TO_CM, -36.0 * INCHES_TO_CM, 0.0};
+    public static final double[] BLUE_START_POS_UNK = {
+            HALF_FIELD_LENGTH_CM + ROBOT_HALF_LENGTH_CM,
+            -36.0 * INCHES_TO_CM,
+            0.0
+    };
 
-    // Red Alliance Start Positions (near Red loading zone, X < 0, Tile A5: Y = +24" to +48")
+    // Red Alliance start poses, expressed at the robot center.
     /** Red - Start Position 1: robot center inset from the loading-zone left edge. */
     public static final double[] RED_START_POS_1 = {
-            -77.5 * INCHES_TO_CM,
-            24.0 * INCHES_TO_CM + ROBOT_HALF_WIDTH_CM,
+            -HALF_FIELD_LENGTH_CM - ROBOT_HALF_LENGTH_CM,
+            36.0 * INCHES_TO_CM - LOADING_ZONE_WIDTH_CM / 2.0 + ROBOT_HALF_WIDTH_CM,
             180.0
     };
 
-    /** Red - Start Position 2: Loading zone center (Tile A5, Y = +36" = +91.44cm). */
-    public static final double[] RED_START_POS_2 = {-77.5 * INCHES_TO_CM, 36.0 * INCHES_TO_CM, 180.0};
+    /** Red - Start Position 2: robot center at the middle of the loading zone. */
+    public static final double[] RED_START_POS_2 = {
+            -HALF_FIELD_LENGTH_CM - ROBOT_HALF_LENGTH_CM,
+            36.0 * INCHES_TO_CM,
+            180.0
+    };
 
     /** Red - Start Position 3: robot center inset from the loading-zone right edge. */
     public static final double[] RED_START_POS_3 = {
-            -77.5 * INCHES_TO_CM,
-            48.0 * INCHES_TO_CM - ROBOT_HALF_WIDTH_CM,
+            -HALF_FIELD_LENGTH_CM - ROBOT_HALF_LENGTH_CM,
+            36.0 * INCHES_TO_CM + LOADING_ZONE_WIDTH_CM / 2.0 - ROBOT_HALF_WIDTH_CM,
             180.0
     };
 
     /** Red - Start Position Unknown: Generic safe start in loading zone center. */
-    public static final double[] RED_START_POS_UNK = {-77.5 * INCHES_TO_CM, 36.0 * INCHES_TO_CM, 180.0};
+    public static final double[] RED_START_POS_UNK = {
+            -HALF_FIELD_LENGTH_CM - ROBOT_HALF_LENGTH_CM,
+            36.0 * INCHES_TO_CM,
+            180.0
+    };
 
     // Key field waypoints (easily callable) - BIOBUZZ field elements - CENTIMETERS
     /** Field center (origin). */
@@ -695,14 +717,23 @@ public class RobotConstants {
     /** Far wall flower (far wall, red side - Tile C1/D1 boundary, X=-23.2", Y=+72"). */
     public static final double[] FAR_WALL_FLOWER = {-23.2 * INCHES_TO_CM, 72.0 * INCHES_TO_CM, 270.0};
 
-    // Loading zone centers (outside field perimeter) - CENTIMETERS
-    // Tile F2 (Blue): X=+72" to +83", center X=+77.5", Z=-36" (row 2 center)
-    /** Blue loading zone center (Tile F2). */
-    public static final double[] BLUE_LOADING_ZONE = {77.5 * INCHES_TO_CM, -36.0 * INCHES_TO_CM, 0.0};
+    // Robot-center targets in the loading zones. The physical zone center is 5.5" outside
+    // the field wall; these poses keep the robot's back edge clear of the wall.
+    // Blue zone: X=+72" to +83", Y centered at -36" (Tile F2).
+    /** Blue loading-zone robot-center target, with the robot footprint clear of the field wall. */
+    public static final double[] BLUE_LOADING_ZONE = {
+            HALF_FIELD_LENGTH_CM + ROBOT_HALF_LENGTH_CM,
+            -36.0 * INCHES_TO_CM,
+            0.0
+    };
 
-    // Tile A5 (Red): X=-72" to -83", center X=-77.5", Z=+36" (row 5 center)
-    /** Red loading zone center (Tile A5). */
-    public static final double[] RED_LOADING_ZONE = {-77.5 * INCHES_TO_CM, 36.0 * INCHES_TO_CM, 180.0};
+    // Red zone: X=-72" to -83", Y centered at +36" (Tile A5).
+    /** Red loading-zone robot-center target, with the robot footprint clear of the field wall. */
+    public static final double[] RED_LOADING_ZONE = {
+            -HALF_FIELD_LENGTH_CM - ROBOT_HALF_LENGTH_CM,
+            36.0 * INCHES_TO_CM,
+            180.0
+    };
 
     // Obstacle definitions (static field elements) - Each: {centerX, centerY, radius} - CENTIMETERS
     // Hive frame: from CAD, spans X≈-12.7" to +12.7", Y≈-25.1" to +25.1" (footprint ~125cm×125cm)
