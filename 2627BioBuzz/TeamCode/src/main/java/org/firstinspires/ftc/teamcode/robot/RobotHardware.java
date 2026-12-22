@@ -8,6 +8,7 @@ import org.firstinspires.ftc.teamcode.robot.subsystems.BallFeeder;
 import org.firstinspires.ftc.teamcode.robot.subsystems.DriveTrain;
 import org.firstinspires.ftc.teamcode.robot.subsystems.FlyWheel;
 import org.firstinspires.ftc.teamcode.robot.subsystems.Intake;
+import org.firstinspires.ftc.teamcode.robot.BallLaunchSequence;
 
 /**
  * Central access point for every robot subsystem.
@@ -17,6 +18,8 @@ import org.firstinspires.ftc.teamcode.robot.subsystems.Intake;
  * Live Telemetry & Robot Debugger dashboard.
  */
 public class RobotHardware {
+    private static final int TELEMETRY_SERVER_PORT = 8000;
+
     private final LinearOpMode opMode;
     private VoltageSensor voltageSensor;
 
@@ -39,7 +42,7 @@ public class RobotHardware {
         intake = new Intake(opMode.hardwareMap);
         launchSequence = new BallLaunchSequence(aimer, ballFeeder, driveTrain, flyWheel);
 
-        TelemetryServer.getInstance().start(RobotConstants.TELEMETRY_SERVER_PORT);
+        TelemetryServer.getInstance().start(TELEMETRY_SERVER_PORT);
         TelemetryServer.getInstance().setOpModeName(opMode.getClass().getSimpleName());
 
         for (VoltageSensor sensor : opMode.hardwareMap.voltageSensor) {
@@ -53,7 +56,6 @@ public class RobotHardware {
         driveTrain.update();
         flyWheel.update();
         intake.update();
-        launchSequence.update();
 
         if (voltageSensor != null) {
             TelemetryServer.getInstance().setBatteryVoltage(voltageSensor.getVoltage());
