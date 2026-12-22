@@ -12,6 +12,8 @@ import org.firstinspires.ftc.teamcode.robot.BallLaunchSequence;
 
 /**
  * Central access point for every robot subsystem.
+ * Drivetrain poses and waypoints exposed through this hardware use the robot
+ * center as their position, in field coordinates.
  *
  * Generated and maintained by FTC Code Utils. Starts TelemetryServer on
  * port 8000 and automatically publishes battery/gamepad state for the

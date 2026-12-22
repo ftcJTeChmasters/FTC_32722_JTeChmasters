@@ -73,7 +73,7 @@ public abstract class AutoLauncher extends LinearOpMode {
     }
 
     /**
-     * Gets the start position waypoint for the configured alliance and position.
+     * Gets the robot-center start waypoint for the configured alliance and position.
      *
      * @return the start position waypoint, or null if not configured
      */
@@ -137,7 +137,7 @@ public abstract class AutoLauncher extends LinearOpMode {
         // Initialize auto-drive system
         robot.driveTrain.initAutoDrive();
 
-        // Get start position and set odometry
+        // Apply the configured robot-center start pose to odometry.
         DriveTrain.Waypoint startWaypoint = getStartWaypoint();
         if (startWaypoint != null && robot.driveTrain.getOdometry() != null) {
             robot.driveTrain.getOdometry().setPose(startWaypoint.x, startWaypoint.y, startWaypoint.heading);
@@ -183,6 +183,7 @@ public abstract class AutoLauncher extends LinearOpMode {
             return null;
         }
 
+        // Launch positions are robot-center field poses, matching odometry and driveTo().
         double[][] positions = allianceColor == AllianceColor.BLUE
                 ? RobotConstants.BLUE_LAUNCH_POSITIONS
                 : RobotConstants.RED_LAUNCH_POSITIONS;

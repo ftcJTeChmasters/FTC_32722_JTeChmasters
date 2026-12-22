@@ -13,7 +13,8 @@ import org.firstinspires.ftc.teamcode.robot.debug.TelemetryServer;
 /**
  * Two-wheel dead-wheel odometry localizer paired with the Control Hub IMU.
  * <p>
- * Tracks robot field position {@code (xPositionCentimeters, yPositionCentimeters)} and {@code headingDegrees}
+ * Tracks the robot-center field position {@code (xPositionCentimeters, yPositionCentimeters)} and
+ * {@code headingDegrees}
  * using:
  * <ul>
  *   <li>One forward-aligned dead-wheel encoder pod ({@link HardwareNames#ODOMETRY_FORWARD_POD})</li>

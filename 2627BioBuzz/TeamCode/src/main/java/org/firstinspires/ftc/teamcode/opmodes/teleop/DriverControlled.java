@@ -139,7 +139,12 @@ public class DriverControlled extends LinearOpMode {
             telemetry.addLine("Start pose not applied: odometry is disabled.");
         } else {
             robot.driveTrain.getOdometry().setPose(startPose[0], startPose[1], startPose[2]);
-            String pose = String.format("X=%.1f Y=%.1f H=%.1f", startPose[0], startPose[1], startPose[2]);
+            String pose = String.format(
+                    "Robot center X=%.1f Y=%.1f H=%.1f",
+                    startPose[0],
+                    startPose[1],
+                    startPose[2]
+            );
             monitor.setDriverStationExtra("StartPose", pose);
             telemetry.addLine("Start pose set: " + pose);
         }

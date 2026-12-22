@@ -463,16 +463,16 @@ public class RobotConstants {
     /** Relative tolerance used when checking that the flywheel has slowed to minimum speed. */
     public static final double LAUNCH_SHUTDOWN_SPEED_TOLERANCE_FRACTION = 0.10;
 
-    /** Number of coordinates in one field pose: X, Y, and heading. */
+    /** Number of coordinates in one robot-center field pose: X, Y, and heading. */
     public static final int FIELD_POSE_COORDINATE_COUNT = 3;
 
-    /** Number of coordinates in one launch waypoint. */
+    /** Number of coordinates in one robot-center launch waypoint. */
     public static final int LAUNCH_POSITION_COORDINATE_COUNT = FIELD_POSE_COORDINATE_COUNT;
 
     /** NaN marks a launch waypoint that still needs to be configured. */
     public static final double LAUNCH_POSITION_UNCONFIGURED = Double.NaN;
 
-    /** Blue alliance launch poses: four {X cm, Y cm, heading degrees} entries to configure. */
+    /** Blue alliance robot-center launch poses: four {X cm, Y cm, heading degrees} entries to configure. */
     public static final double[][] BLUE_LAUNCH_POSITIONS = {
             {LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED},
             {LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED},
@@ -480,7 +480,7 @@ public class RobotConstants {
             {LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED}
     };
 
-    /** Red alliance launch poses: four {X cm, Y cm, heading degrees} entries to configure. */
+    /** Red alliance robot-center launch poses: four {X cm, Y cm, heading degrees} entries to configure. */
     public static final double[][] RED_LAUNCH_POSITIONS = {
             {LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED},
             {LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED},

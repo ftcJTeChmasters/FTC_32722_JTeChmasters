@@ -557,7 +557,7 @@ public class DriveTrain {
     // =========================================================================
 
     /**
-     * Auto-drive waypoint representing a target position and heading.
+     * Auto-drive waypoint representing the robot-center field position and heading.
      */
     public static class Waypoint {
         public final double x, y, heading;
@@ -655,8 +655,8 @@ public class DriveTrain {
     /**
      * Starts driving to a single waypoint using odometry.
      *
-     * @param targetX      target X position in centimeters
-     * @param targetY      target Y position in centimeters
+     * @param targetX      target robot-center field X position in centimeters
+     * @param targetY      target robot-center field Y position in centimeters
      * @param targetHeading target heading in degrees
      * @return true if auto-drive started, false if not available
      */
@@ -667,7 +667,7 @@ public class DriveTrain {
     /**
      * Starts driving to a waypoint using odometry.
      *
-     * @param waypoint the target waypoint
+     * @param waypoint the target robot-center field waypoint
      * @return true if auto-drive started, false if not available
      */
     public boolean driveTo(Waypoint waypoint) {

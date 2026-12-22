@@ -398,6 +398,7 @@ public class BallLaunchSequence {
     }
 
     private DriveTrain.Waypoint findNearestLaunchWaypoint() {
+        // Launch positions are robot-center field poses, matching odometry and driveTo().
         double[][] positions = RobotConstants.TEAM_COLOR_BLUE
                 ? RobotConstants.BLUE_LAUNCH_POSITIONS
                 : RobotConstants.RED_LAUNCH_POSITIONS;

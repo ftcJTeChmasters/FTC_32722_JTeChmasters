@@ -28,7 +28,7 @@ public class LauncherPositionCalibration extends LinearOpMode {
             telemetry.addLine("Launcher Position Calibration");
             telemetry.addData("Alliance", blueAlliance ? "Blue" : "Red");
             telemetry.addLine("D-pad left: Blue corner | D-pad right: Red corner");
-            telemetry.addLine("Press START, then drive to each launch position and record the displayed pose.");
+            telemetry.addLine("Press START, then drive to each launch position and record the robot-center pose.");
             telemetry.update();
             idle();
         }
@@ -83,7 +83,7 @@ public class LauncherPositionCalibration extends LinearOpMode {
                     "CalibrationPose",
                     String.format(
                             Locale.US,
-                            "X %.1f cm (%.1f in), Y %.1f cm (%.1f in), H %.1f deg",
+                            "Center X %.1f cm (%.1f in), Y %.1f cm (%.1f in), H %.1f deg",
                             robot.driveTrain.getPoseX(),
                             robot.driveTrain.getPoseX() / RobotConstants.INCHES_TO_CM,
                             robot.driveTrain.getPoseY(),
