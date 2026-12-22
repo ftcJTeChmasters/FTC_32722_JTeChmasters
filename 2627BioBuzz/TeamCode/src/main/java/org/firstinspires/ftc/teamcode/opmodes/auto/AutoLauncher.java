@@ -192,12 +192,12 @@ public abstract class AutoLauncher extends LinearOpMode {
 
         if (hiveCell != null) {
             monitor.setCurrentTask("Driving to Hive Cell");
-            driveToWaypoint(hiveCell);
+            if (!driveToWaypoint(hiveCell)) return;
         }
 
         if (center != null) {
             monitor.setCurrentTask("Driving to Field Center");
-            driveToWaypoint(center);
+            if (!driveToWaypoint(center)) return;
         }
 
         if (flower != null) {
@@ -215,8 +215,7 @@ public abstract class AutoLauncher extends LinearOpMode {
      */
     protected boolean driveToWaypoint(DriveTrain.Waypoint waypoint) {
         if (!robot.driveTrain.driveTo(waypoint)) {
-            monitor.setDriverStationExtra("AutoDriveError", robot.driveTrain.getLastAutoDriveError());
-            return false;
+            return reportAutoDriveFailure();
         }
 
         while (robot.driveTrain.isAutoDriveActive() && opModeIsActive()) {
@@ -233,12 +232,18 @@ public abstract class AutoLauncher extends LinearOpMode {
         // Check result
         DriveTrain.AutoDriveResult result = robot.driveTrain.getLastAutoDriveResult();
         if (result != DriveTrain.AutoDriveResult.SUCCESS) {
-            monitor.setDriverStationExtra("AutoDriveResult", result.name());
-            monitor.setDriverStationExtra("AutoDriveError", robot.driveTrain.getLastAutoDriveError());
-            return false;
+            return reportAutoDriveFailure();
         }
 
         return true;
+    }
+
+    private boolean reportAutoDriveFailure() {
+        monitor.setCurrentTask("Auto-drive failed");
+        monitor.setDriverStationExtra("AutoDriveResult", robot.driveTrain.getLastAutoDriveResult().name());
+        monitor.setDriverStationExtra("AutoDriveError", robot.driveTrain.getLastAutoDriveError());
+        monitor.update();
+        return false;
     }
 
     /**
