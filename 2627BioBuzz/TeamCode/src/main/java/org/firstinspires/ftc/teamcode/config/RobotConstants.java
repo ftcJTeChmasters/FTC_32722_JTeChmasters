@@ -83,7 +83,7 @@ public class RobotConstants {
     // Mecanum motor direction flags (flip if a wheel spins backward for positive power)
     public static final boolean MECANUM_REVERSE_FRONT_LEFT = true;
     public static final boolean MECANUM_REVERSE_FRONT_RIGHT = false;
-    public static final boolean MECANUM_REVERSE_BACK_LEFT = true;
+    public static final boolean MECANUM_REVERSE_BACK_LEFT = false;
     public static final boolean MECANUM_REVERSE_BACK_RIGHT = false;
 
     // =========================================================================
