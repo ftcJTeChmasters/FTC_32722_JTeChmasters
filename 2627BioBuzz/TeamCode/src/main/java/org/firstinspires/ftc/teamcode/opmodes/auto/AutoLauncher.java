@@ -41,10 +41,8 @@ import org.firstinspires.ftc.teamcode.util.NonBlockingWait;
  * <h2>Auto Routine</h2>
  * The default routine (BIOBUZZ 2026-27):
  * <ol>
- *   <li>Initialize odometry at the start position (loading zone)</li>
- *   <li>Drive to the alliance hive cell to score</li>
- *   <li>Drive to the field center</li>
- *   <li>Drive to the alliance flower</li>
+ *   <li>Initialize odometry at the selected start position</li>
+ *   <li>Drive to the nearest configured alliance launch position</li>
  * </ol>
  * Override {@link #runAutoRoutine()} to customize the routine.
  */
@@ -104,44 +102,29 @@ public abstract class AutoLauncher extends LinearOpMode {
         return DriveTrain.Waypoint.fromArray(pos, "StartPos_" + allianceColor + "_" + startPosition);
     }
 
-    /**
-     * Gets the alliance hive cell waypoint for scoring.
-     */
     protected DriveTrain.Waypoint getHiveCellWaypoint() {
-        if (allianceColor == AllianceColor.BLUE) {
-            return DriveTrain.Waypoint.fromArray(RobotConstants.BLUE_HIVE_CELL, "BlueHiveCell");
-        } else {
-            return DriveTrain.Waypoint.fromArray(RobotConstants.RED_HIVE_CELL, "RedHiveCell");
-        }
+        double[] pos = allianceColor == AllianceColor.BLUE
+                ? RobotConstants.BLUE_HIVE_CELL
+                : RobotConstants.RED_HIVE_CELL;
+        return DriveTrain.Waypoint.fromArray(pos, allianceColor + "HiveCell");
     }
 
-    /**
-     * Gets the field center waypoint.
-     */
     protected DriveTrain.Waypoint getFieldCenterWaypoint() {
         return DriveTrain.Waypoint.fromArray(RobotConstants.FIELD_CENTER, "FieldCenter");
     }
 
-    /**
-     * Gets the alliance flower waypoint.
-     */
     protected DriveTrain.Waypoint getAllianceFlowerWaypoint() {
-        if (allianceColor == AllianceColor.BLUE) {
-            return DriveTrain.Waypoint.fromArray(RobotConstants.BLUE_FLOWER, "BlueFlower");
-        } else {
-            return DriveTrain.Waypoint.fromArray(RobotConstants.RED_FLOWER, "RedFlower");
-        }
+        double[] pos = allianceColor == AllianceColor.BLUE
+                ? RobotConstants.BLUE_FLOWER
+                : RobotConstants.RED_FLOWER;
+        return DriveTrain.Waypoint.fromArray(pos, allianceColor + "Flower");
     }
 
-    /**
-     * Gets the alliance loading zone waypoint.
-     */
     protected DriveTrain.Waypoint getLoadingZoneWaypoint() {
-        if (allianceColor == AllianceColor.BLUE) {
-            return DriveTrain.Waypoint.fromArray(RobotConstants.BLUE_LOADING_ZONE, "BlueLoadingZone");
-        } else {
-            return DriveTrain.Waypoint.fromArray(RobotConstants.RED_LOADING_ZONE, "RedLoadingZone");
-        }
+        double[] pos = allianceColor == AllianceColor.BLUE
+                ? RobotConstants.BLUE_LOADING_ZONE
+                : RobotConstants.RED_LOADING_ZONE;
+        return DriveTrain.Waypoint.fromArray(pos, allianceColor + "LoadingZone");
     }
 
     @Override
@@ -185,25 +168,75 @@ public abstract class AutoLauncher extends LinearOpMode {
      * The default implementation runs a sample routine.
      */
     protected void runAutoRoutine() {
-        // Default routine (BIOBUZZ 2026-27): Start -> Hive Cell -> Field Center -> Alliance Flower
-        DriveTrain.Waypoint hiveCell = getHiveCellWaypoint();
-        DriveTrain.Waypoint center = getFieldCenterWaypoint();
-        DriveTrain.Waypoint flower = getAllianceFlowerWaypoint();
-
-        if (hiveCell != null) {
-            monitor.setCurrentTask("Driving to Hive Cell");
-            if (!driveToWaypoint(hiveCell)) return;
+        DriveTrain.Waypoint launchPosition = findNearestLaunchWaypoint();
+        if (launchPosition == null) {
+            return;
         }
 
-        if (center != null) {
-            monitor.setCurrentTask("Driving to Field Center");
-            if (!driveToWaypoint(center)) return;
+        monitor.setCurrentTask("Driving to " + launchPosition.name);
+        driveToWaypoint(launchPosition);
+    }
+
+    private DriveTrain.Waypoint findNearestLaunchWaypoint() {
+        if (robot.driveTrain.getOdometry() == null) {
+            reportAutoDriveConfigurationError("Nearest launch position requires odometry.");
+            return null;
         }
 
-        if (flower != null) {
-            monitor.setCurrentTask("Driving to Alliance Flower");
-            driveToWaypoint(flower);
+        double[][] positions = allianceColor == AllianceColor.BLUE
+                ? RobotConstants.BLUE_LAUNCH_POSITIONS
+                : RobotConstants.RED_LAUNCH_POSITIONS;
+        double currentX = robot.driveTrain.getPoseX();
+        double currentY = robot.driveTrain.getPoseY();
+        double nearestDistance = Double.POSITIVE_INFINITY;
+        DriveTrain.Waypoint nearestWaypoint = null;
+
+        for (int index = 0; index < positions.length; index++) {
+            double[] position = positions[index];
+            if (position == null || position.length < RobotConstants.LAUNCH_POSITION_COORDINATE_COUNT) {
+                reportAutoDriveConfigurationError(
+                        allianceColor + " launch position " + (index + 1) + " needs X, Y, and heading."
+                );
+                return null;
+            }
+
+            boolean isUnconfigured = Double.isNaN(position[0])
+                    && Double.isNaN(position[1])
+                    && Double.isNaN(position[2]);
+            if (isUnconfigured) {
+                continue;
+            }
+            if (!Double.isFinite(position[0]) || !Double.isFinite(position[1]) || !Double.isFinite(position[2])) {
+                reportAutoDriveConfigurationError(
+                        allianceColor + " launch position " + (index + 1) + " contains invalid coordinates."
+                );
+                return null;
+            }
+
+            double distance = Math.hypot(position[0] - currentX, position[1] - currentY);
+            if (distance < nearestDistance) {
+                nearestDistance = distance;
+                nearestWaypoint = new DriveTrain.Waypoint(
+                        position[0],
+                        position[1],
+                        position[2],
+                        allianceColor + "LaunchPosition" + (index + 1)
+                );
+            }
         }
+
+        if (nearestWaypoint == null) {
+            reportAutoDriveConfigurationError(
+                    "Configure at least one valid " + allianceColor + " launch position in RobotConstants."
+            );
+        }
+        return nearestWaypoint;
+    }
+
+    private void reportAutoDriveConfigurationError(String message) {
+        monitor.setCurrentTask("Launch position configuration error");
+        monitor.setDriverStationExtra("AutoDriveError", message);
+        monitor.update();
     }
 
     /**

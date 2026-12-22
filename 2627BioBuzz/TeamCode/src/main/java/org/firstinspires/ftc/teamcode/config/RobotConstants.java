@@ -147,11 +147,11 @@ public class RobotConstants {
 
     /** Control Hub logo orientation on the robot for the built-in IMU. */
     public static final RevHubOrientationOnRobot.LogoFacingDirection IMU_LOGO_FACING_DIRECTION =
-            RevHubOrientationOnRobot.LogoFacingDirection.UP;
+            RevHubOrientationOnRobot.LogoFacingDirection.LEFT;
 
     /** Control Hub USB port orientation on the robot for the built-in IMU. */
     public static final RevHubOrientationOnRobot.UsbFacingDirection IMU_USB_FACING_DIRECTION =
-            RevHubOrientationOnRobot.UsbFacingDirection.BACKWARD;
+            RevHubOrientationOnRobot.UsbFacingDirection.UP;
 
     // =========================================================================
     // FlyWheel Constants
