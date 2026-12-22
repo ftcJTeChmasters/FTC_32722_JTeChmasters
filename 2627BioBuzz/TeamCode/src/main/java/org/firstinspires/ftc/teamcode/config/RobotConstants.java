@@ -605,27 +605,43 @@ public class RobotConstants {
      */
 
     // Blue Alliance Start Positions (near Blue loading zone, X > 0, Tile F2: Y = -48" to -24")
-    /** Blue - Start Position 1: Loading zone left edge (Tile F2, Y = -48" = -121.92cm). */
-    public static final double[] BLUE_START_POS_1 = {77.5 * INCHES_TO_CM, -48.0 * INCHES_TO_CM, 0.0};
+    /** Blue - Start Position 1: robot center inset from the loading-zone left edge. */
+    public static final double[] BLUE_START_POS_1 = {
+            77.5 * INCHES_TO_CM,
+            -48.0 * INCHES_TO_CM + ROBOT_HALF_WIDTH_CM,
+            0.0
+    };
 
     /** Blue - Start Position 2: Loading zone center (Tile F2, Y = -36" = -91.44cm). */
     public static final double[] BLUE_START_POS_2 = {77.5 * INCHES_TO_CM, -36.0 * INCHES_TO_CM, 0.0};
 
-    /** Blue - Start Position 3: Loading zone right edge (Tile F2, Y = -24" = -60.96cm). */
-    public static final double[] BLUE_START_POS_3 = {77.5 * INCHES_TO_CM, -24.0 * INCHES_TO_CM, 0.0};
+    /** Blue - Start Position 3: robot center inset from the loading-zone right edge. */
+    public static final double[] BLUE_START_POS_3 = {
+            77.5 * INCHES_TO_CM,
+            -24.0 * INCHES_TO_CM - ROBOT_HALF_WIDTH_CM,
+            0.0
+    };
 
     /** Blue - Start Position Unknown: Generic safe start in loading zone center. */
     public static final double[] BLUE_START_POS_UNK = {77.5 * INCHES_TO_CM, -36.0 * INCHES_TO_CM, 0.0};
 
     // Red Alliance Start Positions (near Red loading zone, X < 0, Tile A5: Y = +24" to +48")
-    /** Red - Start Position 1: Loading zone left edge (Tile A5, Y = +24" = +60.96cm). */
-    public static final double[] RED_START_POS_1 = {-77.5 * INCHES_TO_CM, 24.0 * INCHES_TO_CM, 180.0};
+    /** Red - Start Position 1: robot center inset from the loading-zone left edge. */
+    public static final double[] RED_START_POS_1 = {
+            -77.5 * INCHES_TO_CM,
+            24.0 * INCHES_TO_CM + ROBOT_HALF_WIDTH_CM,
+            180.0
+    };
 
     /** Red - Start Position 2: Loading zone center (Tile A5, Y = +36" = +91.44cm). */
     public static final double[] RED_START_POS_2 = {-77.5 * INCHES_TO_CM, 36.0 * INCHES_TO_CM, 180.0};
 
-    /** Red - Start Position 3: Loading zone right edge (Tile A5, Y = +48" = +121.92cm). */
-    public static final double[] RED_START_POS_3 = {-77.5 * INCHES_TO_CM, 48.0 * INCHES_TO_CM, 180.0};
+    /** Red - Start Position 3: robot center inset from the loading-zone right edge. */
+    public static final double[] RED_START_POS_3 = {
+            -77.5 * INCHES_TO_CM,
+            48.0 * INCHES_TO_CM - ROBOT_HALF_WIDTH_CM,
+            180.0
+    };
 
     /** Red - Start Position Unknown: Generic safe start in loading zone center. */
     public static final double[] RED_START_POS_UNK = {-77.5 * INCHES_TO_CM, 36.0 * INCHES_TO_CM, 180.0};
@@ -634,11 +650,19 @@ public class RobotConstants {
     /** Field center (origin). */
     public static final double[] FIELD_CENTER = {0.0, 0.0, 0.0};
 
-    /** Blue alliance wall center. */
-    public static final double[] BLUE_WALL_CENTER = {72.0 * INCHES_TO_CM, 0.0, 0.0};
+    /** Robot-center target at the midpoint of the blue wall, inset by half the robot length. */
+    public static final double[] BLUE_WALL_CENTER = {
+            72.0 * INCHES_TO_CM - ROBOT_HALF_LENGTH_CM,
+            0.0,
+            0.0
+    };
 
-    /** Red alliance wall center. */
-    public static final double[] RED_WALL_CENTER = {-72.0 * INCHES_TO_CM, 0.0, 180.0};
+    /** Robot-center target at the midpoint of the red wall, inset by half the robot length. */
+    public static final double[] RED_WALL_CENTER = {
+            -72.0 * INCHES_TO_CM + ROBOT_HALF_LENGTH_CM,
+            0.0,
+            180.0
+    };
 
     /** Blue garden (far wall, right corner from blue perspective = Tile F6, X=+60", Y=+72"). */
     public static final double[] BLUE_GARDEN = {60.0 * INCHES_TO_CM, 72.0 * INCHES_TO_CM, 90.0};
