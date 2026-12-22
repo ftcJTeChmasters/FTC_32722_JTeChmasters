@@ -888,8 +888,9 @@ public class DriveTrain {
      * @return true if obstacle detected, false if clear
      */
     private boolean checkPathObstacle(double x1, double y1, double x2, double y2) {
-        // Robot is 18" square (45.72cm), use half-width for square collision bounds
-        double robotHalfWidth = RobotConstants.ROBOT_HALF_WIDTH_CM + RobotConstants.OBSTACLE_CLEARANCE_CM;
+        // Path coordinates are at the robot center; inflate obstacles by the footprint radius.
+        double robotCollisionRadius = RobotConstants.ROBOT_COLLISION_RADIUS_CM
+                + RobotConstants.OBSTACLE_CLEARANCE_CM;
 
         // Check static obstacles (BIOBUZZ 2026-27 field elements) - using circular approximation
         double[][] obstacles = {
@@ -905,7 +906,7 @@ public class DriveTrain {
         for (double[] obstacleCoordinates : obstacles) {
             double obstacleX = obstacleCoordinates[0];
             double obstacleY = obstacleCoordinates[1];
-            double obstacleRadius = obstacleCoordinates[2] + robotHalfWidth;
+            double obstacleRadius = obstacleCoordinates[2] + robotCollisionRadius;
             if (lineCircleIntersection(
                     x1,
                     y1,
@@ -920,8 +921,8 @@ public class DriveTrain {
         }
 
         // Check field walls with buffer (field is centered at 0,0 with ±182.88cm bounds)
-        // Robot is square, so use half-width for wall clearance
-        double wallBuffer = RobotConstants.FIELD_WALL_BUFFER_CM + robotHalfWidth;
+        // Use the circumscribed radius so wall clearance remains safe at any heading.
+        double wallBuffer = RobotConstants.FIELD_WALL_BUFFER_CM + robotCollisionRadius;
         double halfLength = RobotConstants.FIELD_LENGTH_CM / 2.0;
         double halfWidth = RobotConstants.FIELD_WIDTH_CM / 2.0;
         if (x1 - wallBuffer < -halfLength || x1 + wallBuffer > halfLength

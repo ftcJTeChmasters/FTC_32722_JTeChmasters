@@ -127,8 +127,8 @@ public class TwoWheelOdometry {
     /**
      * Sets the current field pose to a known position and heading.
      *
-     * @param xPositionCentimeters            field X in centimeters
-     * @param yPositionCentimeters            field Y in centimeters
+     * @param xPositionCentimeters            robot-center field X in centimeters
+     * @param yPositionCentimeters            robot-center field Y in centimeters
      * @param headingDegrees heading in degrees (0° = +X, CCW positive)
      */
     public void setPose(double xPositionCentimeters, double yPositionCentimeters, double headingDegrees) {

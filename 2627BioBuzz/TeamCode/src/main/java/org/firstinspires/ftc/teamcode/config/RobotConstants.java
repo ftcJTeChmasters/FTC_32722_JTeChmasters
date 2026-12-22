@@ -542,6 +542,7 @@ public class RobotConstants {
     //   +X = Toward Blue alliance wall (left from audience perspective)
     //   +Y = Toward far wall (away from audience)
     //   Heading: 0° = +X (toward Blue), CCW positive
+    //   Robot poses (X, Y) mark the center of the robot, not an edge or corner
     //   Tile grid: Columns A-F run Red→Blue, Rows 1-6 run far wall→audience
     //   Each tile = 60.96cm × 60.96cm (24" × 24"), field = 365.76cm × 365.76cm (144" × 144") inside perimeter walls
     //   Coordinates from official field CAD (ftc-biobuzz-sim field-manifest.json) and Event Field Setup Guide
@@ -561,8 +562,26 @@ public class RobotConstants {
     /** Field perimeter wall thickness buffer (centimeters) for collision. */
     public static final double FIELD_WALL_BUFFER_CM = 6.0 * INCHES_TO_CM; // 15.24cm
 
-    /** Robot half-width for collision checking (centimeters) - 18" square robot / 2 = 9" = 22.86cm. */
-    public static final double ROBOT_HALF_WIDTH_CM = 9.0 * INCHES_TO_CM; // 22.86cm
+    /** Robot width across its sides (centimeters). */
+    public static final double ROBOT_WIDTH_CM = 44.0;
+
+    /** Robot length from front to back (centimeters). */
+    public static final double ROBOT_LENGTH_CM = 42.0;
+
+    /** Half-width across the robot sides (centimeters). */
+    public static final double ROBOT_HALF_WIDTH_CM = ROBOT_WIDTH_CM / 2.0;
+
+    /** Half-length from the robot center to its front or back (centimeters). */
+    public static final double ROBOT_HALF_LENGTH_CM = ROBOT_LENGTH_CM / 2.0;
+
+    /**
+     * Circumscribed radius of the robot footprint, for conservative collision checks
+     * that treat the robot as a circle centered at its pose.
+     */
+    public static final double ROBOT_COLLISION_RADIUS_CM = Math.sqrt(
+            ROBOT_HALF_WIDTH_CM * ROBOT_HALF_WIDTH_CM
+                    + ROBOT_HALF_LENGTH_CM * ROBOT_HALF_LENGTH_CM
+    );
 
     /** Additional clearance around obstacles (centimeters). */
     public static final double OBSTACLE_CLEARANCE_CM = 4.0 * INCHES_TO_CM; // 10.16cm
@@ -574,7 +593,7 @@ public class RobotConstants {
     public static final double HALF_FIELD_LENGTH_CM = FIELD_LENGTH_CM / 2.0; // 182.88cm (72")
     public static final double HALF_FIELD_WIDTH_CM = FIELD_WIDTH_CM / 2.0; // 182.88cm (72")
 
-    /** Alliance start poses for autonomous and alliance-specific TeleOp (X, Y in centimeters, heading in degrees).
+    /** Alliance start poses for autonomous and alliance-specific TeleOp (robot-center X, Y in centimeters, heading in degrees).
      *  These are the key named positions that can be easily called.
      *  Format: {x, y, heading} where heading=0 is +X (toward Blue alliance).
      *
