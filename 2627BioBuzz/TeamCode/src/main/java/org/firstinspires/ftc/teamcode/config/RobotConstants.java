@@ -16,7 +16,7 @@ public class RobotConstants {
     // =========================================================================
 
     /** Set to {@code true} once the four mecanum drive motors are installed and configured. */
-    public static final boolean MECANUM_DRIVE_INSTALLED = false;
+    public static final boolean MECANUM_DRIVE_INSTALLED = true;
 
     /** Set to {@code true} once the two odometry pods and Control Hub IMU are installed and configured. */
     public static final boolean ODOMETRY_INSTALLED = true;
