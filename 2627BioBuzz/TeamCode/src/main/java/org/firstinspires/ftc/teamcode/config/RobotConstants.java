@@ -554,20 +554,21 @@ public class RobotConstants {
 
     public static final double[] FIELD_CENTER = {0.0, 0.0, 0.0};
 
+    // Team-selected starts based on distinct legal wall locations in manual Figure 11-1.
     public static final double[] BLUE_START_POS_1 = {
             HALF_FIELD_LENGTH_CM - ROBOT_HALF_LENGTH_CM - START_WALL_CLEARANCE_CM,
-            -48.0 * INCHES_TO_CM,
+            48.0 * INCHES_TO_CM,
             180.0
     };
     public static final double[] BLUE_START_POS_2 = {
             HALF_FIELD_LENGTH_CM - ROBOT_HALF_LENGTH_CM - START_WALL_CLEARANCE_CM,
-            -46.0 * INCHES_TO_CM,
+            0.0,
             180.0
     };
     public static final double[] BLUE_START_POS_3 = {
-            HALF_FIELD_LENGTH_CM - ROBOT_HALF_LENGTH_CM - START_WALL_CLEARANCE_CM,
-            -44.0 * INCHES_TO_CM,
-            180.0
+            90.0,
+            HALF_FIELD_WIDTH_CM - ROBOT_HALF_LENGTH_CM - START_WALL_CLEARANCE_CM,
+            270.0
     };
     public static final double[] BLUE_START_POS_UNK = BLUE_START_POS_2;
 
@@ -578,7 +579,7 @@ public class RobotConstants {
             -BLUE_START_POS_2[0], -BLUE_START_POS_2[1], 0.0
     };
     public static final double[] RED_START_POS_3 = {
-            -BLUE_START_POS_3[0], -BLUE_START_POS_3[1], 0.0
+            -BLUE_START_POS_3[0], -BLUE_START_POS_3[1], 90.0
     };
     public static final double[] RED_START_POS_UNK = RED_START_POS_2;
 
@@ -589,8 +590,9 @@ public class RobotConstants {
             -BLUE_HIVE_CELL_CENTER[0], -BLUE_HIVE_CELL_CENTER[1], 180.0
     };
 
-    public static final double[] BLUE_HIVE_APPROACH_POSE = {90.2, -66.4, 143.6};
-    public static final double[] RED_HIVE_APPROACH_POSE = {-90.2, 66.4, 323.6};
+    // Keep staging poses outside the buffered footprint of each HIVE support.
+    public static final double[] BLUE_HIVE_APPROACH_POSE = {113.3, -83.4, 143.6};
+    public static final double[] RED_HIVE_APPROACH_POSE = {-113.3, 83.4, 323.6};
 
     public static final double[] BLUE_FLOWER_CENTER = {
             HALF_FIELD_LENGTH_CM, -23.2 * INCHES_TO_CM, 0.0
@@ -624,19 +626,15 @@ public class RobotConstants {
             270.0
     };
 
-    /**
-     * Robot-center poses inside each alliance LOADING ZONE. Parking only
-     * requires part of the ROBOT to be in this zone; these targets leave
-     * clearance from the perimeter while remaining inside the marked area.
-     */
+    /** Robot-center poses with part of each ROBOT inside its alliance LOADING ZONE. */
     public static final double[] BLUE_PARK_POSE = {
-            BLUE_START_POS_2[0],
-            -59.5 * INCHES_TO_CM,
+            140.0,
+            -110.0,
             180.0
     };
     public static final double[] RED_PARK_POSE = {
-            RED_START_POS_2[0],
-            59.5 * INCHES_TO_CM,
+            -BLUE_PARK_POSE[0],
+            -BLUE_PARK_POSE[1],
             0.0
     };
 
@@ -653,7 +651,15 @@ public class RobotConstants {
             FAR_WALL_FLOWER_CENTER[0], FAR_WALL_FLOWER_CENTER[1] - 60.0, 90.0
     };
 
-    public static final double[] OBSTACLE_HIVE = {0.0, 0.0, 65.0};
+    public static final double HIVE_FRAME_WIDTH_CM = 49.46 * INCHES_TO_CM;
+    public static final double HIVE_FRAME_BASE_DEPTH_CM = 38.95 * INCHES_TO_CM;
+    /** Radius for each approximate 10.16 cm wide HIVE support capsule. */
+    public static final double HIVE_SUPPORT_COLLISION_RADIUS_CM = 2.0 * INCHES_TO_CM;
+    public static final double HIVE_SUPPORT_CENTER_X_CM =
+            HIVE_FRAME_WIDTH_CM / 2.0 - HIVE_SUPPORT_COLLISION_RADIUS_CM;
+    public static final double HIVE_SUPPORT_HALF_LENGTH_CM =
+            HIVE_FRAME_BASE_DEPTH_CM / 2.0 - HIVE_SUPPORT_COLLISION_RADIUS_CM;
+
     public static final double[] OBSTACLE_BLUE_FLOWER = {
             BLUE_FLOWER_CENTER[0], BLUE_FLOWER_CENTER[1], 6.0 * INCHES_TO_CM
     };

@@ -1,93 +1,152 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 760" role="img" aria-labelledby="title description">
-  <title id="title">BIOBUZZ field coordinates and robot-center start poses</title>
-  <desc id="description">The field is centered at the origin. Blue is positive X, the far wall is positive Y. Robot start rectangles touch their alliance wall and point toward the field center. Staging markers are robot-center poses.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 820" role="img" aria-labelledby="title description">
+  <title id="title">BIOBUZZ field map with coordinates and robot landmarks</title>
+  <desc id="description">A scaled field-coordinate map showing three distinct alliance start poses, the approximate Loading Zones and park targets, Garden strips, HIVE cells, and Flowers. No driving route is shown.</desc>
   <defs>
-    <linearGradient id="background" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#111b31"/>
-      <stop offset="1" stop-color="#0b1222"/>
-    </linearGradient>
-    <marker id="axis" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
-      <path d="M0,0 L10,5 L0,10 Z" fill="#e2e8f0"/>
+    <marker id="axis" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M0 0 L12 6 L0 12 Z" fill="#354553"/>
     </marker>
-    <marker id="blue" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
-      <path d="M0,0 L10,5 L0,10 Z" fill="#60a5fa"/>
+    <marker id="headingBlue" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M0 0 L12 6 L0 12 Z" fill="#175b78"/>
     </marker>
-    <marker id="red" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
-      <path d="M0,0 L10,5 L0,10 Z" fill="#fb7185"/>
+    <marker id="headingRed" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M0 0 L12 6 L0 12 Z" fill="#8a3b3b"/>
     </marker>
     <style>
-      text { font-family: "Segoe UI", Arial, sans-serif; fill: #e5edf8; }
-      .title { font-size: 25px; font-weight: 700; }
-      .label { font-size: 16px; font-weight: 600; }
-      .small { font-size: 13px; fill: #b7c5d9; }
-      .tiny { font-size: 11px; fill: #d5deeb; }
-      .blueText { fill: #60a5fa; }
-      .redText { fill: #fb7185; }
-      .field { fill: #253b3c; stroke: #d4deea; stroke-width: 3; }
-      .robotBlue { fill: #1d3b60; stroke: #60a5fa; stroke-width: 3; }
-      .robotRed { fill: #542b3b; stroke: #fb7185; stroke-width: 3; }
+      text { font-family: Arial, Helvetica, sans-serif; fill: #17212b; }
+      .title { font-size: 29px; font-weight: 700; }
+      .subtitle { font-size: 17px; fill: #4b5a68; }
+      .head { font-size: 19px; font-weight: 700; }
+      .label { font-size: 16px; font-weight: 700; }
+      .small { font-size: 15px; fill: #344454; }
+      .tiny { font-size: 14px; fill: #485663; }
+      .field { fill: #fbfcfd; stroke: #354553; stroke-width: 3; }
+      .grid { stroke: #d7dfe5; stroke-width: 1; }
+      .axisline { stroke: #354553; stroke-width: 1.7; stroke-dasharray: 5 4; }
+      .blueFill { fill: #e7f1f5; stroke: #175b78; stroke-width: 2; }
+      .redFill { fill: #f5ebeb; stroke: #8a3b3b; stroke-width: 2; }
+      .blueZone { fill: #dcecf2; fill-opacity: .9; stroke: #175b78; stroke-width: 2; }
+      .redZone { fill: #f5dede; fill-opacity: .85; stroke: #8a3b3b; stroke-width: 2; }
+      .blueText { fill: #175b78; }
+      .redText { fill: #8a3b3b; }
+      .flower { fill: #fff; stroke: #344454; stroke-width: 2; }
+      .target { fill: #fff; stroke: #175b78; stroke-width: 3; }
+      .redTarget { fill: #fff; stroke: #8a3b3b; stroke-width: 3; }
+      .hiveSupport { fill: #aeb8bf; stroke: #46515a; stroke-width: 2; }
+      .garden { fill: #f5f1e4; stroke: #786225; stroke-width: 2; stroke-dasharray: 5 3; }
+      .card { fill: #f7f9fa; stroke: #c9d2d9; stroke-width: 1.5; }
     </style>
   </defs>
-  <rect width="1120" height="760" rx="22" fill="url(#background)"/>
-  <text x="560" y="42" text-anchor="middle" class="title">BIOBUZZ Field and Robot-Center Coordinates</text>
-  <text x="560" y="68" text-anchor="middle" class="small">Field: 365.76 × 365.76 cm | Robot: 42 × 44 cm | Poses: chassis center</text>
+  <rect x="1" y="1" width="1118" height="818" rx="18" fill="#fff" stroke="#aab5bf" stroke-width="2"/>
+  <text x="560" y="42" text-anchor="middle" class="title">BIOBUZZ FIELD MAP - COORDINATES, NOT A ROUTE</text>
+  <text x="560" y="68" text-anchor="middle" class="subtitle">Field is 365.76 cm square. Robot poses refer to the chassis center; headings are counter-clockwise.</text>
 
-  <rect x="110" y="100" width="600" height="600" rx="4" class="field"/>
-  <line x1="410" y1="100" x2="410" y2="700" stroke="#e2e8f0" stroke-opacity=".55" stroke-dasharray="8,6"/>
-  <line x1="135" y1="400" x2="685" y2="400" stroke="#e2e8f0" stroke-opacity=".55" marker-end="url(#axis)"/>
-  <line x1="410" y1="675" x2="410" y2="125" stroke="#e2e8f0" stroke-opacity=".55" marker-end="url(#axis)"/>
-  <text x="692" y="394" class="small">+X Blue</text>
-  <text x="420" y="125" class="small">+Y Far</text>
-  <text x="118" y="392" class="small">Red wall</text>
-  <text x="410" y="420" text-anchor="middle" class="tiny">(0, 0)</text>
-  <text x="410" y="92" text-anchor="middle" class="small">Far wall</text>
-  <text x="410" y="725" text-anchor="middle" class="small">Audience wall</text>
+  <rect x="83" y="115" width="600" height="600" class="field"/>
+  <line x1="233" y1="115" x2="233" y2="715" class="grid"/>
+  <line x1="383" y1="115" x2="383" y2="715" class="axisline"/>
+  <line x1="533" y1="115" x2="533" y2="715" class="grid"/>
+  <line x1="83" y1="265" x2="683" y2="265" class="grid"/>
+  <line x1="83" y1="415" x2="683" y2="415" class="axisline"/>
+  <line x1="83" y1="565" x2="683" y2="565" class="grid"/>
+  <rect x="83" y="215" width="46" height="100" class="redZone"/>
+  <rect x="637" y="515" width="46" height="100" class="blueZone"/>
+  <text x="83" y="104" class="small">RED WALL ( -X )</text>
+  <text x="683" y="104" text-anchor="end" class="small">BLUE WALL ( +X )</text>
+  <text x="383" y="101" text-anchor="middle" class="small">FAR WALL ( +Y )</text>
+  <text x="383" y="739" text-anchor="middle" class="small">AUDIENCE WALL ( -Y )</text>
+  <line x1="391" y1="415" x2="666" y2="415" stroke="#354553" stroke-width="2" marker-end="url(#axis)"/>
+  <line x1="383" y1="407" x2="383" y2="132" stroke="#354553" stroke-width="2" marker-end="url(#axis)"/>
+  <text x="661" y="402" text-anchor="end" class="small">+X</text>
+  <text x="395" y="141" class="small">+Y far</text>
+  <text x="390" y="430" class="tiny">0,0</text>
+  <text x="80" y="733" class="tiny">Map edge = +/-182.88 cm</text>
 
-  <circle cx="410" cy="400" r="107" fill="#7c8db8" fill-opacity=".14" stroke="#a5b4fc" stroke-dasharray="6,5"/>
-  <text x="410" y="395" text-anchor="middle" class="small">Hive clearance zone</text>
-  <circle cx="463" cy="439" r="7" fill="#60a5fa"/>
-  <circle cx="357" cy="361" r="7" fill="#fb7185"/>
-  <text x="473" y="445" class="tiny blueText">Blue hive cell center</text>
-  <text x="345" y="354" text-anchor="end" class="tiny redText">Red hive cell center</text>
+  <rect x="581" y="117" width="96" height="9" class="garden"/>
+  <text x="629" y="144" text-anchor="middle" class="tiny">Blue Garden tape</text>
+  <rect x="89" y="704" width="96" height="9" class="garden"/>
+  <text x="196" y="710" class="tiny">Red Garden tape</text>
 
-  <circle cx="710" cy="497" r="8" fill="#60a5fa"/>
-  <circle cx="110" cy="303" r="8" fill="#fb7185"/>
-  <text x="696" y="518" text-anchor="end" class="tiny blueText">Blue flower</text>
-  <text x="123" y="291" class="tiny redText">Red flower</text>
+  <rect x="280" y="334" width="17" height="162" rx="8.5" class="hiveSupport"/>
+  <rect x="469" y="334" width="17" height="162" rx="8.5" class="hiveSupport"/>
+  <text x="383" y="535" text-anchor="middle" class="tiny">Paired bars: modeled HIVE support obstacles; robot buffer added in code.</text>
+  <circle cx="436" cy="454" r="6" fill="#175b78"/>
+  <text x="445" y="458" class="tiny blueText">Blue cell ref</text>
+  <circle cx="330" cy="376" r="6" fill="#8a3b3b"/>
+  <text x="320" y="370" text-anchor="end" class="tiny redText">Red cell ref</text>
 
-  <polyline points="676,590 635,590 558,509 612,497" fill="none" stroke="#60a5fa" stroke-width="3" stroke-dasharray="8,5" marker-end="url(#blue)"/>
-  <polyline points="144,210 185,210 262,291 208,303" fill="none" stroke="#fb7185" stroke-width="3" stroke-dasharray="8,5" marker-end="url(#red)"/>
+  <circle cx="683" cy="512" r="8" class="flower"/>
+  <text x="671" y="503" text-anchor="end" class="tiny blueText">Blue wall Flower</text>
+  <circle cx="83" cy="318" r="8" class="flower"/>
+  <text x="95" y="332" class="tiny redText">Red wall Flower</text>
+  <circle cx="480" cy="715" r="8" class="flower"/>
+  <text x="490" y="701" class="tiny">Audience Flower</text>
+  <circle cx="286" cy="115" r="8" class="flower"/>
+  <text x="276" y="137" text-anchor="end" class="tiny">Far-wall Flower</text>
 
-  <rect x="641" y="554" width="69" height="72" rx="5" class="robotBlue"/>
-  <line x1="670" y1="590" x2="647" y2="590" stroke="#60a5fa" stroke-width="3" marker-end="url(#blue)"/>
-  <text x="664" y="648" text-anchor="middle" class="tiny blueText">Blue start</text>
-  <rect x="110" y="174" width="69" height="72" rx="5" class="robotRed"/>
-  <line x1="150" y1="210" x2="173" y2="210" stroke="#fb7185" stroke-width="3" marker-end="url(#red)"/>
-  <text x="148" y="164" text-anchor="middle" class="tiny redText">Red start</text>
+  <g aria-label="Three separate Blue and Red alliance start poses">
+    <rect x="615" y="179" width="68" height="72" rx="3" class="blueFill"/>
+    <line x1="649" y1="215" x2="620" y2="215" stroke="#175b78" stroke-width="3" marker-end="url(#headingBlue)"/>
+    <text x="607" y="220" text-anchor="end" class="tiny blueText">Blue 1</text>
+    <rect x="615" y="379" width="68" height="72" rx="3" class="blueFill"/>
+    <line x1="649" y1="415" x2="620" y2="415" stroke="#175b78" stroke-width="3" marker-end="url(#headingBlue)"/>
+    <text x="607" y="420" text-anchor="end" class="tiny blueText">Blue 2</text>
+    <rect x="495" y="115" width="72" height="69" rx="3" class="blueFill"/>
+    <line x1="531" y1="149" x2="531" y2="178" stroke="#175b78" stroke-width="3" marker-end="url(#headingBlue)"/>
+    <text x="489" y="154" text-anchor="end" class="tiny blueText">Blue 3</text>
+    <rect x="83" y="579" width="68" height="72" rx="3" class="redFill"/>
+    <line x1="117" y1="615" x2="146" y2="615" stroke="#8a3b3b" stroke-width="3" marker-end="url(#headingRed)"/>
+    <text x="158" y="620" class="tiny redText">Red 1</text>
+    <rect x="83" y="379" width="68" height="72" rx="3" class="redFill"/>
+    <line x1="117" y1="415" x2="146" y2="415" stroke="#8a3b3b" stroke-width="3" marker-end="url(#headingRed)"/>
+    <text x="158" y="420" class="tiny redText">Red 2</text>
+    <rect x="199" y="646" width="72" height="69" rx="3" class="redFill"/>
+    <line x1="235" y1="681" x2="235" y2="652" stroke="#8a3b3b" stroke-width="3" marker-end="url(#headingRed)"/>
+    <text x="277" y="686" class="tiny redText">Red 3</text>
+  </g>
 
-  <circle cx="558" cy="509" r="8" fill="#a5b4fc"/>
-  <text x="555" y="493" text-anchor="middle" class="tiny">Hive staging pose</text>
-  <circle cx="612" cy="497" r="8" fill="#60a5fa"/>
-  <text x="625" y="492" class="tiny">Flower staging pose</text>
-  <circle cx="262" cy="291" r="8" fill="#a5b4fc"/>
-  <circle cx="208" cy="303" r="8" fill="#fb7185"/>
+  <g aria-label="Robot-center navigation targets">
+    <circle cx="613" cy="595" r="10" class="target"/>
+    <text x="602" y="612" text-anchor="end" class="tiny blueText">Blue park target</text>
+    <circle cx="153" cy="235" r="10" class="redTarget"/>
+    <text x="142" y="253" text-anchor="end" class="tiny redText">Red park target</text>
+    <rect x="621" y="155" width="14" height="14" transform="rotate(45 628 162)" fill="#fff" stroke="#175b78" stroke-width="2"/>
+    <text x="610" y="181" text-anchor="end" class="tiny blueText">Blue Garden approach</text>
+    <rect x="131" y="661" width="14" height="14" transform="rotate(45 138 668)" fill="#fff" stroke="#8a3b3b" stroke-width="2"/>
+    <text x="154" y="655" class="tiny redText">Red Garden approach</text>
+  </g>
 
-  <rect x="750" y="100" width="340" height="600" rx="16" fill="#15223a" stroke="#344563" stroke-width="2"/>
-  <text x="920" y="140" text-anchor="middle" class="label">Pose and heading key</text>
-  <text x="780" y="184" class="small">Origin is the field center.</text>
-  <text x="780" y="214" class="small">+X: Blue wall; +Y: far wall.</text>
-  <text x="780" y="244" class="small">0°: +X | 90°: +Y</text>
-  <text x="780" y="274" class="small">180°: -X | 270°: -Y</text>
-  <text x="780" y="318" class="small blueText">Blue start faces 180° inward.</text>
-  <text x="780" y="348" class="small redText">Red start faces 0° inward.</text>
-  <text x="780" y="392" class="small">The full chassis edge aligns with</text>
-  <text x="780" y="416" class="small">the alliance wall; each pose is</text>
-  <text x="780" y="440" class="small">measured at the robot center.</text>
-  <line x1="780" y1="475" x2="1060" y2="475" stroke="#344563"/>
-  <text x="780" y="515" class="small">Dashed route:</text>
-  <text x="780" y="545" class="small">clear wall → hive staging →</text>
-  <text x="780" y="575" class="small">flower staging.</text>
-  <text x="780" y="625" class="small">Staging poses are not scoring</text>
-  <text x="780" y="649" class="small">or contact positions.</text>
-  <text x="560" y="744" text-anchor="middle" class="tiny">Illustrative diagram; verify field measurements, placement, and odometry calibration.</text>
+  <rect x="714" y="115" width="380" height="600" rx="14" class="card"/>
+  <text x="740" y="151" class="head">HOW TO READ THE MAP</text>
+  <line x1="740" y1="170" x2="1068" y2="170" stroke="#c9d2d9"/>
+  <text x="740" y="202" class="label">Coordinates and heading</text>
+  <text x="740" y="227" class="small">Origin is the field center; units are cm.</text>
+  <text x="740" y="250" class="small">+X points to the Blue wall; +Y to the far wall.</text>
+  <text x="740" y="273" class="small">0 deg = +X | 90 deg = +Y</text>
+  <text x="740" y="296" class="small">180 deg = -X | 270 deg = -Y</text>
+  <text x="740" y="319" class="small">Positive angles turn counter-clockwise.</text>
+
+  <line x1="740" y1="342" x2="1068" y2="342" stroke="#c9d2d9"/>
+  <text x="740" y="374" class="label">Markers</text>
+  <rect x="742" y="393" width="16" height="16" class="blueFill"/>
+  <text x="770" y="406" class="small">One of three distinct legal starts per match.</text>
+  <circle cx="750" cy="435" r="8" class="target"/>
+  <text x="770" y="440" class="small">Auto-park target (code target, not zone edge).</text>
+  <rect x="742" y="457" width="14" height="14" transform="rotate(45 749 464)" fill="#fff" stroke="#175b78" stroke-width="2"/>
+  <text x="770" y="470" class="small">Garden staging target, not scoring/contact point.</text>
+  <circle cx="750" cy="500" r="8" class="flower"/>
+  <text x="770" y="505" class="small">Flower reference center in software model.</text>
+  <rect x="742" y="522" width="6" height="16" class="hiveSupport"/>
+  <rect x="752" y="522" width="6" height="16" class="hiveSupport"/>
+  <text x="770" y="535" class="small">Paired supports; colored dots are HIVE cell refs.</text>
+  <rect x="742" y="552" width="28" height="9" class="garden"/>
+  <text x="780" y="562" class="small">Approximate Garden tape region.</text>
+  <rect x="742" y="577" width="28" height="13" class="blueZone"/>
+  <text x="780" y="589" class="small">Loading Zones, located per Figures 9-2 / 9-3.</text>
+
+  <line x1="740" y1="603" x2="1068" y2="603" stroke="#c9d2d9"/>
+  <text x="740" y="632" class="label">Important limits</text>
+  <text x="740" y="655" class="small">Targets are robot-center coordinates. The HIVE</text>
+  <text x="740" y="676" class="small">supports are modeled separately for avoidance.</text>
+  <text x="740" y="697" class="small">Check event tape, clearance, and localization.</text>
+
+  <text x="560" y="789" text-anchor="middle" class="tiny">Landmarks follow this project coordinate model and official manual references; illustrative, not a live sensor map.</text>
 </svg>

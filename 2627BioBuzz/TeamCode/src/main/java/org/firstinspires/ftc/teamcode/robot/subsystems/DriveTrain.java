@@ -859,8 +859,26 @@ public class DriveTrain {
     ) {
         double robotRadius = RobotConstants.ROBOT_COLLISION_RADIUS_CM
                 + RobotConstants.OBSTACLE_CLEARANCE_CM;
+        double hiveCollisionRadius = robotRadius
+                + RobotConstants.HIVE_SUPPORT_COLLISION_RADIUS_CM;
+        for (double supportSign : new double[]{-1.0, 1.0}) {
+            double supportX = supportSign * RobotConstants.HIVE_SUPPORT_CENTER_X_CM;
+            if (lineCapsuleIntersection(
+                    x1,
+                    y1,
+                    x2,
+                    y2,
+                    supportX,
+                    -RobotConstants.HIVE_SUPPORT_HALF_LENGTH_CM,
+                    supportX,
+                    RobotConstants.HIVE_SUPPORT_HALF_LENGTH_CM,
+                    hiveCollisionRadius
+            )) {
+                return true;
+            }
+        }
+
         double[][] obstacles = {
-                RobotConstants.OBSTACLE_HIVE,
                 RobotConstants.OBSTACLE_BLUE_FLOWER,
                 RobotConstants.OBSTACLE_RED_FLOWER,
                 RobotConstants.OBSTACLE_AUDIENCE_FLOWER,
@@ -935,6 +953,93 @@ public class DriveTrain {
         double t2 = (-b + discriminant) / (2 * a);
 
         return (t1 >= 0 && t1 <= 1) || (t2 >= 0 && t2 <= 1);
+    }
+
+    private static boolean lineCapsuleIntersection(
+            double pathX1,
+            double pathY1,
+            double pathX2,
+            double pathY2,
+            double capsuleX1,
+            double capsuleY1,
+            double capsuleX2,
+            double capsuleY2,
+            double radius
+    ) {
+        if (lineSegmentsIntersect(
+                pathX1, pathY1, pathX2, pathY2,
+                capsuleX1, capsuleY1, capsuleX2, capsuleY2
+        )) {
+            return true;
+        }
+
+        double minimumDistanceSquared = Math.min(
+                Math.min(
+                        pointSegmentDistanceSquared(
+                                pathX1, pathY1, capsuleX1, capsuleY1, capsuleX2, capsuleY2
+                        ),
+                        pointSegmentDistanceSquared(
+                                pathX2, pathY2, capsuleX1, capsuleY1, capsuleX2, capsuleY2
+                        )
+                ),
+                Math.min(
+                        pointSegmentDistanceSquared(
+                                capsuleX1, capsuleY1, pathX1, pathY1, pathX2, pathY2
+                        ),
+                        pointSegmentDistanceSquared(
+                                capsuleX2, capsuleY2, pathX1, pathY1, pathX2, pathY2
+                        )
+                )
+        );
+        return minimumDistanceSquared <= radius * radius;
+    }
+
+    private static boolean lineSegmentsIntersect(
+            double x1, double y1, double x2, double y2,
+            double x3, double y3, double x4, double y4
+    ) {
+        double denominator = (x2 - x1) * (y4 - y3) - (y2 - y1) * (x4 - x3);
+        double numeratorPath = (x3 - x1) * (y4 - y3) - (y3 - y1) * (x4 - x3);
+        double numeratorCapsule = (x3 - x1) * (y2 - y1) - (y3 - y1) * (x2 - x1);
+
+        if (Math.abs(denominator) < 1e-9) {
+            return pointSegmentDistanceSquared(x1, y1, x3, y3, x4, y4) < 1e-12
+                    || pointSegmentDistanceSquared(x2, y2, x3, y3, x4, y4) < 1e-12
+                    || pointSegmentDistanceSquared(x3, y3, x1, y1, x2, y2) < 1e-12
+                    || pointSegmentDistanceSquared(x4, y4, x1, y1, x2, y2) < 1e-12;
+        }
+
+        double pathFraction = numeratorPath / denominator;
+        double capsuleFraction = numeratorCapsule / denominator;
+        return pathFraction >= 0.0 && pathFraction <= 1.0
+                && capsuleFraction >= 0.0 && capsuleFraction <= 1.0;
+    }
+
+    private static double pointSegmentDistanceSquared(
+            double pointX,
+            double pointY,
+            double segmentX1,
+            double segmentY1,
+            double segmentX2,
+            double segmentY2
+    ) {
+        double segmentX = segmentX2 - segmentX1;
+        double segmentY = segmentY2 - segmentY1;
+        double segmentLengthSquared = segmentX * segmentX + segmentY * segmentY;
+        if (segmentLengthSquared == 0.0) {
+            double dx = pointX - segmentX1;
+            double dy = pointY - segmentY1;
+            return dx * dx + dy * dy;
+        }
+
+        double fraction = ((pointX - segmentX1) * segmentX
+                + (pointY - segmentY1) * segmentY) / segmentLengthSquared;
+        fraction = Math.max(0.0, Math.min(1.0, fraction));
+        double closestX = segmentX1 + fraction * segmentX;
+        double closestY = segmentY1 + fraction * segmentY;
+        double dx = pointX - closestX;
+        double dy = pointY - closestY;
+        return dx * dx + dy * dy;
     }
 
     /**

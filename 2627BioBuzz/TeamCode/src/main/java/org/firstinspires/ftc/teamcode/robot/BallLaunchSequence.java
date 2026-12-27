@@ -54,6 +54,7 @@ public class BallLaunchSequence {
     private double currentShotAimerPosition;
     private int shotsFired;
     private String errorMessage = "";
+    private boolean hiveTipped;
 
     public BallLaunchSequence(
             Aimer aimer,
@@ -67,8 +68,12 @@ public class BallLaunchSequence {
         this.flyWheel = flyWheel;
     }
 
-    /** Starts a new launch sequence, if one is not already running. */
-    public boolean start() {
+    /**
+     * Starts a new launch sequence for the current HIVE orientation.
+     *
+     * @param hiveTipped whether the driver has confirmed a HIVE tip
+     */
+    public boolean start(boolean hiveTipped) {
         if (isActive()) {
             return false;
         }
@@ -85,6 +90,19 @@ public class BallLaunchSequence {
         targetWaypoint = null;
         currentShotTargetSpeed = 0.0;
         currentShotAimerPosition = 0.0;
+        this.hiveTipped = hiveTipped;
+        if (driveTrain.getOdometry() == null) {
+            fail("Launch sequence requires configured odometry.");
+            return false;
+        }
+        targetWaypoint = findNearestLaunchWaypoint();
+        if (targetWaypoint == null) {
+            if (errorMessage.isEmpty()) {
+                errorMessage = "Configure at least one launch pose for the current HIVE orientation in RobotConstants.";
+            }
+            fail(errorMessage);
+            return false;
+        }
         if (driveTrain.isAutoDriveActive()) {
             driveTrain.stopAutoDrive();
         }
@@ -405,7 +423,8 @@ public class BallLaunchSequence {
         double nearestDistance = Double.POSITIVE_INFINITY;
         DriveTrain.Waypoint nearestWaypoint = null;
 
-        for (int index = 0; index < positions.length; index++) {
+        int firstIndex = hiveTipped ? 2 : 0;
+        for (int index = firstIndex; index < firstIndex + 2; index++) {
             double[] position = positions[index];
             if (position == null || position.length < RobotConstants.LAUNCH_POSITION_COORDINATE_COUNT) {
                 errorMessage = allianceName + " launch position " + (index + 1) + " needs X, Y, and heading.";

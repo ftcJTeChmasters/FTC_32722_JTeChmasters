@@ -109,6 +109,7 @@ then Start. Always verify that the displayed OpMode is the intended one.
 | [`DriveTrain.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/subsystems/DriveTrain.java) | Mecanum motor control, ramping, fault reporting, and waypoint drive logic. |
 | [`Intake.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/subsystems/Intake.java) | Intake state machine, jam recovery, and fault reporting. |
 | [`FlyWheel.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/subsystems/FlyWheel.java) | Flywheel velocity PID control and fault/E-stop handling. |
+| [`BallLaunchSequence.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/BallLaunchSequence.java) | Nonblocking TeleOp launch sequence: validate ball and pose, align, aim, spin up, and feed. |
 | [`Aimer.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/subsystems/Aimer.java) | Servo position selection and color-based ball-size detection. |
 | [`TwoWheelOdometry.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/odometry/TwoWheelOdometry.java) | Pose estimate from two encoder pods and the Control Hub IMU. |
 | [`RobotMonitor.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/debug/RobotMonitor.java) | Shared OpMode initialization, E-stop polling, and Driver Station telemetry. |
@@ -298,9 +299,9 @@ odometry estimate when odometry is installed.
 
 **Readiness note:** the `AutoLauncher` staging route requires
 `ODOMETRY_INSTALLED = true` with valid two-wheel odometry and IMU calibration.
-It moves inward from the alliance wall, then visits safe hive and flower
-staging poses. It reports and stops at the first failed move. `Auto Leave`
-uses timed mecanum commands and does not use odometry.
+It moves inward from the selected starting wall, then visits safe hive and
+flower staging poses. It reports and stops at the first failed move.
+`Auto Leave` uses timed mecanum commands and does not use odometry.
 
 The sample route only navigates to staging poses; it does not perform scoring.
 Waypoint coordinates, obstacle estimates, and PID values still require
@@ -377,9 +378,15 @@ auto-drive task. See the [driver controls reference](../driverinfo.md) for the
 bindings and [field reference](field-reference.md) for geometry and
 calibration limits.
 
-The launch-pose coordinates are deliberately left unconfigured until they are
-measured for the physical robot. The game manual specifies scoring zones and
-rules, not safe robot-specific shooter poses.
+Cross/A starts `BallLaunchSequence`, which moves to the nearest configured
+pose for the current alliance and HIVE orientation, aims, spins up, and feeds
+up to four balls. D-pad Up only pre-positions and does not fire. The sequence
+requires odometry and measured launch poses; Cross/A clears a latched flywheel
+fault on its first press without launching. Circle/B, manual stick movement,
+D-pad actions, R3/L3 changes, or an E-stop cancel the active sequence.
+Launch-pose coordinates are deliberately left unconfigured until measured
+for the physical robot. The game manual specifies scoring zones and rules, not
+safe robot-specific shooter poses.
 
 ## 8. Safety, faults, and telemetry
 

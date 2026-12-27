@@ -5,10 +5,12 @@
 These notes were checked against the official
 [BIOBUZZ Competition Manual](https://ftc-resources.firstinspires.org/ftc/game)
 (Version TU15, updated December 24, 2026), especially Figures 9-2, 9-3, and
-10-1 and rules G417 / the PARK scoring criteria. The manual's field drawing
-places the Blue and Red ALLIANCE AREAS on opposite sides and their GARDENS in
-opposite corners. Confirm event-specific field setup and the physical robot
-dimensions before using any autonomous target.
+10-1, Figure 11-1, rule G304, rule G417, and the PARK scoring criteria.
+Figures 9-2 and 9-3 show the LOADING ZONES on opposite alliance walls, one
+tile row in from opposite ends of those walls. The Red zone is near the far
+wall; the Blue zone is near the audience wall. Figure 11-1 gives examples of
+legal starting locations, not three official numbered presets. Confirm the
+event's tape and physical robot dimensions before using any autonomous target.
 
 ## Coordinate convention
 
@@ -27,21 +29,46 @@ The field is 365.76 cm square, with walls at `X = ±182.88 cm` and
 
 ## Robot start poses
 
-Starts are inside the field, at the Blue/Red wall, with the robot facing
-toward the field center. The chassis center is half its 42 cm length from the wall, so the chassis edge
-touches the wall. The Blue and Red poses are exact reflections through the
-field center; matching position numbers refer to matching mirrored locations.
+The manual does not define three numbered start coordinates. G304 requires a
+starting ROBOT to be fully on its own ALLIANCE side, touching a FIELD perimeter
+wall, and outside the LOADING ZONE, among other requirements. These
+team-selected presets use three different examples of legal wall placements.
+Positions 1 and 2 touch the alliance wall; Position 3 touches the far wall for
+Blue and audience wall for Red. Each chassis center is offset from its chosen
+wall by half its dimension perpendicular to that wall. Blue and Red poses are
+reflections through the field center; matching position numbers refer to the
+corresponding mirrored locations.
 
 | Position | Blue `(X, Y, heading)` | Red `(X, Y, heading)` |
 | --- | --- | --- |
-| 1 | `(161.88, -121.92, 180°)` | `(-161.88, 121.92, 0°)` |
-| 2 | `(161.88, -116.84, 180°)` | `(-161.88, 116.84, 0°)` |
-| 3 | `(161.88, -111.76, 180°)` | `(-161.88, 111.76, 0°)` |
+| 1 | `(161.88, 121.92, 180°)` | `(-161.88, -121.92, 0°)` |
+| 2 | `(161.88, 0, 180°)` | `(-161.88, 0, 0°)` |
+| 3 | `(90, 161.88, 270°)` | `(-90, -161.88, 90°)` |
 | Unknown | Position 2 | Position 2 |
 
-Position numbers are identifiers, not left/right descriptions. Measure the
-robot's actual center and heading before relying on an initialized odometry
-pose; setting a pose does not localize the robot.
+Position numbers are team identifiers, not official manual labels. Measure
+the robot's actual center and heading before relying on an initialized
+odometry pose; setting a pose does not localize the robot.
+
+## Loading zones and auto-park targets
+
+The official figures show the Red LOADING ZONE against the Red wall about one
+tile row below the far wall, and the Blue LOADING ZONE against the Blue wall
+about one tile row above the audience wall. Each is approximately 23 in. along
+the wall by 11 in. into the FIELD. In this coordinate convention, their
+approximate spans are:
+
+| Zone | X (inches) | Y (inches) |
+| --- | --- | --- |
+| Red | `-72` to `-61` | `+24` to `+48` |
+| Blue | `+61` to `+72` | `-48` to `-24` |
+
+These are field-diagram estimates; follow the event's actual tape. The
+configured auto-park robot-center targets are Blue `(140, -110, 180°)` and Red
+`(-140, 110, 0°)` in centimeters/degrees. With the configured 42 × 44 cm
+chassis footprint, part of the robot reaches into its Loading Zone at the
+target. The target is not an official coordinate and reaching it does not
+guarantee scoring.
 
 ## Field feature reference points
 
@@ -75,19 +102,26 @@ They are staging points, not scoring/contact poses.
 | Far-wall flower | `(-58.93, 122.88, 90°)` | — |
 
 The garden staging poses are `(152.4, 152.4, 90°)` for Blue and its mirror for
-Red. The auto-park targets are `(161.88, -151.13, 180°)` for Blue and
-`(-161.88, 151.13, 0°)` for Red. Park means at least part of the ROBOT is in
-its alliance LOADING ZONE; the pose is chosen within the zone shown in Figure
-9-2. These are robot-center targets, not coordinates published as exact robot
-poses in the manual.
+Red. Auto-park targets are robot-center targets near the Loading Zone, not
+start poses or coordinates published by the manual.
 
 The auto-drive routines stop and report a failed waypoint, obstruction, or
 odometry fault. The Garden and park paths are approximate and must be tested
 at low speed on the team's physical field before competition use.
 
 The manual defines each GARDEN as a tape-marked scoring zone approximately
-23 in. by 2 in.; it is not a solid field obstacle. The HIVE structure and
-FLOWERS are physical obstacles in the path checker's simplified model.
+23 in. by 2 in.; it is not a solid field obstacle. Section 9.6 and Figures
+9-7/9-8 describe the central HIVE frame as two triangular side supports joined
+by a crossbar, with an overall width of 49.46 in. (125.65 cm) and a base depth
+of 38.95 in. (98.95 cm). The field diagrams show its paired supports as left/right bars, not a square.
+The path checker models those bases as two long capsules, positioned within
+the manual's overall frame width and base depth. Each capsule uses a 10.16 cm
+diameter approximation; collision checks expand it by the robot's
+circumscribed radius and the configured clearance. This leaves the gap between
+the supports available when the robot footprint fits. The capsule geometry is
+an approximation of the supports, not a model of their full 3D shape or the
+crossbar. FLOWERS are also physical obstacles in the path checker's simplified
+model.
 G417 prohibits ROBOTS from manipulating the HIVE; a HIVE TIP must result from
 launching scoring elements into an upward-facing CELL. D-pad Down is therefore
 only a driver-coach-confirmed state update, never a command to contact the
@@ -100,15 +134,18 @@ Measure and enter those poses on the actual field before using D-pad Up.
 
 ## Obstacle estimates
 
-The path checker uses circular approximations centered on the field elements:
+The path checker checks the two HIVE support capsules and uses circular
+approximations for the FLOWERS:
 
-| Obstacle | Center `(X, Y)` cm | Radius |
-| --- | --- | --- |
-| Hive frame | `(0, 0)` | 65 cm |
-| Each flower | Its center above | 15.24 cm |
+| Obstacle | Modeled geometry |
+| --- | --- |
+| HIVE support bases | Two capsules at `X = ±57.73 cm`, from `Y = -44.39` to `+44.39 cm`, each with a 5.08 cm radius |
+| Each FLOWER | Circle at its center above, radius 15.24 cm |
 
-Robot clearance is based on the 42 × 44 cm chassis and an additional 10.16 cm
-margin. These simplified obstacle estimates are conservative and are not a
-substitute for checking the actual field layout and robot mechanism envelope.
+Collision checks add the robot's 30.41 cm circumscribed radius and an additional
+10.16 cm margin. A detected obstruction stops auto-drive and reports failure;
+the current controller does not plan a detour. The approximations do not
+guarantee clearance; check the actual field layout and robot mechanism
+envelope.
 `RobotConstants.java` is the source of truth for code coordinates and
 dimensions.
