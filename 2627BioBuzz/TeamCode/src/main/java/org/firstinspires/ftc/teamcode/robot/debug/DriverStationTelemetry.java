@@ -33,9 +33,13 @@ public class DriverStationTelemetry {
     private static final String COLOR_DRIVE = "#A78BFA";
     private static final String COLOR_FLYWHEEL = "#FB923C";
     private static final String COLOR_INTAKE = "#34D399";
+    private static final String COLOR_CHASSIS = "#E2E8F0";
+    private static final String COLOR_SENSOR = "#D97706";
+    private static final String COLOR_AIMER = "#A855F7";
 
     private static final double PERCENT_SCALE = 100.0;
     private static final int SECONDS_PER_MINUTE = 60;
+    private static final double WHEEL_ACTIVE_THRESHOLD = 0.05;
 
     private final Telemetry telemetry;
     private final String opModeName;
@@ -78,6 +82,8 @@ public class DriverStationTelemetry {
 
     /**
      * Builds and pushes the full Driver Station dashboard frame.
+     * Top section: framed "INFO ROBOT" box.
+     * Bottom section: side-by-side Top-Down & Side View robot diagrams.
      */
     public void render(
             double runtimeSeconds,
@@ -90,65 +96,58 @@ public class DriverStationTelemetry {
         // 0. Emergency Stop Banner (highest visibility when active)
         renderEmergencyStops();
 
-        // 1. Sketch-style info panel
+        // 1. INFO ROBOT framed top section
+        telemetry.addLine("<small><tt><font color=\"" + COLOR_MUTED + "\"><b>"
+                + "┌─&nbsp;INFO&nbsp;ROBOT&nbsp;───────────────────────┐"
+                + "</b></font></tt></small>");
+
         String stateColor = getStateColor(robotState);
+        addInfoLine(String.format(
+                Locale.US,
+                "<b><font color=\"%s\">BioBuzz 32722</font></b>  |  <b>%s</b>  |  <font color=\"%s\"><b>%s</b></font>",
+                COLOR_BRAND,
+                escapeHtml(opModeName),
+                stateColor,
+                escapeHtml(robotState)
+        ));
+
         String batteryColor = getBatteryColor(batteryVoltage);
         String batteryText = batteryVoltage > 0
                 ? String.format(Locale.US, "%.2fV", batteryVoltage)
                 : "--V";
-        String driveModeLabel = driveTrain == null
-                ? "Unavailable"
-                : driveTrain.isMecanumInstalled() ? "Mecanum" : "Tank (Legacy)";
+        String driveModeLabel = driveTrain == null ? "Unavailable" : "Mecanum";
         if (driveTrain != null && driveTrain.getOdometry() != null) {
-            driveModeLabel += " + Odo";
+            driveModeLabel += "+Odo";
         }
-        telemetry.addLine("<pre style=\"font-family:monospace; font-size:11px; line-height:1.15;\">"
-                + "+--------------------------------------+");
-        telemetry.addLine(String.format(
+
+        addInfoLine(String.format(
                 Locale.US,
-                "| <font color=\"%s\"><b>INFO ROBOT</b></font>                            |",
-                COLOR_MUTED
-        ));
-        telemetry.addLine(String.format(
-                Locale.US,
-                "| <font color=\"%s\"><b>BioBuzz 32722</b></font>  %s  |",
-                COLOR_BRAND,
-                escapeHtml(opModeName)
-        ));
-        telemetry.addLine(String.format(
-                Locale.US,
-                "| State: <font color=\"%s\"><b>%s</b></font>  Bat: <font color=\"%s\"><b>%s</b></font>  Time: <b>%s</b>",
-                stateColor,
-                escapeHtml(robotState),
+                "Bat: <font color=\"%s\"><b>%s</b></font>  |  Time: <b>%s</b>  |  Drive: <b>%s</b>",
                 batteryColor,
                 batteryText,
-                formatRuntime(runtimeSeconds)
-        ));
-        telemetry.addLine(String.format(
-                Locale.US,
-                "| Drive: <b>%s</b>",
+                formatRuntime(runtimeSeconds),
                 driveModeLabel
         ));
+
         if (!currentTask.isEmpty()) {
-            telemetry.addLine(String.format(
+            addInfoLine(String.format(
                     Locale.US,
-                    "| <font color=\"%s\">Task:</font> <b>%s</b>",
+                    "<font color=\"%s\">Task:</font> <b>%s</b>",
                     COLOR_MUTED,
                     escapeHtml(currentTask)
             ));
         }
-        telemetry.addLine("+--------------------------------------+</pre>");
 
-        // 2. Motor Errors banner
+        // Motor Errors summary
         renderMotorErrors();
 
-        // 3. Compact subsystem status
+        // Subsystem telemetry
         renderDriveTrain(driveTrain);
         renderFlyWheel(flyWheel);
         renderIntake(intake);
         renderAimer(aimer);
 
-        // 9. OpMode-specific extras
+        // OpMode-specific extras
         if (!extras.isEmpty()) {
             StringBuilder extraLine = new StringBuilder();
             extraLine.append("<b><font color=\"").append(COLOR_WARN).append("\">▸ Info</font></b>");
@@ -159,10 +158,21 @@ public class DriverStationTelemetry {
                         .append(escapeHtml(entry.getValue()))
                         .append("</b>");
             }
-            telemetry.addLine(extraLine.toString());
+            addInfoLine(extraLine.toString());
         }
 
+        telemetry.addLine("<small><tt><font color=\"" + COLOR_MUTED + "\"><b>"
+                + "└────────────────────────────────────┘"
+                + "</b></font></tt></small>");
+
+        // 2. Robot Diagram (Top-Down on left, Side View on right)
+        renderRobotDiagram(driveTrain, flyWheel, intake, aimer);
+
         telemetry.update();
+    }
+
+    private void addInfoLine(String htmlContent) {
+        telemetry.addLine("<font color=\"" + COLOR_MUTED + "\">│</font> " + htmlContent);
     }
 
     private void renderEmergencyStops() {
@@ -214,7 +224,7 @@ public class DriverStationTelemetry {
         List<MotorError.MotorErrorReport> activeErrors = tracker.getActiveErrors();
 
         if (activeErrors.isEmpty()) {
-            telemetry.addLine(String.format(
+            addInfoLine(String.format(
                     Locale.US,
                     "<font color=\"%s\"><b>✓ Motors:</b> ALL OK</font> <font color=\"%s\">(%d monitored)</font>",
                     COLOR_OK,
@@ -225,7 +235,7 @@ public class DriverStationTelemetry {
         }
 
         String headerColor = tracker.hasCriticalError() ? COLOR_ERROR : COLOR_WARN;
-        telemetry.addLine(String.format(
+        addInfoLine(String.format(
                 Locale.US,
                 "<font color=\"%s\"><b> MOTOR ALERTS (%d active, %d total)</b></font>",
                 headerColor,
@@ -235,7 +245,7 @@ public class DriverStationTelemetry {
 
         for (MotorError.MotorErrorReport report : activeErrors) {
             String errColor = report.getSeverity() == MotorError.Severity.ERROR ? COLOR_ERROR : COLOR_WARN;
-            telemetry.addLine(String.format(
+            addInfoLine(String.format(
                     Locale.US,
                     "  <font color=\"%s\"><b>[%s]</b></font> <b>%s/%s</b>: %s",
                     errColor,
@@ -258,7 +268,7 @@ public class DriverStationTelemetry {
                 ? String.format(Locale.US, "  |  <font color=\"%s\"><b>[E-STOP]</b></font>", COLOR_ERROR)
                 : "";
 
-        telemetry.addLine(String.format(
+        addInfoLine(String.format(
                 Locale.US,
                 "<b><font color=\"%s\">▸ DriveTrain</font></b>  |  Speed: <b>%d%% (%s)</b>%s",
                 COLOR_DRIVE,
@@ -269,7 +279,7 @@ public class DriverStationTelemetry {
 
         TwoWheelOdometry odometry = driveTrain.getOdometry();
         if (odometry != null) {
-            telemetry.addLine(String.format(
+            addInfoLine(String.format(
                     Locale.US,
                     "  Pose: X=<b>%.1fcm</b>  Y=<b>%.1fcm</b>  Hdg=<b>%.1f°</b>  |  Pods: F=<b>%d</b> S=<b>%d</b>",
                     odometry.getXPositionCentimeters(),
@@ -280,25 +290,14 @@ public class DriverStationTelemetry {
             ));
         }
 
-        if (driveTrain.isMecanumInstalled()) {
-            telemetry.addLine(String.format(
-                    Locale.US,
-                    "  Pwr: FL <b>%+.2f</b> | FR <b>%+.2f</b> | BL <b>%+.2f</b> | BR <b>%+.2f</b>",
-                    driveTrain.getFrontLeftPower(),
-                    driveTrain.getFrontRightPower(),
-                    driveTrain.getBackLeftPower(),
-                    driveTrain.getBackRightPower()
-            ));
-        } else {
-            telemetry.addLine(String.format(
-                    Locale.US,
-                    "  L: <b>%+.2f</b> (<b>%.0f</b> t/s)  |  R: <b>%+.2f</b> (<b>%.0f</b> t/s)",
-                    driveTrain.getLeftPower(),
-                    driveTrain.getLastLeftSpeed(),
-                    driveTrain.getRightPower(),
-                    driveTrain.getLastRightSpeed()
-            ));
-        }
+        addInfoLine(String.format(
+                Locale.US,
+                "  Pwr: FL <b>%+.2f</b> | FR <b>%+.2f</b> | BL <b>%+.2f</b> | BR <b>%+.2f</b>",
+                driveTrain.getFrontLeftPower(),
+                driveTrain.getFrontRightPower(),
+                driveTrain.getBackLeftPower(),
+                driveTrain.getBackRightPower()
+        ));
     }
 
     private void renderFlyWheel(FlyWheel flyWheel) {
@@ -317,7 +316,7 @@ public class DriverStationTelemetry {
             flags.append(" <font color=\"").append(COLOR_WARN).append("\">[SPD]</font>");
         }
 
-        telemetry.addLine(String.format(
+        addInfoLine(String.format(
                 Locale.US,
                 "<b><font color=\"%s\">▸ FlyWheel</font></b>  |  <font color=\"%s\"><b>%s</b></font>  |  <b>%.0f</b> / <b>%.0f</b> t/s  |  Pwr: <b>%.2f</b>%s",
                 COLOR_FLYWHEEL,
@@ -340,7 +339,7 @@ public class DriverStationTelemetry {
                 ? String.format(Locale.US, "  |  <font color=\"%s\">Recov:%d</font>", COLOR_WARN, intake.getRecoveryStage())
                 : "";
 
-        telemetry.addLine(String.format(
+        addInfoLine(String.format(
                 Locale.US,
                 "<b><font color=\"%s\">▸ Intake</font></b>  |  <font color=\"%s\"><b>%s</b></font>  |  State: <b>%s</b>  |  Vel: <b>%.0f</b> t/s%s",
                 COLOR_INTAKE,
@@ -375,13 +374,195 @@ public class DriverStationTelemetry {
 
     private static String escapeHtml(String text) {
         if (text == null) return "";
-        return text.replace("&", "&")
-                .replace("<", "<")
-                .replace(">", ">");
+        return text.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;");
+    }
+
+    private static String mono(String color, String text) {
+        String escaped = escapeHtml(text).replace(" ", "&nbsp;");
+        if (color == null) {
+            return escaped;
+        }
+        return "<font color=\"" + color + "\">" + escaped + "</font>";
+    }
+
+    private void addDiagramRow(String leftHtml, String rightHtml) {
+        telemetry.addLine("<small><tt>" + leftHtml + mono(null, "   ") + rightHtml + "</tt></small>");
     }
 
     /**
-     * Renders the aimer subsystem status.
+     * Renders the side-by-side Top-Down (left) and Side View (right) robot diagram
+     * matching the layout sketch beneath the INFO ROBOT panel.
+     */
+    private void renderRobotDiagram(DriveTrain driveTrain, FlyWheel flyWheel, Intake intake, Aimer aimer) {
+        boolean driveEStop = driveTrain != null && driveTrain.isEStopped();
+
+        double blPwr = driveTrain == null ? 0.0 : driveTrain.getBackLeftPower();
+        double brPwr = driveTrain == null ? 0.0 : driveTrain.getBackRightPower();
+        double flPwr = driveTrain == null ? 0.0 : driveTrain.getFrontLeftPower();
+        double frPwr = driveTrain == null ? 0.0 : driveTrain.getFrontRightPower();
+
+        String blWheel = formatWheel(blPwr, driveEStop);
+        String brWheel = formatWheel(brPwr, driveEStop);
+        String flWheel = formatWheel(flPwr, driveEStop);
+        String frWheel = formatWheel(frPwr, driveEStop);
+
+        boolean intakeEStop = intake != null && intake.isEStopped();
+        boolean intakeReverse = intake != null && intake.currentState == RobotConstants.INTAKE_MOTOR_REVERSE;
+        boolean intakeActive = intake != null && intake.enabled && !intakeEStop;
+        String intakeColor = intakeEStop ? COLOR_ERROR
+                : (intakeReverse ? COLOR_WARN
+                : (intakeActive ? COLOR_OK : COLOR_INTAKE));
+        String intakeTopDownInner = intakeEStop ? "X X X"
+                : (intakeReverse ? "▲ ▲ ▲"
+                : (intakeActive ? "▼ ▼ ▼" : "     "));
+        String intakeSideGlyph = intakeEStop ? "X"
+                : (intakeReverse ? "<"
+                : (intakeActive ? ">" : " "));
+
+        boolean fwEStop = flyWheel != null && flyWheel.isEStopped();
+        boolean fwRunning = flyWheel != null && flyWheel.isRunning();
+        boolean fwAtSpeed = fwRunning && !flyWheel.isSpeedErrorExceeded();
+        String rollerColor = fwEStop ? COLOR_ERROR
+                : (fwAtSpeed ? COLOR_OK
+                : (fwRunning ? COLOR_FLYWHEEL : COLOR_MUTED));
+        String rollerGlyph = fwEStop ? "×" : "●";
+
+        boolean aimerSmall = aimer != null && aimer.isAtSmallBallPosition();
+        String ballColor = getBallColor(aimer);
+        String ballGlyph = (aimer != null && aimer.getLastDetectedBallType() != Aimer.BallType.UNKNOWN)
+                ? "●"
+                : "○";
+        String sensorDot = (aimer != null && aimer.getLastDetectedBallType() != Aimer.BallType.UNKNOWN)
+                ? mono(ballColor, "●")
+                : mono(COLOR_SENSOR, " ");
+
+        // Side view purple hood tip angle reflects aimer position (large = wide `\`, small = narrow `│`)
+        String hoodRow0 = aimerSmall
+                ? mono(null, "            ") + mono(COLOR_AIMER, "│") + mono(null, " ")
+                : mono(null, "          ") + mono(COLOR_AIMER, "\\") + mono(null, "   ");
+        String hoodRow1 = aimerSmall
+                ? mono(null, "     ") + mono(COLOR_AIMER, "│") + mono(null, " ")
+                : mono(null, "   ") + mono(COLOR_AIMER, "\\") + mono(null, "  ");
+
+        telemetry.addLine("<small><tt><b>"
+                + mono(COLOR_MUTED, "     TOP-DOWN            SIDE VIEW")
+                + "</b></tt></small>");
+
+        // Row 0: Top of chassis / tall back wall + purple hood tip
+        addDiagramRow(
+                mono(null, "    ") + mono(COLOR_CHASSIS, "┌─────────┐") + mono(null, "   "),
+                hoodRow0 + mono(COLOR_CHASSIS, "│")
+        );
+
+        // Row 1: Rear wheels + purple aimer top | brown sensor ring + purple hood + back wall
+        addDiagramRow(
+                mono(null, " ") + blWheel + mono(COLOR_CHASSIS, "│")
+                        + mono(null, "  ") + mono(COLOR_AIMER, "╭───╮") + mono(null, "  ")
+                        + mono(COLOR_CHASSIS, "│") + brWheel,
+                mono(null, "     ") + mono(COLOR_SENSOR, "╭─╮") + hoodRow1 + mono(COLOR_CHASSIS, "│")
+        );
+
+        // Row 2: Ball inside purple aimer | roof line with brown ring base + chute entry
+        addDiagramRow(
+                mono(null, "    ") + mono(COLOR_CHASSIS, "│")
+                        + mono(null, "  ") + mono(COLOR_AIMER, "│ ") + mono(ballColor, ballGlyph)
+                        + mono(COLOR_AIMER, " │") + mono(null, "  ")
+                        + mono(COLOR_CHASSIS, "│") + mono(null, "   "),
+                mono(null, "  ") + mono(COLOR_CHASSIS, "┌──") + mono(COLOR_SENSOR, "┴─┴")
+                        + mono(COLOR_CHASSIS, "────") + mono(COLOR_MUTED, "┼") + mono(COLOR_CHASSIS, "─┤")
+        );
+
+        // Row 3: Purple aimer bottom | ball inside chute
+        addDiagramRow(
+                mono(null, "    ") + mono(COLOR_CHASSIS, "│")
+                        + mono(null, "  ") + mono(COLOR_AIMER, "╰───╯") + mono(null, "  ")
+                        + mono(COLOR_CHASSIS, "│") + mono(null, "   "),
+                mono(null, "  ") + mono(COLOR_CHASSIS, "│") + mono(null, "       ")
+                        + mono(ballColor, ballGlyph) + mono(null, " ")
+                        + mono(COLOR_MUTED, "│") + mono(null, " ") + mono(COLOR_CHASSIS, "│")
+        );
+
+        // Row 4: Gray cross-bar + brown sensor | green intake top + 2 flywheel/roller circles + chute
+        addDiagramRow(
+                mono(null, "  ") + mono(COLOR_MUTED, "──") + mono(COLOR_CHASSIS, "┼")
+                        + mono(COLOR_MUTED, "───") + mono(COLOR_SENSOR, "[") + sensorDot + mono(COLOR_SENSOR, "]")
+                        + mono(COLOR_MUTED, "───") + mono(COLOR_CHASSIS, "┼")
+                        + mono(COLOR_MUTED, "──") + mono(null, " "),
+                mono(null, " ") + mono(intakeColor, "╭┴╮") + mono(null, "  ")
+                        + mono(rollerColor, rollerGlyph) + mono(null, "  ") + mono(rollerColor, rollerGlyph)
+                        + mono(null, "  ") + mono(COLOR_MUTED, "│") + mono(null, " ") + mono(COLOR_CHASSIS, "│")
+        );
+
+        // Row 5: Open middle | green intake center + chute
+        addDiagramRow(
+                mono(null, "    ") + mono(COLOR_CHASSIS, "│") + mono(null, "         ")
+                        + mono(COLOR_CHASSIS, "│") + mono(null, "   "),
+                mono(null, " ") + mono(intakeColor, "│" + intakeSideGlyph + "│")
+                        + mono(null, "        ") + mono(COLOR_MUTED, "│") + mono(null, " ") + mono(COLOR_CHASSIS, "│")
+        );
+
+        // Row 6: Front wheels + green intake top | green intake bottom + curved gray chute bottom
+        addDiagramRow(
+                mono(null, " ") + flWheel + mono(COLOR_CHASSIS, "│")
+                        + mono(null, " ") + mono(intakeColor, "╭─────╮") + mono(null, " ")
+                        + mono(COLOR_CHASSIS, "│") + frWheel,
+                mono(null, " ") + mono(intakeColor, "╰┬╯") + mono(null, "  ")
+                        + mono(COLOR_MUTED, "╰─────╯") + mono(null, " ") + mono(COLOR_CHASSIS, "│")
+        );
+
+        // Row 7: Chassis bottom + intake spin indicator | side view base top
+        addDiagramRow(
+                mono(null, "    ") + mono(COLOR_CHASSIS, "└─") + mono(intakeColor, "┤" + intakeTopDownInner + "├")
+                        + mono(COLOR_CHASSIS, "─┘") + mono(null, "   "),
+                mono(null, "  ") + mono(COLOR_CHASSIS, "├───────────┤")
+        );
+
+        // Row 8: Green intake bottom edge | side view base bottom
+        addDiagramRow(
+                mono(null, "      ") + mono(intakeColor, "╰─────╯") + mono(null, "     "),
+                mono(null, "  ") + mono(COLOR_CHASSIS, "└───────────┘")
+        );
+
+        // Orientation footer
+        addDiagramRow(
+                mono(COLOR_MUTED, "   FRONT (Intake) "),
+                mono(COLOR_MUTED, "  F <--   --> B")
+        );
+    }
+
+    private String formatWheel(double power, boolean eStopped) {
+        if (eStopped) {
+            return mono(COLOR_WARN, "[") + mono(COLOR_ERROR, "X") + mono(COLOR_WARN, "]");
+        }
+        if (power > WHEEL_ACTIVE_THRESHOLD) {
+            return mono(COLOR_WARN, "[") + mono(COLOR_OK, "▼") + mono(COLOR_WARN, "]");
+        }
+        if (power < -WHEEL_ACTIVE_THRESHOLD) {
+            return mono(COLOR_WARN, "[") + mono(COLOR_ERROR, "▲") + mono(COLOR_WARN, "]");
+        }
+        return mono(COLOR_WARN, "[ ]");
+    }
+
+    private String getBallColor(Aimer aimer) {
+        if (aimer == null) {
+            return COLOR_BRAND;
+        }
+        switch (aimer.getLastDetectedBallType()) {
+            case LARGE_RED:
+                return COLOR_ERROR;
+            case SMALL_YELLOW:
+                return COLOR_WARN;
+            case LARGE_BLUE:
+            case UNKNOWN:
+            default:
+                return COLOR_BRAND;
+        }
+    }
+
+    /**
+     * Renders the aimer subsystem status inside the INFO ROBOT panel.
      */
     private void renderAimer(Aimer aimer) {
         if (aimer == null) return;
@@ -391,16 +572,16 @@ public class DriverStationTelemetry {
         boolean isLarge = aimer.isAtLargeBallPosition();
 
         String ballTypeStr = ballType.name();
-        String ballTypeColor = COLOR_MUTED;
+        String ballTypeColor;
         switch (ballType) {
             case LARGE_BLUE:
-                ballTypeColor = "#38BDF8";
+                ballTypeColor = COLOR_BRAND;
                 break;
             case LARGE_RED:
-                ballTypeColor = "#EF4444";
+                ballTypeColor = COLOR_ERROR;
                 break;
             case SMALL_YELLOW:
-                ballTypeColor = "#FACC15";
+                ballTypeColor = COLOR_WARN;
                 break;
             default:
                 ballTypeColor = COLOR_MUTED;
@@ -410,14 +591,15 @@ public class DriverStationTelemetry {
         String autoDetectColor = autoDetect ? COLOR_OK : COLOR_WARN;
 
         String positionStr = isLarge ? "LARGE (Blue/Red)" : "SMALL (Yellow)";
-        String positionColor = isLarge ? "#38BDF8" : "#FB923C";
+        String positionColor = isLarge ? COLOR_BRAND : COLOR_FLYWHEEL;
 
         String teamColorStr = Aimer.isTeamColorBlue() ? "BLUE" : "RED";
-        String teamColorColor = Aimer.isTeamColorBlue() ? "#38BDF8" : "#EF4444";
+        String teamColorColor = Aimer.isTeamColorBlue() ? COLOR_BRAND : COLOR_ERROR;
 
-        telemetry.addLine(String.format(
+        addInfoLine(String.format(
                 Locale.US,
-                "<b><font color=\"#A78BFA\">▸ Aimer</font></b>  |  Pos: <font color=\"%s\"><b>%s</b></font>  |  Auto: <font color=\"%s\"><b>%s</b></font>  |  Detected: <font color=\"%s\"><b>%s</b></font>  |  Team: <font color=\"%s\"><b>%s</b></font>",
+                "<b><font color=\"%s\">▸ Aimer</font></b>  |  Pos: <font color=\"%s\"><b>%s</b></font>  |  Auto: <font color=\"%s\"><b>%s</b></font>  |  Detected: <font color=\"%s\"><b>%s</b></font>  |  Team: <font color=\"%s\"><b>%s</b></font>",
+                COLOR_AIMER,
                 positionColor,
                 positionStr,
                 autoDetectColor,

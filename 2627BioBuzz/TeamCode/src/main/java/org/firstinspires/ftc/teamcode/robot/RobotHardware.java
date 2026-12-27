@@ -2,7 +2,6 @@ package org.firstinspires.ftc.teamcode.robot;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
-import org.firstinspires.ftc.teamcode.config.RobotConstants;
 import org.firstinspires.ftc.teamcode.robot.debug.TelemetryServer;
 import org.firstinspires.ftc.teamcode.robot.subsystems.Aimer;
 import org.firstinspires.ftc.teamcode.robot.subsystems.BallFeeder;
@@ -18,6 +17,8 @@ import org.firstinspires.ftc.teamcode.robot.subsystems.Intake;
  * Live Telemetry & Robot Debugger dashboard.
  */
 public class RobotHardware {
+    private static final int TELEMETRY_SERVER_PORT = 8000;
+
     private final LinearOpMode opMode;
     private VoltageSensor voltageSensor;
 
@@ -26,7 +27,6 @@ public class RobotHardware {
     public DriveTrain driveTrain;
     public FlyWheel flyWheel;
     public Intake intake;
-    public BallLaunchSequence launchSequence;
 
     public RobotHardware(LinearOpMode opMode) {
         this.opMode = opMode;
@@ -38,9 +38,8 @@ public class RobotHardware {
         driveTrain = new DriveTrain(opMode.hardwareMap);
         flyWheel = new FlyWheel(opMode.hardwareMap);
         intake = new Intake(opMode.hardwareMap);
-        launchSequence = new BallLaunchSequence(aimer, ballFeeder, driveTrain, flyWheel);
 
-        TelemetryServer.getInstance().start(RobotConstants.TELEMETRY_SERVER_PORT);
+        TelemetryServer.getInstance().start(TELEMETRY_SERVER_PORT);
         TelemetryServer.getInstance().setOpModeName(opMode.getClass().getSimpleName());
 
         for (VoltageSensor sensor : opMode.hardwareMap.voltageSensor) {
@@ -54,7 +53,6 @@ public class RobotHardware {
         driveTrain.update();
         flyWheel.update();
         intake.update();
-        launchSequence.update();
 
         if (voltageSensor != null) {
             TelemetryServer.getInstance().setBatteryVoltage(voltageSensor.getVoltage());

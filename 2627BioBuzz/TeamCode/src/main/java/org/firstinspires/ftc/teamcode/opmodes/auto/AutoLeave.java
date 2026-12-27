@@ -21,29 +21,27 @@ public class AutoLeave extends LinearOpMode {
     public void runOpMode() {
         monitor.init();
         waitForStart();
+        if (!opModeIsActive()) {
+            monitor.stop();
+            return;
+        }
         monitor.start();
 
-        // Drive forward slowly
         monitor.setCurrentTask("Driving forward");
-        robot.driveTrain.setPowers(
-                RobotConstants.AUTO_LEAVE_DRIVE_POWER,
-                RobotConstants.AUTO_LEAVE_DRIVE_POWER
-        );
+        robot.driveTrain.setMecanumPowers(RobotConstants.AUTO_LEAVE_DRIVE_POWER, 0.0, 0.0);
 
         wait.start(RobotConstants.AUTO_LEAVE_WAIT_MILLISECONDS);
         while (!wait.isDone() && opModeIsActive()) {
             monitor.update();
         }
 
-        // Drive backward slowly
-        monitor.setCurrentTask("Driving backward");
-        robot.driveTrain.setPowers(
-                -RobotConstants.AUTO_LEAVE_DRIVE_POWER,
-                -RobotConstants.AUTO_LEAVE_DRIVE_POWER
-        );
-        wait.start(RobotConstants.AUTO_LEAVE_WAIT_MILLISECONDS);
-        while (!wait.isDone() && opModeIsActive()) {
-            monitor.update();
+        if (opModeIsActive()) {
+            monitor.setCurrentTask("Driving backward");
+            robot.driveTrain.setMecanumPowers(-RobotConstants.AUTO_LEAVE_DRIVE_POWER, 0.0, 0.0);
+            wait.start(RobotConstants.AUTO_LEAVE_WAIT_MILLISECONDS);
+            while (!wait.isDone() && opModeIsActive()) {
+                monitor.update();
+            }
         }
 
         robot.driveTrain.stopImmediately();
