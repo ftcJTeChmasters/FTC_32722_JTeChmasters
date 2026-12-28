@@ -557,7 +557,7 @@ public class RobotConstants {
     // Team-selected starts based on distinct legal wall locations in manual Figure 11-1.
     public static final double[] BLUE_START_POS_1 = {
             HALF_FIELD_LENGTH_CM - ROBOT_HALF_LENGTH_CM - START_WALL_CLEARANCE_CM,
-            HALF_FIELD_WIDTH_CM - ROBOT_HALF_WIDTH_CM - START_WALL_CLEARANCE_CM,
+            48.0 * INCHES_TO_CM,
             180.0
     };
     public static final double[] BLUE_START_POS_2 = {

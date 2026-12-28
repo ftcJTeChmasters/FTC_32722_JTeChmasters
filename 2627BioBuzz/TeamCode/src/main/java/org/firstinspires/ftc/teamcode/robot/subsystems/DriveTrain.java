@@ -16,7 +16,11 @@ import org.firstinspires.ftc.teamcode.util.MotorUtils;
 import org.firstinspires.ftc.teamcode.util.PIDController;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
+import java.util.PriorityQueue;
 
 /**
  * Mecanum drive subsystem with optional two-pod IMU odometry.
@@ -27,6 +31,8 @@ import java.util.List;
  * {@link MotorErrorTracker}.
  */
 public class DriveTrain {
+    private static final double ROUTE_GRID_SPACING_CM = 5.0;
+
     private double accelerationRate = RobotConstants.DRIVETRAIN_ACCELERATION_RATE;
     private double decelerationRate = RobotConstants.DRIVETRAIN_DECELERATION_RATE;
 
@@ -507,6 +513,18 @@ public class DriveTrain {
         }
     }
 
+    private static final class RouteSearchEntry {
+        private final int index;
+        private final double cost;
+        private final double estimatedTotalCost;
+
+        private RouteSearchEntry(int index, double cost, double estimatedTotalCost) {
+            this.index = index;
+            this.cost = cost;
+            this.estimatedTotalCost = estimatedTotalCost;
+        }
+    }
+
     private static boolean isValidWaypoint(Waypoint waypoint) {
         return waypoint != null
                 && Double.isFinite(waypoint.x)
@@ -625,23 +643,18 @@ public class DriveTrain {
             return false;
         }
 
-        currentPath.clear();
-        currentPath.add(waypoint);
-        currentWaypointIndex = 0;
-        waypointStartTime = System.currentTimeMillis();
-        lastOdometryX = odometry.getXPositionCentimeters();
-        lastOdometryY = odometry.getYPositionCentimeters();
-        lastOdometryHeading = odometry.getHeadingDegrees();
-        lastOdometryChangeTime = System.currentTimeMillis();
-
-        xPositionController.reset();
-        yPositionController.reset();
-        headingController.reset();
-        autoDriveActive = true;
-        lastResult = AutoDriveResult.SUCCESS;
-        lastErrorMessage = "";
-
-        return true;
+        List<Waypoint> plannedPath = planRouteToWaypoint(
+                odometry.getXPositionCentimeters(),
+                odometry.getYPositionCentimeters(),
+                odometry.getHeadingDegrees(),
+                waypoint
+        );
+        if (plannedPath == null) {
+            lastResult = AutoDriveResult.WAYPOINT_UNREACHABLE;
+            lastErrorMessage = "No safe route to waypoint (" + waypoint.name + ")";
+            return false;
+        }
+        return startAutoDrive(plannedPath);
     }
 
     /**
@@ -675,7 +688,32 @@ public class DriveTrain {
             }
         }
 
-        currentPath = new ArrayList<>(waypoints);
+        List<Waypoint> plannedPath = new ArrayList<>();
+        double routeStartX = odometry.getXPositionCentimeters();
+        double routeStartY = odometry.getYPositionCentimeters();
+        double routeStartHeading = odometry.getHeadingDegrees();
+        for (Waypoint waypoint : waypoints) {
+            List<Waypoint> segment = planRouteToWaypoint(
+                    routeStartX,
+                    routeStartY,
+                    routeStartHeading,
+                    waypoint
+            );
+            if (segment == null) {
+                lastResult = AutoDriveResult.WAYPOINT_UNREACHABLE;
+                lastErrorMessage = "No safe route to waypoint (" + waypoint.name + ")";
+                return false;
+            }
+            plannedPath.addAll(segment);
+            routeStartX = waypoint.x;
+            routeStartY = waypoint.y;
+            routeStartHeading = waypoint.heading;
+        }
+        return startAutoDrive(plannedPath);
+    }
+
+    private boolean startAutoDrive(List<Waypoint> path) {
+        currentPath = new ArrayList<>(path);
         currentWaypointIndex = 0;
         waypointStartTime = System.currentTimeMillis();
         lastOdometryX = odometry.getXPositionCentimeters();
@@ -689,8 +727,209 @@ public class DriveTrain {
         autoDriveActive = true;
         lastResult = AutoDriveResult.SUCCESS;
         lastErrorMessage = "";
-
         return true;
+    }
+
+    private List<Waypoint> planRouteToWaypoint(
+            double startX,
+            double startY,
+            double startHeading,
+            Waypoint target
+    ) {
+        if (!isRoutePointClear(startX, startY, startHeading)
+                || !isRoutePointClear(target.x, target.y, target.heading)) {
+            return null;
+        }
+
+        if (!checkPathObstacle(
+                startX, startY, startHeading,
+                target.x, target.y, target.heading
+        )) {
+            return Collections.singletonList(target);
+        }
+
+        int gridWidth = (int) Math.floor(
+                RobotConstants.FIELD_LENGTH_CM / ROUTE_GRID_SPACING_CM
+        ) + 1;
+        int gridHeight = (int) Math.floor(
+                RobotConstants.FIELD_WIDTH_CM / ROUTE_GRID_SPACING_CM
+        ) + 1;
+        int gridSize = gridWidth * gridHeight;
+        int startIndex = gridSize;
+        int goalIndex = gridSize + 1;
+        double[] gridX = new double[gridSize];
+        double[] gridY = new double[gridSize];
+        boolean[] traversable = new boolean[gridSize];
+        boolean[] connectsToGoal = new boolean[gridSize];
+        List<Integer> startConnections = new ArrayList<>();
+        double gridOriginX = -RobotConstants.HALF_FIELD_LENGTH_CM;
+        double gridOriginY = -RobotConstants.HALF_FIELD_WIDTH_CM;
+        double maximumConnectionDistance = ROUTE_GRID_SPACING_CM * 2.0;
+
+        for (int row = 0; row < gridHeight; row++) {
+            for (int column = 0; column < gridWidth; column++) {
+                int index = row * gridWidth + column;
+                double x = gridOriginX + column * ROUTE_GRID_SPACING_CM;
+                double y = gridOriginY + row * ROUTE_GRID_SPACING_CM;
+                gridX[index] = x;
+                gridY[index] = y;
+                if (!isRoutePointClear(x, y, target.heading)) {
+                    continue;
+                }
+
+                traversable[index] = true;
+                if (Math.hypot(x - startX, y - startY) <= maximumConnectionDistance
+                        && !checkPathObstacle(
+                        startX, startY, startHeading, x, y, target.heading
+                )) {
+                    startConnections.add(index);
+                }
+                if (Math.hypot(x - target.x, y - target.y) <= maximumConnectionDistance
+                        && !checkPathObstacle(
+                        x, y, target.heading, target.x, target.y, target.heading
+                )) {
+                    connectsToGoal[index] = true;
+                }
+            }
+        }
+
+        double[] bestCost = new double[gridSize + 2];
+        int[] parent = new int[gridSize + 2];
+        boolean[] visited = new boolean[gridSize + 2];
+        Arrays.fill(bestCost, Double.POSITIVE_INFINITY);
+        Arrays.fill(parent, -1);
+        Comparator<RouteSearchEntry> entryComparator =
+                (left, right) -> Double.compare(left.estimatedTotalCost, right.estimatedTotalCost);
+        PriorityQueue<RouteSearchEntry> openSet = new PriorityQueue<>(entryComparator);
+
+        for (int index : startConnections) {
+            double cost = Math.hypot(gridX[index] - startX, gridY[index] - startY);
+            bestCost[index] = cost;
+            parent[index] = startIndex;
+            openSet.add(new RouteSearchEntry(
+                    index,
+                    cost,
+                    cost + Math.hypot(gridX[index] - target.x, gridY[index] - target.y)
+            ));
+        }
+
+        while (!openSet.isEmpty()) {
+            RouteSearchEntry entry = openSet.poll();
+            int currentIndex = entry.index;
+            if (entry.cost > bestCost[currentIndex] || visited[currentIndex]) {
+                continue;
+            }
+            visited[currentIndex] = true;
+            if (currentIndex == goalIndex) {
+                break;
+            }
+            if (connectsToGoal[currentIndex]) {
+                double goalCost = bestCost[currentIndex]
+                        + Math.hypot(gridX[currentIndex] - target.x, gridY[currentIndex] - target.y);
+                if (goalCost < bestCost[goalIndex]) {
+                    bestCost[goalIndex] = goalCost;
+                    parent[goalIndex] = currentIndex;
+                    openSet.add(new RouteSearchEntry(
+                            goalIndex,
+                            goalCost,
+                            goalCost
+                    ));
+                }
+            }
+
+            int currentColumn = currentIndex % gridWidth;
+            int currentRow = currentIndex / gridWidth;
+            for (int rowOffset = -1; rowOffset <= 1; rowOffset++) {
+                for (int columnOffset = -1; columnOffset <= 1; columnOffset++) {
+                    if (rowOffset == 0 && columnOffset == 0) {
+                        continue;
+                    }
+                    int column = currentColumn + columnOffset;
+                    int row = currentRow + rowOffset;
+                    if (column < 0 || column >= gridWidth || row < 0 || row >= gridHeight) {
+                        continue;
+                    }
+                    int neighborIndex = row * gridWidth + column;
+                    if (!traversable[neighborIndex] || visited[neighborIndex]
+                            || checkPathObstacle(
+                            gridX[currentIndex], gridY[currentIndex], target.heading,
+                            gridX[neighborIndex], gridY[neighborIndex], target.heading
+                    )) {
+                        continue;
+                    }
+
+                    double newCost = bestCost[currentIndex]
+                            + Math.hypot(
+                            gridX[neighborIndex] - gridX[currentIndex],
+                            gridY[neighborIndex] - gridY[currentIndex]
+                    );
+                    if (newCost >= bestCost[neighborIndex]) {
+                        continue;
+                    }
+                    bestCost[neighborIndex] = newCost;
+                    parent[neighborIndex] = currentIndex;
+                    openSet.add(new RouteSearchEntry(
+                            neighborIndex,
+                            newCost,
+                            newCost + Math.hypot(
+                                    gridX[neighborIndex] - target.x,
+                                    gridY[neighborIndex] - target.y
+                            )
+                    ));
+                }
+            }
+        }
+
+        if (parent[goalIndex] < 0) {
+            return null;
+        }
+
+        List<Waypoint> rawPath = new ArrayList<>();
+        for (int index = parent[goalIndex]; index != startIndex; index = parent[index]) {
+            if (index < 0 || index >= gridSize) {
+                return null;
+            }
+            rawPath.add(new Waypoint(
+                    gridX[index],
+                    gridY[index],
+                    target.heading,
+                    "Route to " + target.name
+            ));
+        }
+        Collections.reverse(rawPath);
+        rawPath.add(target);
+
+        List<Waypoint> simplifiedPath = new ArrayList<>();
+        double segmentStartX = startX;
+        double segmentStartY = startY;
+        double segmentStartHeading = startHeading;
+        int pathIndex = 0;
+        while (pathIndex < rawPath.size()) {
+            int furthestVisibleIndex = -1;
+            for (int candidateIndex = pathIndex; candidateIndex < rawPath.size(); candidateIndex++) {
+                Waypoint candidate = rawPath.get(candidateIndex);
+                if (!checkPathObstacle(
+                        segmentStartX, segmentStartY, segmentStartHeading,
+                        candidate.x, candidate.y, candidate.heading
+                )) {
+                    furthestVisibleIndex = candidateIndex;
+                }
+            }
+            if (furthestVisibleIndex < pathIndex) {
+                return null;
+            }
+            Waypoint next = rawPath.get(furthestVisibleIndex);
+            simplifiedPath.add(next);
+            segmentStartX = next.x;
+            segmentStartY = next.y;
+            segmentStartHeading = next.heading;
+            pathIndex = furthestVisibleIndex + 1;
+        }
+        return simplifiedPath;
+    }
+
+    private boolean isRoutePointClear(double x, double y, double heading) {
+        return !checkPathObstacle(x, y, heading, x, y, heading);
     }
 
     /**
