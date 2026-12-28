@@ -1074,7 +1074,7 @@ public class DriveTrain {
         double robotStrafe = -forwardOutput * sinHeading + strafeOutput * cosHeading;
 
         // Set mecanum powers
-        setMecanumPowers(robotForward, robotStrafe, -turnOutput);
+        setMecanumPowers(robotForward, -robotStrafe, -turnOutput);
 
         return true;
     }
