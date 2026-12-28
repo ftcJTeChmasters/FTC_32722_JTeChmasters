@@ -13,8 +13,7 @@ import org.firstinspires.ftc.teamcode.robot.debug.TelemetryServer;
 /**
  * Two-wheel dead-wheel odometry localizer paired with the Control Hub IMU.
  * <p>
- * Tracks the robot-center field position {@code (xPositionCentimeters, yPositionCentimeters)} and
- * {@code headingDegrees}
+ * Tracks robot field position {@code (xPositionCentimeters, yPositionCentimeters)} and {@code headingDegrees}
  * using:
  * <ul>
  *   <li>One forward-aligned dead-wheel encoder pod ({@link HardwareNames#ODOMETRY_FORWARD_POD})</li>
@@ -128,8 +127,8 @@ public class TwoWheelOdometry {
     /**
      * Sets the current field pose to a known position and heading.
      *
-     * @param xPositionCentimeters            robot-center field X in centimeters
-     * @param yPositionCentimeters            robot-center field Y in centimeters
+     * @param xPositionCentimeters            field X in centimeters
+     * @param yPositionCentimeters            field Y in centimeters
      * @param headingDegrees heading in degrees (0° = +X, CCW positive)
      */
     public void setPose(double xPositionCentimeters, double yPositionCentimeters, double headingDegrees) {

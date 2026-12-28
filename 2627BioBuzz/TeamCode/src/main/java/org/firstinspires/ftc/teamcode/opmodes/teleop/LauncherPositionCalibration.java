@@ -27,24 +27,8 @@ public class LauncherPositionCalibration extends LinearOpMode {
 
             telemetry.addLine("Launcher Position Calibration");
             telemetry.addData("Alliance", blueAlliance ? "Blue" : "Red");
-            telemetry.addLine("D-pad left: Blue | D-pad right: Red");
-            telemetry.addLine("Place robot at that alliance's Position 1, then press START.");
-            telemetry.addLine("Coordinates are robot-center X/Y in cm, heading in degrees.");
-            telemetry.addLine("After START, drive to a shooting position; D-pad up/down selects slot, A records it.");
-            telemetry.addLine("Captured rows are displayed for copying into RobotConstants; they are not saved automatically.");
-            double[] startPose = blueAlliance
-                    ? RobotConstants.BLUE_START_POS_1
-                    : RobotConstants.RED_START_POS_1;
-            telemetry.addData(
-                    "Position 1 center",
-                    String.format(
-                            Locale.US,
-                            "X %.2f cm, Y %.2f cm, H %.1f deg",
-                            startPose[0],
-                            startPose[1],
-                            startPose[2]
-                    )
-            );
+            telemetry.addLine("D-pad left: Blue corner | D-pad right: Red corner");
+            telemetry.addLine("Press START, then drive to each launch position and record the displayed pose.");
             telemetry.update();
             idle();
         }
@@ -65,10 +49,7 @@ public class LauncherPositionCalibration extends LinearOpMode {
                 ? RobotConstants.BLUE_START_POS_1
                 : RobotConstants.RED_START_POS_1;
         robot.driveTrain.getOdometry().setPose(startPose[0], startPose[1], startPose[2]);
-        monitor.setDriverStationExtra(
-                "CalibrationStart",
-                blueAlliance ? "Blue Position 1 robot-center pose" : "Red Position 1 robot-center pose"
-        );
+        monitor.setDriverStationExtra("CalibrationStart", blueAlliance ? "Blue corner" : "Red corner");
 
         waitForStart();
         if (isStopRequested()) {
@@ -76,20 +57,10 @@ public class LauncherPositionCalibration extends LinearOpMode {
         }
         monitor.start();
 
-        int launchPositionCount = blueAlliance
-                ? RobotConstants.BLUE_LAUNCH_POSITIONS.length
-                : RobotConstants.RED_LAUNCH_POSITIONS.length;
-        double[][] capturedPositions = new double[launchPositionCount][RobotConstants.FIELD_POSE_COORDINATE_COUNT];
-        boolean[] hasCapturedPosition = new boolean[launchPositionCount];
-        int selectedPosition = 0;
-        boolean previousDpadUp = false;
-        boolean previousDpadDown = false;
-        boolean previousA = false;
-
         while (opModeIsActive()) {
             if (monitor.pollEmergencyStop()) {
                 robot.driveTrain.stopImmediately();
-            } else if (robot.driveTrain.isMecanumInstalled()) {
+            } else if (true) {
                 if (gamepad1.right_bumper) {
                     robot.driveTrain.setSpeedMultiplier(RobotConstants.FAST_SPEED_MULTIPLIER);
                 } else if (gamepad1.left_bumper) {
@@ -101,59 +72,13 @@ public class LauncherPositionCalibration extends LinearOpMode {
                         applyDeadzone(gamepad1.left_stick_x),
                         applyDeadzone(gamepad1.right_stick_x)
                 );
-            } else {
-                robot.driveTrain.setPowers(
-                        applyDeadzone(-gamepad1.left_stick_y),
-                        applyDeadzone(-gamepad1.right_stick_y)
-                );
-            }
+            } 
 
-            if (gamepad1.dpad_up && !previousDpadUp) {
-                selectedPosition = (selectedPosition + 1) % launchPositionCount;
-            } else if (gamepad1.dpad_down && !previousDpadDown) {
-                selectedPosition = (selectedPosition + launchPositionCount - 1) % launchPositionCount;
-            }
-
-            if (gamepad1.a && !previousA) {
-                capturedPositions[selectedPosition][0] = robot.driveTrain.getPoseX();
-                capturedPositions[selectedPosition][1] = robot.driveTrain.getPoseY();
-                capturedPositions[selectedPosition][2] = robot.driveTrain.getHeadingDegrees();
-                hasCapturedPosition[selectedPosition] = true;
-
-                String alliancePositions = blueAlliance ? "BLUE_LAUNCH_POSITIONS" : "RED_LAUNCH_POSITIONS";
-                monitor.setDriverStationExtra(
-                        "Captured Launch Slot " + (selectedPosition + 1),
-                        String.format(
-                                Locale.US,
-                                "%s[%d] row: {%.2f, %.2f, %.1f},",
-                                alliancePositions,
-                                selectedPosition,
-                                capturedPositions[selectedPosition][0],
-                                capturedPositions[selectedPosition][1],
-                                capturedPositions[selectedPosition][2]
-                        )
-                );
-            }
-
-            previousDpadUp = gamepad1.dpad_up;
-            previousDpadDown = gamepad1.dpad_down;
-            previousA = gamepad1.a;
-
-            monitor.setDriverStationExtra(
-                    "CalibrationSlot",
-                    String.format(
-                            Locale.US,
-                            "%s slot %d of %d - D-pad up/down selects, A captures",
-                            blueAlliance ? "Blue" : "Red",
-                            selectedPosition + 1,
-                            launchPositionCount
-                    )
-            );
             monitor.setDriverStationExtra(
                     "CalibrationPose",
                     String.format(
                             Locale.US,
-                            "Robot center: X %.2f cm (%.2f in), Y %.2f cm (%.2f in), H %.1f deg",
+                            "X %.1f cm (%.1f in), Y %.1f cm (%.1f in), H %.1f deg",
                             robot.driveTrain.getPoseX(),
                             robot.driveTrain.getPoseX() / RobotConstants.INCHES_TO_CM,
                             robot.driveTrain.getPoseY(),
@@ -161,20 +86,6 @@ public class LauncherPositionCalibration extends LinearOpMode {
                             robot.driveTrain.getHeadingDegrees()
                     )
             );
-            for (int position = 0; position < hasCapturedPosition.length; position++) {
-                if (hasCapturedPosition[position]) {
-                    monitor.setDriverStationExtra(
-                            "Launch Position " + (position + 1),
-                            String.format(
-                                    Locale.US,
-                                    "{%.2f, %.2f, %.1f}",
-                                    capturedPositions[position][0],
-                                    capturedPositions[position][1],
-                                    capturedPositions[position][2]
-                            )
-                    );
-                }
-            }
             monitor.update();
         }
 
