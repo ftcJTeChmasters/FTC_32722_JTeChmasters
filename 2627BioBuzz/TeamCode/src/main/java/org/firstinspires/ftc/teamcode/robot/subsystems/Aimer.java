@@ -16,8 +16,8 @@ import org.firstinspires.ftc.teamcode.robot.debug.TelemetryServer;
  * - Small balls (yellow): narrower opening
  * <p>
  * A color sensor mounted just before the flywheel detects the incoming ball color.
- * The robot knows its alliance color (set via gamepad, not code change) so it won't
- * shoot opponent-colored balls.
+ * The launch sequence uses opponent-color detections to select a low-speed ejection
+ * instead of a normal scoring shot.
  */
 public class Aimer {
 

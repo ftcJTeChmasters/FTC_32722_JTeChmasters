@@ -10,14 +10,13 @@ in this guide are newly redrawn vector diagrams; they are also included in the
 PDF for printing.
 
 > **Before driving:** the automatic launch positions are intentionally
-> unconfigured. Cross / A will not run the launch sequence until at least one
-> measured pose for the selected alliance and current HIVE state has been
-> entered in
+> unconfigured. Scoring balls requires at least one measured pose for the
+> selected alliance and current HIVE state in
 > [`RobotConstants.java`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/RobotConstants.java).
-> The launch sequence also requires working odometry and a reliable ball-color
-> reading. Auto-park, Garden approach, heading hold, and position hold also
-> depend on working and calibrated odometry. Test these features slowly on the
-> actual robot and field.
+> A recognized opponent ball can be rejected without a launch pose. Its low
+> eject speed is an initial estimate and must be tuned on the secured robot.
+> Scoring launches, auto-park, Garden approach, heading hold, and position hold
+> require working and calibrated odometry.
 
 ## Contents
 
@@ -224,15 +223,19 @@ field feature references, start poses, and simplified obstacle model.
 
 ### Launch sequence (Cross / A)
 
-- Press Cross / A once to start the nonblocking launch sequence. It requires
-  odometry and at least one valid launch pose for the selected alliance and
-  current HIVE orientation. It moves to the nearest configured pose, selects
-  the aimer position and flywheel speed from the detected ball, then feeds
-  balls one at a time, up to four.
-- The sequence stops when no next ball is detected, a required sensor reading
-  is unknown, an opponent-colored large ball is detected, a configured
-  timeout/fault occurs, or the maximum shot count is reached. Inspect the
-  Driver Station's **Launch sequence** status if it stops early.
+- Press Cross / A once to start the nonblocking launch sequence. For scoring,
+  it requires odometry and a valid pose for the selected alliance and current
+  HIVE orientation. It moves to the nearest configured pose, aims, spins up,
+  and feeds balls one at a time.
+- A recognized opponent-colored large ball is not held for a scoring-speed
+  shot: the sequence sets the flywheel to the low opponent-eject target and
+  feeds it out from the current position. This starts at 20% of the small-ball
+  target speed; tune that value and the feed time on the secured robot. The
+  code times the ejection attempt but cannot confirm the ball physically left.
+- Unknown color, sensor/flywheel faults, timeouts, or missing scoring poses
+  stop the sequence without feeding that ball. It processes at most four balls
+  per press, including opponent-eject attempts. Check the Driver Station's
+  **Launch sequence** status if it stops early.
 - Circle / B cancels safely. Stick movement, a D-pad action, changing R3/L3
   modes, and the global emergency stop also cancel it. The launch sequence
   controls the drivetrain while active; do not approach the robot or launcher.
@@ -262,15 +265,15 @@ The aimer uses its color sensor to classify incoming game elements:
 
 - Recognized alliance-color large balls select the large-ball guide position.
 - Yellow small balls select the small-ball guide position.
-- An opponent-color large ball does not cause the aimer to change to its
-  large-ball position.
+- An opponent-color large ball does not cause the Aimer itself to change
+  position. The launch sequence commands the wide guide opening and low-speed
+  ejection for a recognized opponent ball.
 - If the reading is too dim, weak, or ambiguous, the sensor may report
   `UNKNOWN`; the aimer then has no reliable new classification to act on.
 
-The launch sequence blocks a recognized opponent-colored large ball and
-requires a known ball classification. Sensor readings can still be wrong or
-stale; the operator must verify the ball and follow the manual and team
-procedures.
+The launch sequence requires a known ball classification. Sensor readings can
+still be wrong or stale; the operator must verify the ball and follow the
+manual and team procedures.
 
 ## Emergency stop and fault recovery
 

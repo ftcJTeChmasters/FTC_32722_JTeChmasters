@@ -10,7 +10,7 @@ import org.firstinspires.ftc.teamcode.robot.subsystems.DriveTrain;
 import org.firstinspires.ftc.teamcode.robot.subsystems.FlyWheel;
 
 /**
- * Nonblocking controller for aiming, positioning, and feeding up to four balls.
+ * Nonblocking controller for aiming, positioning, scoring, and rejecting balls.
  * <p>
  * Servo position commands do not report the mechanism's physical position. The
  * configured settle times protect the sequence timing, but detecting a physical
@@ -27,6 +27,7 @@ public class BallLaunchSequence {
         OPEN_EARLY_STOPPER,
         WAIT_FOR_STOPPER_OPEN,
         PUSH_BALL,
+        WAIT_FOR_OPPONENT_EJECT,
         WAIT_FOR_FLYWHEEL_DROP,
         WAIT_AFTER_SHOT,
         RETRACT_PUSHER,
@@ -53,8 +54,12 @@ public class BallLaunchSequence {
     private double currentShotTargetSpeed;
     private double currentShotAimerPosition;
     private int shotsFired;
+    private int ballsProcessed;
+    private int opponentBallsRejected;
     private String errorMessage = "";
     private boolean hiveTipped;
+    private boolean autoDriveReady;
+    private boolean rejectingOpponentBall;
 
     public BallLaunchSequence(
             Aimer aimer,
@@ -73,7 +78,7 @@ public class BallLaunchSequence {
      *
      * @param hiveTipped whether the driver has confirmed a HIVE tip
      */
-    public boolean start(boolean hiveTipped) {
+    public boolean start(boolean hiveTipped, boolean autoDriveReady) {
         if (isActive()) {
             return false;
         }
@@ -86,23 +91,15 @@ public class BallLaunchSequence {
 
         errorMessage = "";
         shotsFired = 0;
+        ballsProcessed = 0;
+        opponentBallsRejected = 0;
         currentBallType = Aimer.BallType.UNKNOWN;
         targetWaypoint = null;
         currentShotTargetSpeed = 0.0;
         currentShotAimerPosition = 0.0;
         this.hiveTipped = hiveTipped;
-        if (driveTrain.getOdometry() == null) {
-            fail("Launch sequence requires configured odometry.");
-            return false;
-        }
-        targetWaypoint = findNearestLaunchWaypoint();
-        if (targetWaypoint == null) {
-            if (errorMessage.isEmpty()) {
-                errorMessage = "Configure at least one launch pose for the current HIVE orientation in RobotConstants.";
-            }
-            fail(errorMessage);
-            return false;
-        }
+        this.autoDriveReady = autoDriveReady;
+        rejectingOpponentBall = false;
         if (driveTrain.isAutoDriveActive()) {
             driveTrain.stopAutoDrive();
         }
@@ -163,7 +160,17 @@ public class BallLaunchSequence {
 
             case PUSH_BALL:
                 ballFeeder.pushBall();
-                enterState(State.WAIT_FOR_FLYWHEEL_DROP);
+                ballsProcessed++;
+                enterState(rejectingOpponentBall
+                        ? State.WAIT_FOR_OPPONENT_EJECT
+                        : State.WAIT_FOR_FLYWHEEL_DROP);
+                break;
+
+            case WAIT_FOR_OPPONENT_EJECT:
+                if (hasWaited(RobotConstants.LAUNCH_OPPONENT_BALL_EJECT_FEED_TIME_MS)) {
+                    opponentBallsRejected++;
+                    enterState(State.RETRACT_PUSHER);
+                }
                 break;
 
             case WAIT_FOR_FLYWHEEL_DROP:
@@ -194,7 +201,7 @@ public class BallLaunchSequence {
 
             case WAIT_FOR_STOPPER_CLOSED:
                 if (hasWaited(RobotConstants.LAUNCH_STOPPER_CLOSE_SETTLE_TIME_MS)) {
-                    if (shotsFired >= RobotConstants.LAUNCH_MAXIMUM_SHOTS_PER_SEQUENCE) {
+                    if (ballsProcessed >= RobotConstants.LAUNCH_MAXIMUM_BALLS_PER_SEQUENCE) {
                         enterState(State.SLOW_FLYWHEEL);
                     } else {
                         enterState(State.CHECK_NEXT_BALL);
@@ -263,6 +270,10 @@ public class BallLaunchSequence {
         return shotsFired;
     }
 
+    public int getOpponentBallsRejected() {
+        return opponentBallsRejected;
+    }
+
     public String getErrorMessage() {
         return errorMessage;
     }
@@ -279,7 +290,12 @@ public class BallLaunchSequence {
         boolean flywheelReady = Math.abs(actualSpeed - currentShotTargetSpeed) <= allowedSpeedError;
         boolean aimerSettled = hasWaited(RobotConstants.LAUNCH_AIMER_SETTLE_TIME_MS);
         if (flywheelReady && aimerSettled) {
-            checkLaunchPosition();
+            if (rejectingOpponentBall) {
+                driveTrain.stopImmediately();
+                enterState(State.STAGE_PUSHER);
+            } else {
+                checkLaunchPosition();
+            }
         } else if (hasWaited(RobotConstants.LAUNCH_FLYWHEEL_READY_TIMEOUT_MS)) {
             fail("Flywheel did not reach the configured target speed before timeout.");
         }
@@ -377,18 +393,38 @@ public class BallLaunchSequence {
             fail("No ball detected by the color sensor.");
             return;
         }
-        if (isOpponentBall(ballType)) {
-            fail("Color sensor detected an opponent-colored ball; launch was blocked.");
-            return;
+
+        rejectingOpponentBall = isOpponentBall(ballType);
+        if (!rejectingOpponentBall) {
+            if (!autoDriveReady || driveTrain.getOdometry() == null) {
+                fail("Scoring launch requires working odometry/controllers.");
+                return;
+            }
+            targetWaypoint = findNearestLaunchWaypoint();
+            if (targetWaypoint == null) {
+                if (errorMessage.isEmpty()) {
+                    errorMessage = "Configure at least one launch pose for the current HIVE orientation in RobotConstants.";
+                }
+                fail(errorMessage);
+                return;
+            }
         }
 
         currentBallType = ballType;
-        if (ballType == Aimer.BallType.SMALL_YELLOW) {
+        if (rejectingOpponentBall) {
+            currentShotTargetSpeed = RobotConstants.OPPONENT_BALL_EJECT_TARGET_SPEED_TICKS_PER_SECOND;
+            currentShotAimerPosition = RobotConstants.AIMER_POSITION_LARGE_BALLS;
+        } else if (ballType == Aimer.BallType.SMALL_YELLOW) {
             currentShotTargetSpeed = RobotConstants.FLYWHEEL_SMALL_BALL_TARGET_SPEED;
             currentShotAimerPosition = RobotConstants.AIMER_POSITION_SMALL_BALLS;
         } else {
             currentShotTargetSpeed = RobotConstants.FLYWHEEL_LARGE_BALL_TARGET_SPEED;
             currentShotAimerPosition = RobotConstants.AIMER_POSITION_LARGE_BALLS;
+        }
+
+        if (currentShotTargetSpeed <= 0.0 || !Double.isFinite(currentShotTargetSpeed)) {
+            fail("Configured flywheel target speed must be a positive finite value.");
+            return;
         }
 
         aimer.setPosition(currentShotAimerPosition);
@@ -482,12 +518,24 @@ public class BallLaunchSequence {
                 || !isValidServoPosition(RobotConstants.EARLY_STOPPER_OPEN_POSITION)) {
             return "Launcher servo positions must be finite values from 0.0 to 1.0 in RobotConstants.";
         }
-        if (RobotConstants.LAUNCH_MAXIMUM_SHOTS_PER_SEQUENCE < 1) {
-            return "Launch maximum shot count must be at least one.";
+        if (RobotConstants.LAUNCH_MAXIMUM_BALLS_PER_SEQUENCE < 1) {
+            return "Launch maximum ball count must be at least one.";
         }
         if (RobotConstants.LAUNCH_FLYWHEEL_SPEED_DROP_FRACTION <= 0.0
                 || RobotConstants.LAUNCH_FLYWHEEL_SPEED_DROP_FRACTION >= 1.0) {
             return "Flywheel speed-drop fraction must be greater than zero and less than one.";
+        }
+        double opponentEjectSpeed = RobotConstants.OPPONENT_BALL_EJECT_TARGET_SPEED_TICKS_PER_SECOND;
+        if (!Double.isFinite(opponentEjectSpeed)
+                || opponentEjectSpeed <= RobotConstants.LAUNCH_MINIMUM_FLYWHEEL_SPEED_TICKS_PER_SECOND
+                || opponentEjectSpeed >= Math.min(
+                        RobotConstants.FLYWHEEL_SMALL_BALL_TARGET_SPEED,
+                        RobotConstants.FLYWHEEL_LARGE_BALL_TARGET_SPEED
+                )) {
+            return "Opponent-ball eject speed must be above spin-down speed and below scoring speeds.";
+        }
+        if (RobotConstants.LAUNCH_OPPONENT_BALL_EJECT_FEED_TIME_MS <= 0) {
+            return "Opponent-ball eject feed time must be greater than zero.";
         }
         return "";
     }
@@ -524,6 +572,9 @@ public class BallLaunchSequence {
         server.setSubsystemTelemetry("launchSequence", "state", state.name());
         server.setSubsystemTelemetry("launchSequence", "ballType", currentBallType.name());
         server.setSubsystemTelemetry("launchSequence", "shotsFired", shotsFired);
+        server.setSubsystemTelemetry("launchSequence", "ballsProcessed", ballsProcessed);
+        server.setSubsystemTelemetry("launchSequence", "opponentBallsRejected", opponentBallsRejected);
+        server.setSubsystemTelemetry("launchSequence", "rejectingOpponentBall", rejectingOpponentBall);
         server.setSubsystemTelemetry("launchSequence", "targetSpeed", currentShotTargetSpeed);
         server.setSubsystemTelemetry("launchSequence", "targetWaypoint",
                 targetWaypoint == null ? "none" : targetWaypoint.name);

@@ -166,6 +166,10 @@ public class RobotConstants {
     /** Target speed for small balls (encoder ticks per second). */
     public static final double FLYWHEEL_SMALL_BALL_TARGET_SPEED = 1300.0;
 
+    /** Initial low-speed target for gently rejecting opponent balls; tune on the robot. */
+    public static final double OPPONENT_BALL_EJECT_TARGET_SPEED_TICKS_PER_SECOND =
+            FLYWHEEL_SMALL_BALL_TARGET_SPEED * 0.20;
+
     /** Default target speed for the flywheel (encoder ticks per second). */
     public static final double FLYWHEEL_DEFAULT_TARGET_SPEED = FLYWHEEL_SMALL_BALL_TARGET_SPEED;
 
@@ -451,8 +455,11 @@ public class RobotConstants {
     /** Maximum time to wait for the next detected ball after a shot. */
     public static final long LAUNCH_NEXT_BALL_DETECTION_TIMEOUT_MS = 1200;
 
-    /** Number of balls fired by one Cross press at most. */
-    public static final int LAUNCH_MAXIMUM_SHOTS_PER_SEQUENCE = 4;
+    /** Time to leave the pusher extended while gently rejecting an opponent ball. */
+    public static final long LAUNCH_OPPONENT_BALL_EJECT_FEED_TIME_MS = 750;
+
+    /** Maximum number of balls fed by one Cross press, including opponent rejects. */
+    public static final int LAUNCH_MAXIMUM_BALLS_PER_SEQUENCE = 4;
 
     /** Servo settling intervals used between feed mechanism motions. */
     public static final long LAUNCH_PUSHER_STAGE_SETTLE_TIME_MS = 250;

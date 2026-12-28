@@ -1,0 +1,774 @@
+<!doctype html><html><head><meta charset="utf-8"><title>BIOBUZZ Driver and Robot Operator Guide</title><style>
+@page { size: A4; margin: 15mm 16mm 16mm; }
+* { box-sizing: border-box; }
+body { color:#263746; font:10.3pt/1.48 Arial,Helvetica,sans-serif; margin:0; }
+a { color:#087f91; text-decoration:none; }
+h1,h2,h3,h4 { color:#14334b; page-break-after:avoid; break-after:avoid; }
+h1 { font-size:27pt; line-height:1.15; }
+h2 { font-size:19pt; margin-top:1.2em; padding-bottom:.25em; border-bottom:3px solid #24b8aa; }
+h3 { font-size:14pt; margin-top:1.1em; }
+p,li { orphans:3; widows:3; }
+blockquote { background:#fff8e6; border-left:4px solid #e6a23c; padding:8px 12px; margin:12px 0; }
+table { border-collapse:collapse; width:100%; margin:10px 0 16px; font-size:9pt; break-inside:avoid; }
+th { background:#173d59; color:white; text-align:left; }
+th,td { border:1px solid #c8d3db; padding:7px; vertical-align:top; }
+tr:nth-child(even) td { background:#f2f6f8; }
+pre { background:#f2f6f8; border:1px solid #d5dfe5; padding:10px; white-space:pre-wrap; font-size:8.5pt; }
+code { font-family:Consolas,monospace; }
+figure.diagram { margin:8px 0 14px; text-align:center; page-break-inside:avoid; break-inside:avoid; }
+figure.diagram img { display:block; width:100%; max-height:172mm; object-fit:contain; margin:0 auto; }
+.cover { height:267mm; position:relative; page-break-after:always; break-after:page; padding:6mm 4mm; color:#173d59; }
+.cover-brand { font-size:12pt; font-weight:bold; letter-spacing:1px; border-bottom:2px solid #24b8aa; padding-bottom:8px; }
+.cover-brand span { float:right; color:#526575; font-size:9pt; }
+.logo { display:block; width:33mm; height:33mm; object-fit:contain; margin:27mm auto 12mm; }
+.cover .eyebrow { text-align:center; font-weight:bold; letter-spacing:2px; color:#087f91; }
+.cover h1 { text-align:center; font-size:34pt; margin:8mm 0 5mm; }
+.cover .subtitle { text-align:center; font-size:15pt; color:#526575; }
+.warning { position:absolute; left:4mm; right:4mm; bottom:35mm; padding:12mm; border:1px solid #e8ba69; border-left:5px solid #e8a43b; border-radius:4px; background:#fff8e6; font-size:10pt; }
+.warning strong { color:#8d5412; letter-spacing:1px; }
+.cover-footer { position:absolute; bottom:10mm; left:4mm; right:4mm; border-top:1px solid #c8d3db; padding-top:6mm; text-align:center; font-size:9pt; letter-spacing:1px; }
+</style></head><body><section class="cover">
+  <div class="cover-brand">FTC 32722 <span>TEAM OPERATOR EDITION</span></div>
+  <img class="logo" src="doc/media/team-logo.png" alt="JTeChmasters team logo">
+  <p class="eyebrow">FTC 2026 / 2027 BIOBUZZ</p>
+  <h1>Driver &amp; Robot<br>Operator Guide</h1>
+  <p class="subtitle">Competition operation, controls, automation and safety</p>
+  <div class="warning"><strong>SAFETY NOTICE</strong><br>
+    Stay ready to stop the robot. Automated driving and position hold require supervision and do not replace the emergency stop.<br><br>
+    Before scoring with Cross/A: configure measured launch poses. Test the low-speed opponent-ball ejection on the secured robot before match use.
+  </div>
+  <p class="cover-footer">JTECHMASTERS BIOBUZZ &nbsp;|&nbsp; 2026 / 2027</p>
+</section><h2>Contents</h2>
+<ul>
+<li><a href="#quick-start">Quick start</a></li>
+<li><a href="#controller-diagrams">Controller diagrams</a></li>
+<li><a href="#controller-mapping">Controller mapping</a></li>
+<li><a href="#driving-modes">Driving modes</a></li>
+<li><a href="#d-pad-automation">D-pad automation</a></li>
+<li><a href="#intake-aimer-and-launch-sequence">Intake, aimer, and launch sequence</a></li>
+<li><a href="#emergency-stop-and-fault-recovery">Emergency stop and fault recovery</a></li>
+<li><a href="#odometry-alliance-and-starting-position">Odometry, alliance, and starting position</a></li>
+<li><a href="#biobuzz-field-reference">BIOBUZZ field reference</a></li>
+<li><a href="#configuration-eight-launch-poses">Configuration: eight launch poses</a></li>
+<li><a href="#practice-and-commissioning">Practice and commissioning</a></li>
+<li><a href="#further-reading">Further reading</a></li>
+</ul>
+<h2>Quick start</h2>
+<ol>
+<li>Inspect the robot and field. Make sure the wheels, intake, launcher, sensors,
+   wiring, and game elements are clear. Keep people away from moving parts.</li>
+<li>In the Driver Station OpMode list, choose the correct <strong>alliance and start
+   position</strong>. The launcher OpMode sets the alliance color and initializes the
+   odometry estimate; it does not physically place or localize the robot.</li>
+<li>Place the robot at the matching team preset. Positions 1 and 2 touch the
+   alliance wall; Position 3 touches the far wall for Blue or audience wall
+   for Red. Check that the full robot is on its own side, outside the LOADING
+   ZONE, and facing into the field. The manual does not assign fixed numbered
+   start marks.</li>
+<li>Start with <strong>L1 / left bumper (slow mode)</strong> selected. Confirm the drivetrain
+   responds in the expected directions with small stick movements.</li>
+<li>Test the intake and flywheel only when their mechanisms are clear. Check
+   that the aimer's detected ball type and alliance color are plausible.</li>
+<li>Use automated movement only after checking localization and the planned
+   route. Keep a driver ready to cancel it or use the emergency stop.</li>
+<li>At the end of the run, stop the OpMode and safely disable robot power using
+   the team's normal shutdown procedure.</li>
+</ol>
+<h2>Controller diagrams</h2>
+<p>The controller drawing shows button locations only. The table that follows is
+the single source for button assignments; the drive diagram shows how the
+three drive behaviors differ.</p>
+<figure class="diagram"><img alt="PlayStation-style controller layout" src="doc/media/controller.svg" /></p></figure>
+<h3>Drive behavior</h3>
+<figure class="diagram"><img alt="Direct-turn, point-heading, and position-hold behavior" src="doc/media/drive-controls.svg" /></p></figure>
+<h3>Field and navigation references</h3>
+<figure class="diagram"><img alt="BIOBUZZ coordinate map; no drive route is implied" src="doc/media/field-layout.svg" /></p></figure>
+<p>The field image is a visual reference, not a sensor map or a guarantee that an
+automated route is clear. Actual field setup, tape, robots, and game elements
+must be checked by the drive team.</p>
+<h2>Controller mapping</h2>
+<p>Unless stated otherwise, driving and mechanism controls use <strong>Gamepad 1</strong>.
+The global emergency-stop and reset gestures work on either gamepad. There is
+no separate Gamepad 2 mechanism-control layout in this OpMode.</p>
+<table>
+<thead>
+<tr>
+<th>Input</th>
+<th>PlayStation label</th>
+<th>Xbox label</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Left stick</td>
+<td>Left stick</td>
+<td>Left stick</td>
+<td>Translate the robot. Push up to drive forward.</td>
+</tr>
+<tr>
+<td>Right stick, default mode</td>
+<td>Right stick</td>
+<td>Right stick</td>
+<td>Turn left/right. The vertical axis is not used for direct turning.</td>
+</tr>
+<tr>
+<td>Right stick, R3 mode</td>
+<td>Right stick</td>
+<td>Right stick</td>
+<td>Point the robot toward the stick's field direction; see <a href="#heading-mode-r3">Heading mode</a>.</td>
+</tr>
+<tr>
+<td>Left stick click</td>
+<td>L3</td>
+<td>L3</td>
+<td>Toggle position-and-heading hold.</td>
+</tr>
+<tr>
+<td>Right stick click</td>
+<td>R3</td>
+<td>R3</td>
+<td>Toggle direct-turn / point-heading mode.</td>
+</tr>
+<tr>
+<td>Left bumper</td>
+<td>L1</td>
+<td>LB</td>
+<td>Select reduced-speed driving.</td>
+</tr>
+<tr>
+<td>Right bumper</td>
+<td>R1</td>
+<td>RB</td>
+<td>Select full-speed driving.</td>
+</tr>
+<tr>
+<td>Cross</td>
+<td>Cross</td>
+<td>A</td>
+<td>Start the launch sequence: align, aim, spin up, and feed up to four balls.</td>
+</tr>
+<tr>
+<td>Square</td>
+<td>Square</td>
+<td>X</td>
+<td>Toggle the intake.</td>
+</tr>
+<tr>
+<td>Triangle</td>
+<td>Triangle</td>
+<td>Y</td>
+<td>Run a short intake-reverse pulse.</td>
+</tr>
+<tr>
+<td>Circle</td>
+<td>Circle</td>
+<td>B</td>
+<td>Cancel the launch sequence or active drive assist; see <a href="#button-behavior-notes">Cancel behavior</a>.</td>
+</tr>
+<tr>
+<td>D-pad left</td>
+<td>Left</td>
+<td>Left</td>
+<td>Start the auto-park route.</td>
+</tr>
+<tr>
+<td>D-pad right</td>
+<td>Right</td>
+<td>Right</td>
+<td>Start the Garden approach route.</td>
+</tr>
+<tr>
+<td>D-pad up</td>
+<td>Up</td>
+<td>Up</td>
+<td>Pre-position at the nearest configured launch pose for the current HIVE state; does not launch.</td>
+</tr>
+<tr>
+<td>D-pad down</td>
+<td>Down</td>
+<td>Down</td>
+<td>Confirm/update the driver's HIVE-tip state. It does not touch the HIVE.</td>
+</tr>
+<tr>
+<td>Both triggers on the same gamepad</td>
+<td>L2 + R2</td>
+<td>LT + RT</td>
+<td>Global emergency stop when both are held past the configured threshold.</td>
+</tr>
+<tr>
+<td>Back / Share</td>
+<td>Share</td>
+<td>Back / View</td>
+<td>Hold to clear global and subsystem emergency-stop latches.</td>
+</tr>
+</tbody>
+</table>
+<h3>Button behavior notes</h3>
+<ul>
+<li><strong>L1 and R1 select speed; they do not need to be held.</strong> L1 selects the
+  reduced-speed setting and R1 selects full speed. Auto-drive applies its own
+  lower speed cap regardless of the selected manual speed. If either is
+  pressed during an auto task, it selects the manual speed that will be
+  restored after that task ends.</li>
+<li><strong>Circle / B cancels the active launch sequence first.</strong> If no sequence is
+  running, it cancels auto-drive, releases L3 position hold, or exits R3 heading
+  mode. It does not stop the intake or clear an E-stop.</li>
+<li><strong>Cross / A runs the launch sequence.</strong> The robot selects the nearest
+  configured launch pose for the current HIVE orientation, aims, spins up,
+  and feeds up to four balls. Circle / B, manual stick movement, a D-pad
+  action, R3/L3 mode changes, or an emergency stop cancels the sequence.</li>
+<li><strong>D-pad Up is only a positioning action.</strong> It drives to a launch pose but
+  does not aim, feed, or fire.</li>
+<li><strong>D-pad controls are actions, not team or position selectors.</strong> Alliance
+  and start position are chosen by selecting the appropriate OpMode before
+  pressing INIT/START.</li>
+<li>Button actions are edge-triggered: pressing and releasing is one action;
+  holding a button generally does not repeat it. For D-pad Down, press once
+  for each real, driver-coach-confirmed HIVE tip.</li>
+</ul>
+<h2>Driving modes</h2>
+<h3>Default mode: mecanum translation plus direct turning</h3>
+<p>The robot starts in the default mode.</p>
+<ul>
+<li>Left-stick up/down commands forward/backward motion; left-stick left/right
+  commands lateral motion.</li>
+<li>Right-stick left/right commands rotation. Right-stick up/down has no direct
+  turn function in this mode.</li>
+<li>This is <strong>robot-relative driving</strong>: pushing the left stick forward drives
+  toward the robot's front, wherever the robot is currently facing. Turning
+  the robot changes the direction that forward stick input moves it.</li>
+<li>The code applies a small stick deadzone and rescales input outside that
+  deadzone. Small accidental stick drift should not move the robot.</li>
+<li>L1 selects reduced manual speed; R1 selects full manual speed.</li>
+</ul>
+<h3>Heading mode (R3)</h3>
+<p>Press R3 to switch between the default direct-turn mode and heading mode. The
+mode remains selected until R3 is pressed again.</p>
+<ul>
+<li>Move the right stick away from center to choose a desired <strong>field heading</strong>.
+  The robot turns toward that direction using its heading controller.</li>
+<li>The left stick continues to translate the robot; R3 changes the right-stick
+  function, not the translation controls.</li>
+<li>Centering the right stick leaves the last heading target in place, so the
+  robot attempts to maintain that heading while the left stick drives.</li>
+<li>This mode requires valid odometry/heading data.</li>
+<li>A heading target is an angle, not a destination. The mode does not drive the
+  robot to a field coordinate.</li>
+</ul>
+<h3>Position-and-heading hold (L3)</h3>
+<p>Press L3 while stopped at the desired location to capture the current
+odometry position and heading. The robot then applies bounded correction
+based on the difference between the captured pose and its estimated current
+pose.</p>
+<ul>
+<li>The hold can resist some external displacement by driving back toward the
+  captured pose; it is <strong>not a basic fixed-output PID lock</strong>.</li>
+<li>The controller detects displacement through odometry. There is no force or
+  contact sensor, so it cannot identify who or what pushed the robot, and it
+  cannot guarantee that holding is safe against every obstruction.</li>
+<li>Press L3 again to disable hold. Manual stick input is ignored while hold is
+  active; a valid automated drive task disables hold when it starts.</li>
+<li>Do not use it to brace against another robot, a field structure, or a person.
+  It can command the wheels while correcting its estimated position.</li>
+<li>Test it on a clear field at low speed. Disable it immediately if the robot
+  moves unexpectedly or the odometry estimate is unreliable.</li>
+</ul>
+<h2>D-pad automation</h2>
+<p>These are low-speed, preconfigured drive tasks. They require a valid alliance,
+the expected odometry hardware, a useful pose estimate, and a field path that
+is clear. They are not substitutes for a driver watching the robot.</p>
+<table>
+<thead>
+<tr>
+<th>D-pad</th>
+<th>Task</th>
+<th>Current behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Left</td>
+<td>Auto-park</td>
+<td>Drives toward the configured alliance Loading Zone target. Reaching the target is not a guarantee of official scoring; confirm the whole robot/zone position at match end.</td>
+</tr>
+<tr>
+<td>Right</td>
+<td>Garden approach</td>
+<td>Drives toward a Garden staging pose. It does not collect, score, or place a game element.</td>
+</tr>
+<tr>
+<td>Up</td>
+<td>Nearest launch pose</td>
+<td>Drives to the nearest configured launch pose for the current HIVE state.</td>
+</tr>
+<tr>
+<td>Down</td>
+<td>HIVE state confirmation</td>
+<td>Toggles the software's HIVE orientation state after the drive coach confirms a legal tip. It does not sense a tip and does not command contact with the HIVE.</td>
+</tr>
+</tbody>
+</table>
+<h3>Auto-drive safety and cancellation</h3>
+<ul>
+<li>Auto tasks use hand-authored staging targets and a reduced speed cap. The
+  path/obstacle checks can reject a blocked or invalid segment; they do not
+  build a complete live field map or autonomously find a detour around every
+  obstacle.</li>
+<li>Keep watching the robot, the path, and other teams. An odometry error,
+  unexpected obstacle, or wrong alliance/start pose can make a planned route
+  unsafe.</li>
+<li>Moving the left stick cancels the active auto-drive so the driver can take
+  over. Other drive-mode changes, a new D-pad task, an emergency stop, or an
+  invalid navigation state can also stop/cancel the task. Circle / B cancels
+  the active auto-drive immediately.</li>
+<li>If an auto task stops early, read the Driver Station status/telemetry, check
+  the robot's real position and clearances, and do not repeatedly retry the
+  same failed route without correcting the cause.</li>
+</ul>
+<h3>Current staging targets</h3>
+<p>Coordinates below are robot-center poses, not field-element contact points.
+They are implementation targets from the project configuration and must be
+validated on the team's physical field.</p>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Blue target <code>(X, Y, heading)</code></th>
+<th>Red target <code>(X, Y, heading)</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Park</td>
+<td><code>(140.0, -110.0, 180°)</code></td>
+<td><code>(-140.0, 110.0, 0°)</code></td>
+</tr>
+<tr>
+<td>Garden approach</td>
+<td><code>(152.4, 152.4, 90°)</code></td>
+<td><code>(-152.4, -152.4, 270°)</code></td>
+</tr>
+</tbody>
+</table>
+<p>Coordinates are centimeters and degrees. See
+<a href="doc/field-reference.md"><code>field-reference.md</code></a> for the coordinate convention,
+field feature references, start poses, and simplified obstacle model.</p>
+<h2>Intake, aimer, and launch sequence</h2>
+<h3>Launch sequence (Cross / A)</h3>
+<ul>
+<li>Press Cross / A once to start the nonblocking launch sequence. For scoring,
+  it requires odometry and a valid pose for the selected alliance and current
+  HIVE orientation. It moves to the nearest configured pose, aims, spins up,
+  and feeds balls one at a time.</li>
+<li>A recognized opponent-colored large ball is not held for a scoring-speed
+  shot: the sequence sets the flywheel to the low opponent-eject target and
+  feeds it out from the current position. This starts at 20% of the small-ball
+  target speed; tune that value and the feed time on the secured robot. The
+  code times the ejection attempt but cannot confirm the ball physically left.</li>
+<li>Unknown color, sensor/flywheel faults, timeouts, or missing scoring poses
+  stop the sequence without feeding that ball. It processes at most four balls
+  per press, including opponent-eject attempts. Check the Driver Station's
+  <strong>Launch sequence</strong> status if it stops early.</li>
+<li>Circle / B cancels safely. Stick movement, a D-pad action, changing R3/L3
+  modes, and the global emergency stop also cancel it. The launch sequence
+  controls the drivetrain while active; do not approach the robot or launcher.</li>
+<li>D-pad Up only pre-positions the robot. It does not start the flywheel or feed
+  a ball.</li>
+<li>If the flywheel has latched an automatic subsystem stop, the first Cross / A
+  press clears that latch and does not launch. Inspect the fault before
+  pressing Cross / A again.</li>
+</ul>
+<h3>Intake (Square / X and Triangle / Y)</h3>
+<ul>
+<li>Press Square / X to toggle the intake on or off.</li>
+<li>Press Triangle / Y for a short reverse pulse to clear or reposition a game
+  element. If the intake was off, this action enables it before running the
+  reverse pulse.</li>
+<li>The intake controller monitors motor speed and can automatically try a
+  bounded reverse/super-speed recovery when it detects a jam. If recovery
+  fails or a configured hardware fault occurs, it can latch an intake
+  emergency stop.</li>
+<li>If the intake has latched a stop, the first Square / X press clears the
+  latch and leaves the intake off. Check for a jam or hardware issue before
+  using Square / X again.</li>
+</ul>
+<h3>Aimer and ball-color detection</h3>
+<p>The aimer uses its color sensor to classify incoming game elements:</p>
+<ul>
+<li>Recognized alliance-color large balls select the large-ball guide position.</li>
+<li>Yellow small balls select the small-ball guide position.</li>
+<li>An opponent-color large ball does not cause the Aimer itself to change
+  position. The launch sequence commands the wide guide opening and low-speed
+  ejection for a recognized opponent ball.</li>
+<li>If the reading is too dim, weak, or ambiguous, the sensor may report
+  <code>UNKNOWN</code>; the aimer then has no reliable new classification to act on.</li>
+</ul>
+<p>The launch sequence requires a known ball classification. Sensor readings can
+still be wrong or stale; the operator must verify the ball and follow the
+manual and team procedures.</p>
+<h2>Emergency stop and fault recovery</h2>
+<h3>Global emergency stop gesture</h3>
+<p>Hold <strong>both triggers on the same gamepad</strong> (L2 + R2, or LT + RT). Both trigger
+values must exceed the configured 85% threshold for at least 150 ms. Either
+Gamepad 1 or Gamepad 2 can trigger it.</p>
+<p>The global E-stop latches. While latched, ordinary driving and mechanism
+commands are blocked and the drivetrain, intake, and flywheel motors covered
+by this TeleOp are commanded off. It is not a substitute for disconnecting
+robot power, and it should not be assumed to disable every servo or external
+device. Use the team's physical power-disconnect procedure if the robot is
+unsafe.</p>
+<h3>Clearing a stop</h3>
+<p>Hold <strong>Back / Share</strong> on either gamepad for at least 500 ms. This clears the
+global latch and subsystem E-stop latches. Normal control resumes as soon as
+the global latch clears. Keep the sticks centered and buttons released while
+resetting; any held manual input can command the robot immediately afterward.</p>
+<p>Some subsystem buttons have a cautious first-press behavior:</p>
+<ul>
+<li>If the flywheel E-stop is latched, the first Cross / A press clears it but
+  does not start the launch sequence.</li>
+<li>If the intake E-stop is latched, the first Square / X press clears it but
+  leaves the intake off.</li>
+<li>Inspect the mechanism and the reported reason before commanding it again.</li>
+</ul>
+<p>Starting a new OpMode initializes the software's stop/fault state. This is
+not a repair: find and correct the cause before restarting or enabling the
+robot.</p>
+<h3>Controller rumble alerts</h3>
+<p>Both gamepads give <strong>three rumble blips</strong> when a new motor warning/error or
+global/subsystem E-stop is reported. A short, softer pulse on both controllers
+means L3 position hold is ignoring stick movement. That lock pulse happens
+once while input remains blocked; release the sticks before another pulse can
+occur. Fault alerts take priority over a lock pulse.</p>
+<p>Rumble is an attention cue, not a diagnosis or a safety cutoff. Read the
+Driver Station alert and follow the stop procedure above. Controller hardware
+or connection settings may not support vibration.</p>
+<h3>Reading the Driver Station status</h3>
+<p>The OpMode's telemetry panel is intended to make the current robot state and
+faults visible:</p>
+<ul>
+<li>A <strong>GLOBAL E-STOP</strong> or <strong>AUTO E-STOP</strong> banner names the active stop and its
+  reason. Do not clear it until the robot and mechanism are safe and the cause
+  is understood.</li>
+<li><strong>MOTOR ALERTS</strong> lists tracked motor warnings/errors. <code>ALL OK</code> means no
+  tracked motor error is active; it does not certify every sensor or
+  mechanism.</li>
+<li>The drivetrain line shows the selected speed, estimated <code>X/Y/heading</code>, and
+  wheel powers. Odometry pod tick counts are diagnostic values, not a
+  guarantee that the pose is correct.</li>
+<li>The flywheel line shows <code>ON</code>, <code>OFF</code>, or <code>E-STOP</code>, current and target speed,
+  motor power, and any <code>[SAT]</code> (controller saturation) or <code>[SPD]</code> (speed
+  error) flag.</li>
+<li>The intake line shows <code>ON</code>, <code>OFF</code>, or <code>E-STOP</code>, its state and velocity, and
+  a recovery-stage indicator when automatic jam recovery is in progress.</li>
+<li>The aimer line reports the detected ball type and servo position. <code>UNKNOWN</code>
+  means the color sensor did not classify the object reliably.</li>
+<li>The OpMode info line includes the active task, auto-drive readiness,
+  right-stick mode, position-hold state, and HIVE-state confirmation.</li>
+<li>Battery voltage and OpMode runtime are displayed near the top. Treat a
+  warning, unexpected reading, or stale/implausible pose as a reason to stop
+  and inspect rather than continuing an automated task.</li>
+</ul>
+<h3>Automatic fault handling</h3>
+<p>Fault detection is intended to stop or recover from certain detectable
+problems, not to repair broken hardware.</p>
+<table>
+<thead>
+<tr>
+<th>Subsystem</th>
+<th>Automatic response</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Drivetrain</td>
+<td>Monitors motor/encoder conditions; the current configuration latches a drivetrain stop for sustained overcurrent, while automatic stall E-stop is disabled. An automatic drive task can also stop when navigation data or an obstacle/path check is invalid.</td>
+</tr>
+<tr>
+<td>Flywheel</td>
+<td>Monitors speed/encoder behavior. Configured stall, encoder, overcurrent, or overspeed faults stop and latch the subsystem. Speed-error and PID-saturation flags are reported in telemetry.</td>
+</tr>
+<tr>
+<td>Intake</td>
+<td>Detects speed/stall behavior, tries bounded recovery, and can latch a stop on failed recovery or configured encoder/overcurrent faults.</td>
+</tr>
+<tr>
+<td>Aimer</td>
+<td>Reports sensor classification and position telemetry; it is not a safety stop or a ball-launch interlock.</td>
+</tr>
+</tbody>
+</table>
+<p>When a stop or warning appears:</p>
+<ol>
+<li>Stop the robot and make the area around the mechanism safe.</li>
+<li>Read the Driver Station error/status message and note which subsystem and
+   fault were reported.</li>
+<li>Inspect for a jam, obstruction, loose connection, damaged mechanism, or
+   incorrect sensor/encoder reading. Do not keep clearing and retrying an
+   unexplained fault.</li>
+<li>Clear a latch only after the cause has been addressed. If it returns, stop
+   testing and have a team member inspect the hardware/code.</li>
+</ol>
+<h2>Odometry, alliance, and starting position</h2>
+<h3>Alliance and start OpModes</h3>
+<p>Choose the competition launcher that matches both alliance and physical start
+position. The current competition entries are:</p>
+<table>
+<thead>
+<tr>
+<th>Driver Station name</th>
+<th>Configuration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>TeleOp - Blue Start Pos 1</code></td>
+<td>Blue, position 1</td>
+</tr>
+<tr>
+<td><code>TeleOp - Blue Start Pos 2</code></td>
+<td>Blue, position 2</td>
+</tr>
+<tr>
+<td><code>TeleOp - Blue Start Pos 3</code></td>
+<td>Blue, position 3</td>
+</tr>
+<tr>
+<td><code>TeleOp - Blue Start Pos Unk</code></td>
+<td>Blue, configured unknown-position fallback</td>
+</tr>
+<tr>
+<td><code>TeleOp - Red Start Pos 1</code></td>
+<td>Red, position 1</td>
+</tr>
+<tr>
+<td><code>TeleOp - Red Start Pos 2</code></td>
+<td>Red, position 2</td>
+</tr>
+<tr>
+<td><code>TeleOp - Red Start Pos 3</code></td>
+<td>Red, position 3</td>
+</tr>
+<tr>
+<td><code>TeleOp - Red Start Pos Unk</code></td>
+<td>Red, configured unknown-position fallback</td>
+</tr>
+</tbody>
+</table>
+<p><code>Driver Controlled</code> is the generic OpMode and defaults to Blue; it does not
+choose among the alliance-specific start poses. Do not use it for competition
+unless its alliance and initial odometry pose have been deliberately set.
+<code>Testing</code> is not a competition driver OpMode.</p>
+<p>The launcher sets the alliance color used by the aimer and assigns the matching
+start-pose estimate. It does <strong>not</strong> check where the robot was physically
+placed. Verify the starting position and heading yourself.</p>
+<h3>Odometry coordinate convention</h3>
+<ul>
+<li>Units are centimeters and degrees.</li>
+<li><code>(0, 0)</code> is the field center.</li>
+<li><code>+X</code> points toward the Blue wall; <code>+Y</code> points toward the far wall.</li>
+<li><code>0°</code> points along <code>+X</code>; <code>90°</code> points along <code>+Y</code>; <code>180°</code> points along <code>-X</code>;
+  <code>270°</code> points along <code>-Y</code>. Positive heading is counter-clockwise.</li>
+<li>A pose describes the center of the chassis, not a wheel, bumper, or game
+  element.</li>
+<li>The field is 365.76 cm (12 ft) square, with walls at <code>X = ±182.88 cm</code> and
+  <code>Y = ±182.88 cm</code>.</li>
+</ul>
+<p>The launcher initializes an <strong>estimate</strong> from the configured start pose.
+Odometry tracks movement from sensors; it is not field vision and does not
+automatically correct an incorrect starting placement. Wheel slip, collisions,
+encoder faults, or incorrect calibration can make the estimate drift.</p>
+<p>Circle / B is no longer an odometry reset. No pose-reset control is exposed in
+normal TeleOp, to prevent accidental loss of localization. Use a deliberate
+team-approved localization procedure if the pose estimate must be corrected.</p>
+<h3>Configured start poses</h3>
+<p>The manual does not define three numbered robot start spots: G304 requires
+the ROBOT to be fully on its own ALLIANCE side, touching a FIELD perimeter
+wall, and outside the LOADING ZONE, among other setup requirements. Figure
+11-1 shows examples of legal locations. These three team-selected presets use
+different legal wall locations; they are not official numbered marks or
+auto-park targets.</p>
+<figure class="diagram"><img alt="Field overview and detailed Blue and Red TeleOp starting poses" src="doc/media/start-positions.svg" /></p></figure>
+<table>
+<thead>
+<tr>
+<th>Position</th>
+<th>Blue <code>(X, Y, heading)</code></th>
+<th>Red <code>(X, Y, heading)</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>(161.88, 121.92, 180°)</code></td>
+<td><code>(-161.88, -121.92, 0°)</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>(161.88, 0, 180°)</code></td>
+<td><code>(-161.88, 0, 0°)</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>(90.0, 161.88, 270°)</code></td>
+<td><code>(-90.0, -161.88, 90°)</code></td>
+</tr>
+<tr>
+<td>Unknown fallback</td>
+<td>Same as position 2</td>
+<td>Same as position 2</td>
+</tr>
+</tbody>
+</table>
+<p>Position 1 and 2 touch the alliance wall; Position 3 touches the far wall for
+Blue and the audience wall for Red. The loading-zone shading and distinct
+locations are plotted in the field diagram. Confirm the event's tape and
+physical robot footprint before using any preset. The source of truth is
+<a href="TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/RobotConstants.java"><code>RobotConstants.java</code></a>.</p>
+<h2>BIOBUZZ field reference</h2>
+<p>The notes here were checked against the official
+<a href="https://ftc-resources.firstinspires.org/ftc/game">BIOBUZZ Competition Manual</a>,
+Version TU15, updated December 24, 2026. Re-check the current season manual
+and event setup before competition.</p>
+<h3>Game and field at a glance</h3>
+<ul>
+<li>The field is a 12 ft by 12 ft square, divided into Blue and Red alliance
+  areas, HIVE structures, FLOWERS, GARDENS, and LOADING ZONES.</li>
+<li>The match has an autonomous period, a short transition period, and a
+  teleoperated period. The current manual specifies 30 seconds autonomous,
+  8 seconds transition, and 2 minutes teleoperated.</li>
+<li>Scoring elements include POLLEN and NECTAR. The game involves collecting
+  and launching elements, interacting with the FLOWERS/GARDENS, and scoring
+  into the HIVE. Confirm exact scoring rules and deadlines in the event manual.</li>
+<li>A PARK requires at least part of the ROBOT in its alliance LOADING ZONE at
+  the relevant end-of-period scoring time. The manual awards PARK points in
+  both autonomous and teleoperated scoring; a software target is not proof
+  that the scoring condition has been met.</li>
+<li>A GARDEN is a tape-defined zone (approximately 23 in by 2 in in the manual),
+  not a solid obstacle.</li>
+<li>The HIVE has upward- and downward-facing CELLS. Under G417, the robot may
+  not manipulate the HIVE; a HIVE TIP must be caused by launching a scoring
+  element into an upward-facing CELL. D-pad Down is only a human-confirmed
+  software state update after a legal tip.</li>
+</ul>
+<h3>Field features used by the code</h3>
+<p>The following are coordinate references from the project field model. They
+are approximate feature centers, not robot driving targets.</p>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Approximate center <code>(X, Y)</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Field center / HIVE frame</td>
+<td><code>(0, 0)</code></td>
+</tr>
+<tr>
+<td>Blue HIVE CELL</td>
+<td><code>(32.41, -23.88)</code> cm</td>
+</tr>
+<tr>
+<td>Red HIVE CELL</td>
+<td><code>(-32.41, 23.88)</code> cm</td>
+</tr>
+<tr>
+<td>Blue side-wall FLOWER</td>
+<td><code>(182.88, -58.93)</code> cm</td>
+</tr>
+<tr>
+<td>Red side-wall FLOWER</td>
+<td><code>(-182.88, 58.93)</code> cm</td>
+</tr>
+<tr>
+<td>Audience-wall FLOWER</td>
+<td><code>(58.93, -182.88)</code> cm</td>
+</tr>
+<tr>
+<td>Far-wall FLOWER</td>
+<td><code>(-58.93, 182.88)</code> cm</td>
+</tr>
+<tr>
+<td>Blue GARDEN reference</td>
+<td><code>(152.4, 182.88)</code> cm</td>
+</tr>
+<tr>
+<td>Red GARDEN reference</td>
+<td><code>(-152.4, -182.88)</code> cm</td>
+</tr>
+</tbody>
+</table>
+<p>The field diagram shows the HIVE's paired frame supports and both HIVE
+locations. Auto-drive checks the two support bases as separate long capsule
+obstacles rather than blocking a large circle around the whole HIVE. The
+capsules approximate the support footprints from the frame's overall
+dimensions; collision checks add the robot's circumscribed footprint and a
+clearance margin. FLOWERS are checked as circles. This is a 2D approximation:
+it does not model the HIVE crossbar or the robot's mechanisms, and an
+obstructed path stops and reports a fault rather than rerouting. Verify
+clearance on the actual field before using auto-drive.</p>
+<p>For the full project coordinate notes, staging poses, and obstacle
+approximations, see <a href="doc/field-reference.md"><code>field-reference.md</code></a>.</p>
+<h2>Configuration: eight launch poses</h2>
+<p>There are <strong>eight robot launch poses total</strong>: four for Blue and four for Red.
+Enter measured values in
+<a href="TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/RobotConstants.java"><code>RobotConstants.java</code></a>,
+in the <code>BLUE_LAUNCH_POSITIONS</code> and <code>RED_LAUNCH_POSITIONS</code> arrays.</p>
+<p>Each entry is:</p>
+<pre><code class="language-java">{ xCm, yCm, headingDegrees }
+</code></pre>
+<p>Use the coordinate convention from
+<a href="#odometry-alliance-and-starting-position">Odometry, alliance, and starting position</a>.
+Measure the robot's <strong>chassis center and heading</strong> at the actual desired
+launch spot. Do not guess or copy the example feature-center coordinates:
+the official game manual does not define robot-specific launch positions.</p>
+<p>The array order is significant:</p>
+<pre><code class="language-text">Index 0: initial HIVE orientation, launch option 1
+Index 1: initial HIVE orientation, launch option 2
+Index 2: after one confirmed HIVE tip, launch option 1
+Index 3: after one confirmed HIVE tip, launch option 2
+</code></pre>
+<p>Blue and Red require separately measured alliance poses. Until all desired
+entries are valid finite coordinates, the corresponding D-pad Up selection
+may be unavailable. Invalid/unconfigured entries are skipped; if neither pose
+for the current HIVE state is usable, the robot reports the issue instead of
+starting the drive.</p>
+<p>When D-pad Up is pressed, the code chooses the nearer configured pose in the
+active pair based on estimated position. Invalid entries are skipped; if only
+one pose in the pair is configured, that one is used. Heading is not used to
+decide which pose is nearer; the heading is used as the pose target after
+selection. Configure both entries in each pair to make the two-option
+selection useful, and all four per alliance to support both HIVE states.</p>
+<p>D-pad Down flips the software's HIVE-state flag between the two pairs. The
+program does <strong>not</strong> observe or infer a HIVE tip. The drive coach must confirm
+that a legal tip occurred, then press Down once. If the HIVE tips again, press
+Down once again to switch back to the other pair. A wrong confirmation makes
+D-pad Up choose from the wrong pair.</p>
+<p>After editing the arrays, compile/deploy and test each pose at low speed with
+the robot attended. Check alliance mirroring, heading direction, stop
+clearance, and that the robot does not intersect the HIVE, walls, or other
+robots. Update the values whenever the chassis, odometry configuration, or
+field setup changes.</p>
+<h2>Practice and commissioning</h2>
+<p>Before using auto-drive, heading mode, or position hold in a match:</p>
+<ul>
+<li>Test in an empty practice area, beginning from each feature's intended
+  starting region with the correct alliance and a plausible odometry pose.</li>
+<li>Use reduced speed and keep a driver ready to cancel the assist or use the
+  E-stop. Verify the robot's full footprint and mechanism clearance.</li>
+<li>Test position hold without pushing the robot or bracing it against a person,
+  field structure, or another robot. Confirm B cancels the active assist.</li>
+<li>Configure and verify the launch poses on the actual field before using
+  D-pad Up. Stop if motion and telemetry disagree; do not retry an unexplained
+  blocked or failed path.</li>
+</ul>
+<h2>Further reading</h2>
+<ul>
+<li><a href="doc/field-reference.md"><code>field-reference.md</code></a> records field coordinates
+  and manual-specific notes.</li>
+<li><a href="doc/software-guide.md"><code>software-guide.md</code></a> describes the robot software
+  and subsystems. Source links are included next to the relevant settings and
+  controls above.</li>
+</ul></body></html>

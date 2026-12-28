@@ -233,8 +233,9 @@ Use the existing non-blocking wait helper for timed autonomous intervals.
   output with the shared PID controller, and reports faults. The target and
   PIDF gains are in `RobotConstants` unless adjusted by the live tuner.
 - **Aimer:** reads RGB, converts it to HSV, classifies configured colors, and
-  optionally selects a servo target. This is a guide-position feature, not a
-  complete game-piece rejection or shooting interlock.
+  optionally selects a servo target. `BallLaunchSequence` handles a recognized
+  opponent-colored large ball with a configurable low-speed ejection; color
+  sensing is not proof that the ball was physically expelled.
 
 ### Intake state machine
 
@@ -380,10 +381,13 @@ calibration limits.
 
 Cross/A starts `BallLaunchSequence`, which moves to the nearest configured
 pose for the current alliance and HIVE orientation, aims, spins up, and feeds
-up to four balls. D-pad Up only pre-positions and does not fire. The sequence
-requires odometry and measured launch poses; Cross/A clears a latched flywheel
-fault on its first press without launching. Circle/B, manual stick movement,
-D-pad actions, R3/L3 changes, or an E-stop cancel the active sequence.
+up to four balls. A recognized opponent ball uses a low-speed timed ejection
+instead of a scoring shot, without moving to a launch pose. This ejection
+speed/time must be tuned on the secured robot and is not sensor-confirmed.
+D-pad Up only pre-positions and does not fire. Scoring shots require odometry
+and measured launch poses; Cross/A clears a latched flywheel fault on its first
+press without launching. Circle/B, manual stick movement, D-pad actions,
+R3/L3 changes, or an E-stop cancel the active sequence.
 Launch-pose coordinates are deliberately left unconfigured until measured
 for the physical robot. The game manual specifies scoring zones and rules, not
 safe robot-specific shooter poses.

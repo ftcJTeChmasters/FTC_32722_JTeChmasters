@@ -439,13 +439,6 @@ public class DriverControlled extends LinearOpMode {
             monitor.setCurrentTask("Flywheel fault reset; launch not started");
             return;
         }
-        if (!autoDriveReady) {
-            String error = "Launch sequence requires working odometry/controllers";
-            monitor.setDriverStationExtra("Launch sequence", error);
-            reportAutoDriveUnavailable(error);
-            return;
-        }
-
         cancelAutoDrive("Launch sequence started");
         if (positionHoldActive || robot.driveTrain.isPositionHoldActive()) {
             robot.driveTrain.setPositionHoldEnabled(false);
@@ -460,7 +453,7 @@ public class DriverControlled extends LinearOpMode {
         }
         positionHoldInputBlockedLastLoop = false;
         monitor.setDriverStationExtra("Launch sequence", "Starting");
-        if (!launchSequence.start(hiveTipped)) {
+        if (!launchSequence.start(hiveTipped, autoDriveReady)) {
             monitor.setDriverStationExtra("Launch sequence", launchSequence.getErrorMessage());
         }
     }
@@ -483,7 +476,8 @@ public class DriverControlled extends LinearOpMode {
             case COMPLETE:
                 monitor.setDriverStationExtra(
                         "Launch sequence",
-                        "Complete: " + launchSequence.getShotsFired() + " shots"
+                        "Complete: " + launchSequence.getShotsFired() + " shots, "
+                                + launchSequence.getOpponentBallsRejected() + " opponent rejects"
                 );
                 monitor.setCurrentTask("Launch sequence complete");
                 break;
