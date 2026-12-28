@@ -1,163 +1,151 @@
-# BIOBUZZ Field Reference (2026-27)
+# BIOBUZZ Field and Robot Coordinates
 
-**All coordinates in centimeters. Origin (0,0) = Field center. +X = Blue wall, +Y = Far wall. Heading: 0° = +X (toward Blue), CCW positive.**
+## Official game reference
 
----
+These notes were checked against the official
+[BIOBUZZ Competition Manual](https://ftc-resources.firstinspires.org/ftc/game)
+(Version TU15, updated December 24, 2026), especially Figures 9-2, 9-3, and
+10-1, Figure 11-1, rule G304, rule G417, and the PARK scoring criteria.
+Figures 9-2 and 9-3 show the LOADING ZONES on opposite alliance walls, one
+tile row in from opposite ends of those walls. The Red zone is near the far
+wall; the Blue zone is near the audience wall. Figure 11-1 gives examples of
+legal starting locations, not three official numbered presets. Confirm the
+event's tape and physical robot dimensions before using any autonomous target.
 
-## Field Dimensions
+## Coordinate convention
 
-| Parameter | Value (inches) | Value (cm) |
-|-----------|----------------|------------|
-| Field width (Y-axis, inside walls) | 144" | 365.76 cm |
-| Field length (X-axis, inside walls) | 144" | 365.76 cm |
-| Half field (center to wall) | 72" | 182.88 cm |
-| Tile size | 24" × 24" | 60.96 cm × 60.96 cm |
-| Perimeter wall height | 11.7" | 29.72 cm |
-| Wall buffer (collision) | 6" | 15.24 cm |
+All code poses use centimeters and degrees. The origin `(0, 0)` is the field
+center; `+X` points to the Blue wall, `+Y` points to the far wall, and heading
+`0°` points along `+X`. Headings increase counter-clockwise: `90°` is `+Y`,
+`180°` is `-X`, and `270°` is `-Y`.
 
-**Tile Grid (6×6):**
-- Columns A–F run Red→Blue (+X direction)
-- Rows 1–6 run Far wall→Audience (+Y direction)
-- Center tiles: C3, C4, D3, D4 meet at origin
+Every robot pose `(x, y, heading)` identifies the **center of the chassis**,
+not a wheel, bumper, or game element. The robot is 42 cm long along its
+forward axis and 44 cm wide. The code uses these dimensions when checking
+field edges and obstacle clearance.
 
----
+The field is 365.76 cm square, with walls at `X = ±182.88 cm` and
+`Y = ±182.88 cm`.
 
-## Game Elements (from official field CAD: ftc-biobuzz-sim field-manifest.json)
+## Robot start poses
 
-### Hive Frame
-- **Footprint**: ~125 cm × 125 cm centered at origin
-- **Pivot height**: 111.63 cm (43.95")
-- **Pivot separation**: 64.8 cm (25.5") apart along X-axis
-  - Blue pivot: X = +32.41 cm, Y = 0
-  - Red pivot: X = -32.36 cm, Y = 0
+The manual does not define three numbered start coordinates. G304 requires a
+starting ROBOT to be fully on its own ALLIANCE side, touching a FIELD perimeter
+wall, and outside the LOADING ZONE, among other requirements. These
+team-selected presets use three different examples of legal wall placements.
+Positions 1 and 2 touch the alliance wall; Position 3 touches the far wall for
+Blue and audience wall for Red. Each chassis center is offset from its chosen
+wall by half its dimension perpendicular to that wall. Blue and Red poses are
+reflections through the field center; matching position numbers refer to the
+corresponding mirrored locations.
 
-| Cell | Position (inches) | Position (cm) | Heading | Notes |
-|------|-------------------|---------------|---------|-------|
-| **Blue hive cell** (audience side / -Y, blue nectar) | X=+12.76", Y=-9.4" | X=+32.41, Y=-23.88 | 0° | Scoring target for Blue alliance |
-| **Red hive cell** (far side / +Y, red nectar) | X=-12.74", Y=+9.4" | X=-32.36, Y=+23.88 | 180° | Scoring target for Red alliance |
+| Position | Blue `(X, Y, heading)` | Red `(X, Y, heading)` |
+| --- | --- | --- |
+| 1 | `(161.88, 121.92, 180°)` | `(-161.88, -121.92, 0°)` |
+| 2 | `(161.88, 0, 180°)` | `(-161.88, 0, 0°)` |
+| 3 | `(90, 161.88, 270°)` | `(-90, -161.88, 90°)` |
+| Unknown | Position 2 | Position 2 |
 
-### Flowers (4 total, at wall corners, ~4" inset from corners)
+Position numbers are team identifiers, not official manual labels. Measure
+the robot's actual center and heading before relying on an initialized
+odometry pose; setting a pose does not localize the robot.
 
-| Flower | Wall / Tile Boundary | Position (inches) | Position (cm) | Heading |
-|--------|---------------------|-------------------|---------------|---------|
-| **Red flower** | Red wall (Tile A3/A4 boundary) | X=-72", Y=+23.2" | X=-182.88, Y=+58.93 | 180° |
-| **Blue flower** | Blue wall (Tile F4/F3 boundary) | X=+72", Y=-23.2" | X=+182.88, Y=-58.93 | 0° |
-| **Far wall flower** | Far wall (Tile C1/D1 boundary) | X=-23.2", Y=+72" | X=-58.93, Y=+182.88 | 270° |
-| **Audience flower** | Audience wall (Tile C6/D6 boundary) | X=+23.2", Y=-72" | X=+58.93, Y=-182.88 | 90° |
+## Loading zones and auto-park targets
 
-### Loading Zones (11" deep × 24" wide, outside field perimeter)
+The official figures show the Red LOADING ZONE against the Red wall about one
+tile row below the far wall, and the Blue LOADING ZONE against the Blue wall
+about one tile row above the audience wall. Each is approximately 23 in. along
+the wall by 11 in. into the FIELD. In this coordinate convention, their
+approximate spans are:
 
-| Zone | Tile | X Range (in) | Center Y (in) | Center (cm) | Heading |
-|------|------|--------------|---------------|-------------|---------|
-| **Red loading zone** | A5 (row 5) | -72" to -83" | +36" | X=-196.85, Y=+91.44 | 180° |
-| **Blue loading zone** | F2 (row 2) | +72" to +83" | -36" | X=+196.85, Y=-91.44 | 0° |
+| Zone | X (inches) | Y (inches) |
+| --- | --- | --- |
+| Red | `-72` to `-61` | `+24` to `+48` |
+| Blue | `+61` to `+72` | `-48` to `-24` |
 
-### Gardens (23" × 2", at far wall corners)
+These are field-diagram estimates; follow the event's actual tape. The
+configured auto-park robot-center targets are Blue `(140, -110, 180°)` and Red
+`(-140, 110, 0°)` in centimeters/degrees. With the configured 42 × 44 cm
+chassis footprint, part of the robot reaches into its Loading Zone at the
+target. The target is not an official coordinate and reaching it does not
+guarantee scoring.
 
-| Garden | Tile | Position (inches) | Position (cm) | Heading |
-|--------|------|-------------------|---------------|---------|
-| **Red garden** | A1 | X=-60", Y=-72" | X=-152.4, Y=-182.88 | 270° |
-| **Blue garden** | F6 | X=+60", Y=+72" | X=+152.4, Y=+182.88 | 90° |
+## Field feature reference points
 
-### Pollen / Nectar Staging (from CAD)
+These are field-coordinate reference points, not robot driving targets. A
+GARDEN is a tape-defined zone (not a single physical object):
 
-**Red nectar (8 positions)**: Near Red loading zone (Tile A5 area) and alliance area
-**Blue nectar (8 positions)**: Near Blue loading zone (Tile F2 area) and alliance area
-**Pollen (40 positions)**: Distributed across flowers and field
+| Element | Center `(X, Y)` cm |
+| --- | --- |
+| Blue hive cell | `(32.41, -23.88)` |
+| Red hive cell | `(-32.41, 23.88)` |
+| Blue flower | `(182.88, -58.93)` |
+| Red flower | `(-182.88, 58.93)` |
+| Audience-wall flower | `(58.93, -182.88)` |
+| Far-wall flower | `(-58.93, 182.88)` |
+| Blue garden reference | `(152.4, 182.88)` |
+| Red garden reference | `(-152.4, -182.88)` |
+| Field center | `(0, 0)` |
 
----
+## Safe robot-center staging poses
 
-## Autonomous Start Positions (in loading zones)
+Waypoint poses are offset from the field element centers to keep the complete
+robot footprint and configured clearance outside the obstacle estimates.
+They are staging points, not scoring/contact poses.
 
-### Blue Alliance (Tile F2: Y = -48" to -24", X ≈ +77.5")
-| Position | X (in) | Y (in) | X (cm) | Y (cm) | Heading |
-|----------|--------|--------|--------|--------|---------|
-| **Pos 1** (left edge) | +77.5" | -48" | +196.85 | -121.92 | 0° |
-| **Pos 2** (center) | +77.5" | -36" | +196.85 | -91.44 | 0° |
-| **Pos 3** (right edge) | +77.5" | -24" | +196.85 | -60.96 | 0° |
-| **Unknown** | +77.5" | -36" | +196.85 | -91.44 | 0° |
+| Staging point | Blue/field pose `(X, Y, heading)` cm/degrees | Mirrored pose |
+| --- | --- | --- |
+| Blue/Red hive | `(90.2, -66.4, 143.6°)` | `(-90.2, 66.4, 323.6°)` |
+| Blue/Red flower | `(122.88, -58.93, 0°)` | `(-122.88, 58.93, 180°)` |
+| Blue/Red garden | `(152.4, 152.4, 90°)` | `(-152.4, -152.4, 270°)` |
+| Audience-wall flower | `(58.93, -122.88, 270°)` | — |
+| Far-wall flower | `(-58.93, 122.88, 90°)` | — |
 
-### Red Alliance (Tile A5: Y = +24" to +48", X ≈ -77.5")
-| Position | X (in) | Y (in) | X (cm) | Y (cm) | Heading |
-|----------|--------|--------|--------|--------|---------|
-| **Pos 1** (left edge) | -77.5" | +24" | -196.85 | +60.96 | 180° |
-| **Pos 2** (center) | -77.5" | +36" | -196.85 | +91.44 | 180° |
-| **Pos 3** (right edge) | -77.5" | +48" | -196.85 | +121.92 | 180° |
-| **Unknown** | -77.5" | +36" | -196.85 | +91.44 | 180° |
+The garden staging poses are `(152.4, 152.4, 90°)` for Blue and its mirror for
+Red. Auto-park targets are robot-center targets near the Loading Zone, not
+start poses or coordinates published by the manual.
 
----
+The auto-drive routines stop and report a failed waypoint, obstruction, or
+odometry fault. The Garden and park paths are approximate and must be tested
+at low speed on the team's physical field before competition use.
 
-## Key Waypoints (for AutoLauncher / DriveTrain)
+The manual defines each GARDEN as a tape-marked scoring zone approximately
+23 in. by 2 in.; it is not a solid field obstacle. Section 9.6 and Figures
+9-7/9-8 describe the central HIVE frame as two triangular side supports joined
+by a crossbar, with an overall width of 49.46 in. (125.65 cm) and a base depth
+of 38.95 in. (98.95 cm). The field diagrams show its paired supports as left/right bars, not a square.
+The path checker models those bases as two long capsules, positioned within
+the manual's overall frame width and base depth. Each capsule uses a 10.16 cm
+diameter approximation; collision checks expand it by the robot's
+circumscribed radius and the configured clearance. This leaves the gap between
+the supports available when the robot footprint fits. The capsule geometry is
+an approximation of the supports, not a model of their full 3D shape or the
+crossbar. FLOWERS are also physical obstacles in the path checker's simplified
+model.
+G417 prohibits ROBOTS from manipulating the HIVE; a HIVE TIP must result from
+launching scoring elements into an upward-facing CELL. D-pad Down is therefore
+only a driver-coach-confirmed state update, never a command to contact the
+HIVE.
 
-```java
-// Field center
-FIELD_CENTER = {0, 0, 0}
+The manual does not specify robot-specific shooting poses. The four launch
+poses per alliance remain unconfigured in `RobotConstants.java`: two for the
+initial HIVE orientation and two for the orientation after a confirmed tip.
+Measure and enter those poses on the actual field before using D-pad Up.
 
-// Hive cells (scoring)
-BLUE_HIVE_CELL = {+32.41, -23.88, 0}      // cm (audience side / -Y)
-RED_HIVE_CELL  = {-32.36, +23.88, 180}     // cm (far side / +Y)
+## Obstacle estimates
 
-// Flowers (at wall corners)
-BLUE_FLOWER       = {+182.88, -58.93, 0}    // cm
-RED_FLOWER        = {-182.88, +58.93, 180}  // cm
-FAR_WALL_FLOWER   = {-58.93,  +182.88, 270} // cm
-AUDIENCE_FLOWER   = {+58.93,  -182.88, 90}  // cm
+The path checker checks the two HIVE support capsules and uses circular
+approximations for the FLOWERS:
 
-// Gardens
-BLUE_GARDEN = {+152.4, +182.88, 90}   // cm (Tile F6)
-RED_GARDEN  = {-152.4, -182.88, 270}  // cm (Tile A1)
+| Obstacle | Modeled geometry |
+| --- | --- |
+| HIVE support bases | Two capsules at `X = ±57.73 cm`, from `Y = -44.39` to `+44.39 cm`, each with a 5.08 cm radius |
+| Each FLOWER | Circle at its center above, radius 15.24 cm |
 
-// Loading zones (centers)
-BLUE_LOADING_ZONE = {+196.85, -91.44, 0}   // cm (Tile F2)
-RED_LOADING_ZONE  = {-196.85, +91.44, 180} // cm (Tile A5)
-```
-
----
-
-## Obstacle Definitions (for path planning)
-
-| Obstacle | Center (cm) | Radius (cm) |
-|----------|-------------|-------------|
-| Hive frame | (0, 0) | ~65 |
-| Blue garden | (+152.4, +182.88) | 12" (30.48) |
-| Red garden | (-152.4, -182.88) | 12" (30.48) |
-| Blue flower | (+182.88, -58.93) | 6" (15.24) |
-| Red flower | (-182.88, +58.93) | 6" (15.24) |
-| Far wall flower | (-58.93, +182.88) | 6" (15.24) |
-| Audience flower | (+58.93, -182.88) | 6" (15.24) |
-
-**Robot collision bounds**: 18" square → half-width = 9" = 22.86 cm (+ clearance)
-
----
-
-## Sample AutoLauncher Waypoint Sequence
-
-### Blue Alliance (stays on X > 0 side, cannot cross center line)
-1. **Start** → Tile F2 (Blue loading zone)
-2. **Blue hive cell** → Score blue nectar (+32.41, -23.88) [audience side]
-3. **Field center** → (0, 0)
-4. **Blue flower** → Score pollen (+182.88, -58.93)
-
-### Red Alliance (stays on X < 0 side, cannot cross center line)
-1. **Start** → Tile A5 (Red loading zone)
-2. **Red hive cell** → Score red nectar (-32.36, +23.88) [far side]
-3. **Field center** → (0, 0)
-4. **Red flower** → Score pollen (-182.88, +58.93)
-
----
-
-## Robot Configuration
-
-- **Footprint**: 18" × 18" square (45.72 cm × 45.72 cm)
-- **Collision half-width**: 9" = 22.86 cm
-- **Max height**: No limit (R104)
-- **Starting configuration**: 18" cube (R102)
-
----
-
-## References
-
-- [FTC 2026-27 Event Field Setup Guide](https://ftc-resources.firstinspires.org/ftc/archive/2027/field/eventfieldguide)
-- [BIOBUZZ Field CAD (ftc-biobuzz-sim)](https://github.com/caryden/ftc-biobuzz-sim/blob/main/cad/field-manifest.json)
-- [BIOBUZZ Scorer](https://biobuzz-ten.vercel.app/field/)
-- `RobotConstants.java` — Authoritative source for all coordinates in code
+Collision checks add the robot's 30.41 cm circumscribed radius and an additional
+10.16 cm margin. A detected obstruction stops auto-drive and reports failure;
+the current controller does not plan a detour. The approximations do not
+guarantee clearance; check the actual field layout and robot mechanism
+envelope.
+`RobotConstants.java` is the source of truth for code coordinates and
+dimensions.

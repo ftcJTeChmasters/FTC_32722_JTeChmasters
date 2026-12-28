@@ -30,7 +30,6 @@ public class RobotHardware {
     public DriveTrain driveTrain;
     public FlyWheel flyWheel;
     public Intake intake;
-    public BallLaunchSequence launchSequence;
 
     public RobotHardware(LinearOpMode opMode) {
         this.opMode = opMode;
@@ -42,7 +41,6 @@ public class RobotHardware {
         driveTrain = new DriveTrain(opMode.hardwareMap);
         flyWheel = new FlyWheel(opMode.hardwareMap);
         intake = new Intake(opMode.hardwareMap);
-        launchSequence = new BallLaunchSequence(aimer, ballFeeder, driveTrain, flyWheel);
 
         TelemetryServer.getInstance().start(TELEMETRY_SERVER_PORT);
         TelemetryServer.getInstance().setOpModeName(opMode.getClass().getSimpleName());

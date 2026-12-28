@@ -38,8 +38,7 @@ import com.qualcomm.robotcore.util.Range;
 
 
 /*
- * This OpMode demonstrates a POV Drive system, with commented-out code for a Tank Drive system,
- * for a two wheeled robot using two REV SPARKminis.
+ * This OpMode demonstrates a POV drive system for a two-wheeled robot using two REV SPARKminis.
  * To use this example, connect two REV SPARKminis into servo ports on the Control Hub. On the
  * robot configuration, use the drop down list under 'Servos' to select 'REV SPARKmini Controller'
  * and name them 'left_drive' and 'right_drive'.
@@ -83,20 +82,10 @@ public class ConceptRevSPARKMini extends LinearOpMode {
             double leftPower;
             double rightPower;
 
-            // Choose to drive using either Tank Mode, or POV Mode
-            // Comment out the method that's not used.  The default below is POV.
-
-            // POV Mode uses left stick to go forward, and right stick to turn.
-            // - This uses basic math to combine motions and is easier to drive straight.
             double drive = -gamepad1.left_stick_y;
             double turn  =  gamepad1.right_stick_x;
             leftPower    = Range.clip(drive + turn, -1.0, 1.0) ;
             rightPower   = Range.clip(drive - turn, -1.0, 1.0) ;
-
-            // Tank Mode uses one stick to control each wheel.
-            // - This requires no math, but it is hard to drive forward slowly and keep straight.
-            // leftPower  = -gamepad1.left_stick_y ;
-            // rightPower = -gamepad1.right_stick_y ;
 
             // Send calculated power to wheels
             leftDrive.setPower(leftPower);

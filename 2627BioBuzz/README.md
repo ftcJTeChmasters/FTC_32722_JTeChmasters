@@ -342,7 +342,7 @@ voltage was not updated on driver station if OpMode did not send any telemetry.
   * Adds Blocks samples SensorHubIMUOrthogonal (replaces SensorIMU) and SensorHubIMUNonOrthogonal.
 * Updates EasyOpenCV, AprilTag, OpenCV, and `libjpeg-turbo` versions
 * Adds Blocks for max and min that take two numbers.
-* Adds Blocks OpModes ConceptRevSPARKMini, RobotAutoDriveByEncoder, RobotAutoDriveByGyro, RobotAutoDriveByTime, RobotAutoDriveToAprilTagOmni, and RobotAutoDriveToAprilTagTank.
+* Adds Blocks OpModes ConceptRevSPARKMini, RobotAutoDriveByEncoder, RobotAutoDriveByGyro, RobotAutoDriveByTime, and RobotAutoDriveToAprilTagOmni.
 * Two OpModes with the same name now automatically get renamed with the name followed by a "-" and the class name allowing them to both be on the device.
 * Shows the name of the active configuration on the Manage page of the Robot Controller Console
 * Updated AprilTag Library for INTO THE DEEP. Notably, `getCurrentGameTagLibrary()` now returns INTO THE DEEP tags.
@@ -519,7 +519,7 @@ voltage was not updated on driver station if OpMode did not send any telemetry.
   * Addresses that are assigned to other hubs connected to the same USB connection or Control Hub are no longer able to be selected.
 * Increases maximum size of Blocks inline comments to 100 characters
 * Saves position of open Blocks comment balloons
-* Adds new AprilTag Driving samples:  RobotDriveToAprilTagTank & RobotDriveToAprilTagOmni
+* Adds new AprilTag Driving samples:  RobotDriveToAprilTagOmni
 * Adds Sample to illustrate optimizing camera exposure for AprilTags: ConceptAprilTagOptimizeExposure
 
 ### Bug Fixes

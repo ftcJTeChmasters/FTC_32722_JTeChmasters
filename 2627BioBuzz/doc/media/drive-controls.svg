@@ -1,92 +1,99 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 700" role="img" aria-labelledby="title description">
-  <title id="title">Driver stick directions for tank and mecanum modes</title>
-  <desc id="description">Two panels show the default tank drive mapping and the alternate mecanum mapping. Tank uses the vertical axis of each stick for one drive side. Mecanum uses the left stick for forward, reverse, and strafe, and right stick horizontal movement for turning.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 820" role="img" aria-labelledby="title description">
+  <title id="title">BioBuzz driver stick modes</title>
+  <desc id="description">Comparison of default mecanum driving, R3 point-to-heading mode, and L3 position-and-heading hold.</desc>
   <defs>
-    <linearGradient id="background" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#111b31"/>
-      <stop offset="1" stop-color="#0b1222"/>
-    </linearGradient>
-    <marker id="arrow-blue" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
-      <path d="M0,0 L10,5 L0,10 Z" fill="#60a5fa"/>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M0 0 L12 6 L0 12 Z" fill="#175b78"/>
     </marker>
-    <marker id="arrow-green" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
-      <path d="M0,0 L10,5 L0,10 Z" fill="#34d399"/>
-    </marker>
-    <marker id="arrow-orange" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
-      <path d="M0,0 L10,5 L0,10 Z" fill="#fb923c"/>
+    <marker id="arrowDark" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M0 0 L12 6 L0 12 Z" fill="#344454"/>
     </marker>
     <style>
-      text { font-family: "Segoe UI", Arial, sans-serif; fill: #e5edf8; }
-      .title { font-size: 26px; font-weight: 700; }
-      .panel-title { font-size: 20px; font-weight: 700; }
-      .label { font-size: 16px; }
-      .small { font-size: 13px; fill: #a9b9d1; }
-      .panel { fill: #15223a; stroke: #344563; stroke-width: 2; }
-      .stick-base { fill: #0a1221; stroke: #64748b; stroke-width: 3; }
-      .stick-knob { fill: #263b5d; stroke: #93c5fd; stroke-width: 3; }
-      .robot { fill: #1d2d49; stroke: #a8bbd5; stroke-width: 2; }
+      text { font-family: Arial, Helvetica, sans-serif; fill: #17212b; }
+      .title { font-size: 32px; font-weight: 700; }
+      .subtitle { font-size: 18px; fill: #4b5a68; }
+      .head { font-size: 22px; font-weight: 700; fill: #12475a; }
+      .label { font-size: 19px; font-weight: 700; }
+      .small { font-size: 17px; fill: #344454; }
+      .tiny { font-size: 15px; fill: #485663; }
+      .panel { fill: #f7f9fa; stroke: #bcc7cf; stroke-width: 2; }
+      .stick { fill: #fff; stroke: #536575; stroke-width: 3; }
+      .knob { fill: #e2e8ec; stroke: #344454; stroke-width: 2; }
+      .vector { stroke: #175b78; stroke-width: 4; fill: none; marker-end: url(#arrow); }
+      .axis { stroke: #6b7782; stroke-width: 2; }
+      .robot { fill: #fff; stroke: #344454; stroke-width: 3; }
+      .capture { fill: #e9f2f5; stroke: #175b78; stroke-width: 2; stroke-dasharray: 6 4; }
+      .warn { fill: #8a3b15; font-weight: 700; }
     </style>
   </defs>
+  <rect x="1" y="1" width="1198" height="818" rx="18" fill="#fff" stroke="#aab5bf" stroke-width="2"/>
+  <text x="600" y="43" text-anchor="middle" class="title">DRIVE STICKS: THREE DISTINCT BEHAVIORS</text>
+  <text x="600" y="70" text-anchor="middle" class="subtitle">R3 changes the right-stick mode. L3 captures or releases a pose hold.</text>
 
-  <rect width="1100" height="700" rx="22" fill="url(#background)"/>
-  <text x="550" y="46" text-anchor="middle" class="title">Stick Directions</text>
-  <text x="550" y="72" text-anchor="middle" class="small">Push direction shown on the controller produces the labeled robot motion</text>
+  <rect x="28" y="96" width="558" height="420" rx="14" class="panel"/>
+  <rect x="614" y="96" width="558" height="420" rx="14" class="panel"/>
+  <text x="307" y="132" text-anchor="middle" class="head">DEFAULT - DIRECT TURN</text>
+  <text x="893" y="132" text-anchor="middle" class="head">R3 - POINT TO FIELD HEADING</text>
 
-  <rect x="34" y="100" width="500" height="560" rx="18" class="panel"/>
-  <text x="284" y="140" text-anchor="middle" class="panel-title">Tank Drive</text>
-  <text x="284" y="166" text-anchor="middle" class="small">Current default | MECANUM_ODO_INSTALLED = false</text>
+  <text x="185" y="174" text-anchor="middle" class="label">LEFT STICK</text>
+  <circle cx="185" cy="300" r="80" class="stick"/>
+  <circle cx="185" cy="300" r="21" class="knob"/>
+  <path d="M185 270 L185 205" class="vector"/>
+  <path d="M185 330 L185 395" class="vector"/>
+  <path d="M155 300 L90 300" class="vector"/>
+  <path d="M215 300 L280 300" class="vector"/>
+  <text x="185" y="197" text-anchor="middle" class="small">Forward</text>
+  <text x="185" y="422" text-anchor="middle" class="small">Reverse</text>
+  <text x="75" y="282" text-anchor="middle" class="small">Strafe left</text>
+  <text x="295" y="282" text-anchor="middle" class="small">Strafe right</text>
+  <text x="185" y="458" text-anchor="middle" class="tiny">Robot-relative translation</text>
 
-  <text x="170" y="216" text-anchor="middle" class="label">LEFT STICK</text>
-  <text x="396" y="216" text-anchor="middle" class="label">RIGHT STICK</text>
-  <circle cx="170" cy="320" r="68" class="stick-base"/>
-  <circle cx="170" cy="320" r="21" class="stick-knob"/>
-  <circle cx="396" cy="320" r="68" class="stick-base"/>
-  <circle cx="396" cy="320" r="21" class="stick-knob"/>
-  <line x1="170" y1="285" x2="170" y2="238" stroke="#60a5fa" stroke-width="6" marker-end="url(#arrow-blue)"/>
-  <line x1="396" y1="285" x2="396" y2="238" stroke="#60a5fa" stroke-width="6" marker-end="url(#arrow-blue)"/>
-  <text x="170" y="408" text-anchor="middle" class="label">Left drive side</text>
-  <text x="396" y="408" text-anchor="middle" class="label">Right drive side</text>
-  <text x="170" y="432" text-anchor="middle" class="small">Left stick Y</text>
-  <text x="396" y="432" text-anchor="middle" class="small">Right stick Y</text>
-  <rect x="72" y="474" width="424" height="126" rx="12" fill="#0c1729" stroke="#344563"/>
-  <text x="284" y="510" text-anchor="middle" class="label">Robot response</text>
-  <rect x="132" y="530" width="128" height="44" rx="8" fill="#18345b" stroke="#60a5fa"/>
-  <rect x="308" y="530" width="128" height="44" rx="8" fill="#18345b" stroke="#60a5fa"/>
-  <text x="196" y="558" text-anchor="middle" class="label">LEFT</text>
-  <text x="372" y="558" text-anchor="middle" class="label">RIGHT</text>
-  <text x="284" y="622" text-anchor="middle" class="small">Stick X axes are not used in tank mode</text>
+  <text x="430" y="174" text-anchor="middle" class="label">RIGHT STICK</text>
+  <circle cx="430" cy="300" r="70" class="stick"/>
+  <circle cx="430" cy="300" r="20" class="knob"/>
+  <path d="M405 300 L350 300" class="vector"/>
+  <path d="M455 300 L510 300" class="vector"/>
+  <text x="430" y="395" text-anchor="middle" class="small">Horizontal X = turn</text>
+  <text x="430" y="418" text-anchor="middle" class="tiny">Right = clockwise</text>
+  <text x="430" y="445" text-anchor="middle" class="tiny">Vertical axis unused</text>
 
-  <rect x="566" y="100" width="500" height="560" rx="18" class="panel"/>
-  <text x="816" y="140" text-anchor="middle" class="panel-title">Mecanum + Odometry</text>
-  <text x="816" y="166" text-anchor="middle" class="small">Alternate mode | requires four drive motors and odometry hardware</text>
+  <text x="770" y="174" text-anchor="middle" class="label">LEFT STICK</text>
+  <circle cx="770" cy="300" r="72" class="stick"/>
+  <circle cx="770" cy="300" r="20" class="knob"/>
+  <path d="M770 270 L770 211" class="vector"/>
+  <path d="M770 330 L770 389" class="vector"/>
+  <path d="M740 300 L687 300" class="vector"/>
+  <path d="M800 300 L853 300" class="vector"/>
+  <text x="770" y="420" text-anchor="middle" class="small">Still translates robot-relative</text>
 
-  <text x="700" y="218" text-anchor="middle" class="label">LEFT STICK</text>
-  <circle cx="700" cy="320" r="72" class="stick-base"/>
-  <circle cx="700" cy="320" r="20" class="stick-knob"/>
-  <line x1="700" y1="292" x2="700" y2="236" stroke="#34d399" stroke-width="5" marker-end="url(#arrow-green)"/>
-  <line x1="700" y1="348" x2="700" y2="404" stroke="#34d399" stroke-width="5" marker-end="url(#arrow-green)"/>
-  <line x1="672" y1="320" x2="616" y2="320" stroke="#34d399" stroke-width="5" marker-end="url(#arrow-green)"/>
-  <line x1="728" y1="320" x2="784" y2="320" stroke="#34d399" stroke-width="5" marker-end="url(#arrow-green)"/>
-  <text x="700" y="236" text-anchor="middle" class="small">Forward</text>
-  <text x="700" y="432" text-anchor="middle" class="small">Reverse</text>
-  <text x="610" y="298" text-anchor="middle" class="small">Left</text>
-  <text x="790" y="298" text-anchor="middle" class="small">Right</text>
-  <text x="700" y="466" text-anchor="middle" class="small">Y = forward/back | X = strafe</text>
+  <text x="1010" y="174" text-anchor="middle" class="label">RIGHT STICK SETS HEADING</text>
+  <circle cx="1010" cy="300" r="78" class="stick"/>
+  <circle cx="1010" cy="300" r="18" class="knob"/>
+  <line x1="1010" y1="215" x2="1010" y2="385" class="axis"/>
+  <line x1="925" y1="300" x2="1095" y2="300" class="axis"/>
+  <path d="M1010 300 L1010 229" class="vector"/>
+  <text x="1010" y="207" text-anchor="middle" class="small">90 deg</text>
+  <text x="1102" y="305" class="small">0 deg</text>
+  <text x="1010" y="406" text-anchor="middle" class="small">270 deg</text>
+  <text x="914" y="305" text-anchor="end" class="small">180 deg</text>
+  <text x="1010" y="440" text-anchor="middle" class="tiny">Centered: keep last heading target</text>
+  <text x="893" y="474" text-anchor="middle" class="small">Robot turns toward stick angle; requires odometry/heading data.</text>
 
-  <text x="930" y="218" text-anchor="middle" class="label">RIGHT STICK</text>
-  <circle cx="930" cy="320" r="62" class="stick-base"/>
-  <circle cx="930" cy="320" r="19" class="stick-knob"/>
-  <line x1="899" y1="320" x2="854" y2="320" stroke="#fb923c" stroke-width="5" marker-end="url(#arrow-orange)"/>
-  <line x1="961" y1="320" x2="1006" y2="320" stroke="#fb923c" stroke-width="5" marker-end="url(#arrow-orange)"/>
-  <text x="930" y="406" text-anchor="middle" class="small">X = turn</text>
+  <rect x="28" y="540" width="1144" height="246" rx="14" class="panel"/>
+  <text x="600" y="578" text-anchor="middle" class="head">L3 - POSITION AND HEADING HOLD</text>
 
-  <rect x="606" y="500" width="420" height="112" rx="12" fill="#0c1729" stroke="#344563"/>
-  <path d="M 776 574 L 866 574 L 904 538 L 904 574 L 866 608 L 776 608 Z" class="robot"/>
-  <text x="844" y="564" text-anchor="middle" class="small">FRONT</text>
-  <line x1="794" y1="555" x2="794" y2="520" stroke="#60a5fa" stroke-width="4" marker-end="url(#arrow-blue)"/>
-  <path d="M 952 590 C 992 555, 978 526, 949 524" fill="none" stroke="#fb923c" stroke-width="4" marker-end="url(#arrow-orange)"/>
-  <text x="680" y="544" text-anchor="middle" class="small">Forward</text>
-  <text x="680" y="574" text-anchor="middle" class="small">+ Right strafe</text>
-  <text x="680" y="604" text-anchor="middle" class="small">+ Right turn</text>
-  <text x="816" y="638" text-anchor="middle" class="small">Positive stick X commands rightward strafe / clockwise turn</text>
+  <rect x="101" y="624" width="54" height="78" rx="5" class="capture"/>
+  <path d="M128 640 L128 608" stroke="#344454" stroke-width="2" marker-end="url(#arrowDark)"/>
+  <text x="128" y="728" text-anchor="middle" class="tiny">Captured target pose</text>
+  <rect x="408" y="624" width="54" height="78" rx="5" class="robot"/>
+  <path d="M408 663 L185 663" stroke="#175b78" stroke-width="3" marker-end="url(#arrow)"/>
+  <path d="M430 663 L451 663" stroke="#344454" stroke-width="3" marker-end="url(#arrowDark)"/>
+  <text x="435" y="728" text-anchor="middle" class="tiny">Robot displaced</text>
+
+  <text x="628" y="625" class="label">Press L3 at the pose to hold.</text>
+  <text x="628" y="652" class="small">Odometry-based bounded correction tries to return to the captured</text>
+  <text x="628" y="674" class="small">position and heading. It detects movement, not the force or object</text>
+  <text x="628" y="696" class="small">that caused it. No force sensor; not a guarantee against a shove.</text>
+  <text x="628" y="729" class="warn small">Manual sticks are ignored while hold is active. Press L3 to release.</text>
+  <text x="628" y="753" class="tiny">A valid D-pad auto-drive task also disables hold when it starts.</text>
 </svg>

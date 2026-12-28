@@ -19,14 +19,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * DriveTrain subsystem supporting both:
- * <ul>
- *   <li>Legacy 2-motor tank drive or 4-motor mecanum drive, selected by {@link RobotConstants#MECANUM_DRIVE_INSTALLED}</li>
- *   <li>Optional 2-pod IMU odometry, selected independently by {@link RobotConstants#ODOMETRY_INSTALLED}</li>
- * </ul>
+ * Mecanum drive subsystem with optional two-pod IMU odometry.
  * <p>
- * Provides smooth acceleration/deceleration ramping, BRAKE zero-power behavior,
- * and centralized motor error monitoring via {@link MotorFaultDetector} and
+ * Provides robot-centric mecanum power mixing, smooth acceleration/deceleration
+ * ramping, BRAKE zero-power behavior, odometry-based waypoint auto-drive, and
+ * centralized motor error monitoring via {@link MotorFaultDetector} and
  * {@link MotorErrorTracker}.
  */
 public class DriveTrain {
@@ -35,15 +32,6 @@ public class DriveTrain {
 
     private static final double MAX_DELTA_TIME = RobotConstants.DRIVETRAIN_MAX_DELTA_TIME_SECONDS;
 
-    private final boolean mecanumInstalled = RobotConstants.MECANUM_DRIVE_INSTALLED;
-
-    // Legacy 2-motor tank hardware
-    private final DcMotor leftDriveMotor;
-    private final DcMotor rightDriveMotor;
-    private final MotorFaultDetector leftFaultDetector;
-    private final MotorFaultDetector rightFaultDetector;
-
-    // New 4-motor mecanum + odometry hardware
     private final DcMotor frontLeftMotor;
     private final DcMotor frontRightMotor;
     private final DcMotor backLeftMotor;
@@ -60,15 +48,6 @@ public class DriveTrain {
     private final ElapsedTime timer = new ElapsedTime();
     private double lastTimeSeconds = 0.0;
 
-    // Legacy tank powers
-    private double targetLeftPower = 0.0;
-    private double targetRightPower = 0.0;
-    private double currentLeftPower = 0.0;
-    private double currentRightPower = 0.0;
-    private double lastLeftSpeed = 0.0;
-    private double lastRightSpeed = 0.0;
-
-    // Mecanum powers
     private double targetFrontLeftPower = 0.0;
     private double targetFrontRightPower = 0.0;
     private double targetBackLeftPower = 0.0;
@@ -79,68 +58,35 @@ public class DriveTrain {
     private double currentBackRightPower = 0.0;
 
     public DriveTrain(HardwareMap hardwareMap) {
-        if (mecanumInstalled) {
-            leftDriveMotor = null;
-            rightDriveMotor = null;
-            leftFaultDetector = null;
-            rightFaultDetector = null;
+        frontLeftMotor = configureMecanumMotor(
+                hardwareMap,
+                HardwareNames.FRONT_LEFT_DRIVE_MOTOR,
+                RobotConstants.MECANUM_REVERSE_FRONT_LEFT
+        );
+        frontRightMotor = configureMecanumMotor(
+                hardwareMap,
+                HardwareNames.FRONT_RIGHT_DRIVE_MOTOR,
+                RobotConstants.MECANUM_REVERSE_FRONT_RIGHT
+        );
+        backLeftMotor = configureMecanumMotor(
+                hardwareMap,
+                HardwareNames.BACK_LEFT_DRIVE_MOTOR,
+                RobotConstants.MECANUM_REVERSE_BACK_LEFT
+        );
+        backRightMotor = configureMecanumMotor(
+                hardwareMap,
+                HardwareNames.BACK_RIGHT_DRIVE_MOTOR,
+                RobotConstants.MECANUM_REVERSE_BACK_RIGHT
+        );
 
-            frontLeftMotor = configureMecanumMotor(
-                    hardwareMap,
-                    HardwareNames.FRONT_LEFT_DRIVE_MOTOR,
-                    RobotConstants.MECANUM_REVERSE_FRONT_LEFT
-            );
-            frontRightMotor = configureMecanumMotor(
-                    hardwareMap,
-                    HardwareNames.FRONT_RIGHT_DRIVE_MOTOR,
-                    RobotConstants.MECANUM_REVERSE_FRONT_RIGHT
-            );
-            backLeftMotor = configureMecanumMotor(
-                    hardwareMap,
-                    HardwareNames.BACK_LEFT_DRIVE_MOTOR,
-                    RobotConstants.MECANUM_REVERSE_BACK_LEFT
-            );
-            backRightMotor = configureMecanumMotor(
-                    hardwareMap,
-                    HardwareNames.BACK_RIGHT_DRIVE_MOTOR,
-                    RobotConstants.MECANUM_REVERSE_BACK_RIGHT
-            );
+        frontLeftFaultDetector = createDriveFaultDetector(frontLeftMotor, "frontLeft");
+        frontRightFaultDetector = createDriveFaultDetector(frontRightMotor, "frontRight");
+        backLeftFaultDetector = createDriveFaultDetector(backLeftMotor, "backLeft");
+        backRightFaultDetector = createDriveFaultDetector(backRightMotor, "backRight");
 
-            frontLeftFaultDetector = createDriveFaultDetector(frontLeftMotor, "frontLeft");
-            frontRightFaultDetector = createDriveFaultDetector(frontRightMotor, "frontRight");
-            backLeftFaultDetector = createDriveFaultDetector(backLeftMotor, "backLeft");
-            backRightFaultDetector = createDriveFaultDetector(backRightMotor, "backRight");
-
-            odometry = RobotConstants.ODOMETRY_INSTALLED
-                    ? new TwoWheelOdometry(hardwareMap)
-                    : null;
-        } else {
-            frontLeftMotor = null;
-            frontRightMotor = null;
-            backLeftMotor = null;
-            backRightMotor = null;
-            frontLeftFaultDetector = null;
-            frontRightFaultDetector = null;
-            backLeftFaultDetector = null;
-            backRightFaultDetector = null;
-            odometry = RobotConstants.ODOMETRY_INSTALLED
-                    ? new TwoWheelOdometry(hardwareMap)
-                    : null;
-
-            leftDriveMotor = hardwareMap.get(DcMotor.class, HardwareNames.LEFT_DRIVE_MOTOR);
-            rightDriveMotor = hardwareMap.get(DcMotor.class, HardwareNames.RIGHT_DRIVE_MOTOR);
-            leftDriveMotor.setDirection(DcMotorSimple.Direction.REVERSE);
-            rightDriveMotor.setDirection(DcMotorSimple.Direction.FORWARD);
-            leftDriveMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-            rightDriveMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-            MotorUtils.clearMotorState(leftDriveMotor);
-            MotorUtils.clearMotorState(rightDriveMotor);
-
-            leftFaultDetector = createDriveFaultDetector(leftDriveMotor, "leftDrive");
-            rightFaultDetector = createDriveFaultDetector(rightDriveMotor, "rightDrive");
-            leftFaultDetector.setEncoderCheckEnabled(true);
-            rightFaultDetector.setEncoderCheckEnabled(true);
-        }
+        odometry = RobotConstants.ODOMETRY_INSTALLED
+                ? new TwoWheelOdometry(hardwareMap)
+                : null;
 
         timer.reset();
     }
@@ -157,14 +103,9 @@ public class DriveTrain {
     private MotorFaultDetector createDriveFaultDetector(DcMotor motor, String motorName) {
         MotorFaultDetector detector = new MotorFaultDetector(motor, "driveTrain", motorName);
         detector.setPresetThresholds("drivetrain");
-        detector.setEncoderCheckEnabled(!mecanumInstalled || RobotConstants.MECANUM_MOTORS_HAVE_ENCODERS);
+        detector.setEncoderCheckEnabled(RobotConstants.MECANUM_MOTORS_HAVE_ENCODERS);
         MotorErrorTracker.getInstance().register(detector);
         return detector;
-    }
-
-    /** Returns true if the new 4-motor mecanum + odometry drivetrain is enabled. */
-    public boolean isMecanumInstalled() {
-        return mecanumInstalled;
     }
 
     /** Tune ramp speeds (power change per second). */
@@ -172,8 +113,6 @@ public class DriveTrain {
         this.accelerationRate = Math.max(RobotConstants.DRIVETRAIN_MIN_RAMP_RATE, accelerationPerSec);
         this.decelerationRate = Math.max(RobotConstants.DRIVETRAIN_MIN_RAMP_RATE, decelerationPerSec);
     }
-
-    // ---- Targets (eased) ----
 
     public void setSpeedMultiplier(double multiplier) {
         speedMultiplier = Math.max(0.0, multiplier);
@@ -183,63 +122,14 @@ public class DriveTrain {
         return speedMultiplier;
     }
 
-    public void setLeftPower(double power) {
-        double scaled = clip(power * speedMultiplier);
-        if (mecanumInstalled) {
-            targetFrontLeftPower = scaled;
-            targetBackLeftPower = scaled;
-        } else {
-            targetLeftPower = scaled;
-        }
-    }
-
-    public void setRightPower(double power) {
-        double scaled = clip(power * speedMultiplier);
-        if (mecanumInstalled) {
-            targetFrontRightPower = scaled;
-            targetBackRightPower = scaled;
-        } else {
-            targetRightPower = scaled;
-        }
-    }
-
-    /**
-     * Sets tank-style left and right target powers (works in both legacy tank
-     * and mecanum modes so autonomous routines like AutoLeave stay compatible).
-     */
-    public void setPowers(double leftPower, double rightPower) {
-        double scaledLeft = clip(leftPower * speedMultiplier);
-        double scaledRight = clip(rightPower * speedMultiplier);
-        if (mecanumInstalled) {
-            targetFrontLeftPower = scaledLeft;
-            targetBackLeftPower = scaledLeft;
-            targetFrontRightPower = scaledRight;
-            targetBackRightPower = scaledRight;
-        } else {
-            targetLeftPower = scaledLeft;
-            targetRightPower = scaledRight;
-        }
-    }
-
     /**
      * Sets robot-centric mecanum target powers.
-     * <p>
-     * When running in legacy 2-motor mode, falls back to arcade drive
-     * ({@code forward + turn} / {@code forward - turn}).
      *
      * @param forward forward velocity (-1.0 to 1.0, positive = forward)
      * @param strafe  strafe velocity (-1.0 to 1.0, positive = right)
      * @param turn    rotation velocity (-1.0 to 1.0, positive = clockwise/right)
      */
     public void setMecanumPowers(double forward, double strafe, double turn) {
-        if (!mecanumInstalled) {
-            double left = forward + turn;
-            double right = forward - turn;
-            double maximumMagnitude = Math.max(1.0, Math.max(Math.abs(left), Math.abs(right)));
-            setPowers(left / maximumMagnitude, right / maximumMagnitude);
-            return;
-        }
-
         double frontLeftPower = forward + strafe + turn;
         double frontRightPower = forward - strafe - turn;
         double backLeftPower = forward - strafe + turn;
@@ -259,10 +149,8 @@ public class DriveTrain {
         targetBackRightPower = clip((backRightPower / maximumMagnitude) * speedMultiplier);
     }
 
-    /** Eased stop: ramps down to 0 using decelRate, then brakes. */
+    /** Eased stop: ramps all motors down to 0 using the decel rate, then brakes. */
     public void stop() {
-        targetLeftPower = 0.0;
-        targetRightPower = 0.0;
         targetFrontLeftPower = 0.0;
         targetFrontRightPower = 0.0;
         targetBackLeftPower = 0.0;
@@ -272,21 +160,17 @@ public class DriveTrain {
     /** Immediate stop, bypasses easing. Use for emergencies / end of OpMode. */
     public void stopImmediately() {
         stop();
-        currentLeftPower = 0.0;
-        currentRightPower = 0.0;
+        autoDriveActive = false;
+        currentPath.clear();
+        positionHoldActive = false;
         currentFrontLeftPower = 0.0;
         currentFrontRightPower = 0.0;
         currentBackLeftPower = 0.0;
         currentBackRightPower = 0.0;
-        if (mecanumInstalled) {
-            frontLeftMotor.setPower(0.0);
-            frontRightMotor.setPower(0.0);
-            backLeftMotor.setPower(0.0);
-            backRightMotor.setPower(0.0);
-        } else {
-            leftDriveMotor.setPower(0.0);
-            rightDriveMotor.setPower(0.0);
-        }
+        frontLeftMotor.setPower(0.0);
+        frontRightMotor.setPower(0.0);
+        backLeftMotor.setPower(0.0);
+        backRightMotor.setPower(0.0);
     }
 
     // ---- Sensors & Pose ----
@@ -313,12 +197,115 @@ public class DriveTrain {
         return odometry != null ? odometry.getHeadingDegrees() : 0.0;
     }
 
-    public double getLeftPower() {
-        return mecanumInstalled ? 0.5 * (currentFrontLeftPower + currentBackLeftPower) : currentLeftPower;
+    /** Returns whether odometry and the heading controller are ready for heading mode. */
+    public boolean canControlHeading() {
+        return odometry != null && headingController != null;
     }
 
-    public double getRightPower() {
-        return mecanumInstalled ? 0.5 * (currentFrontRightPower + currentBackRightPower) : currentRightPower;
+    /** Calculates a bounded turn correction toward a field-relative heading target. */
+    public double calculateHeadingHoldTurn(double targetHeadingDegrees) {
+        if (!canControlHeading()) {
+            return 0.0;
+        }
+        return headingController.calculate(normalizeAngle(targetHeadingDegrees), getHeadingDegrees());
+    }
+
+    /** Clears accumulated heading-controller state after changing drive modes. */
+    public void resetHeadingController() {
+        if (headingController != null) {
+            headingController.reset();
+        }
+    }
+
+    /**
+     * Enables active position/heading hold at the current odometry pose.
+     * Returns false when odometry is unavailable.
+     */
+    public boolean setPositionHoldEnabled(boolean enabled) {
+        if (!enabled) {
+            positionHoldActive = false;
+            return true;
+        }
+        if (odometry == null) {
+            return false;
+        }
+
+        positionHoldTargetX = odometry.getXPositionCentimeters();
+        positionHoldTargetY = odometry.getYPositionCentimeters();
+        positionHoldTargetHeading = odometry.getHeadingDegrees();
+        lastPositionHoldX = positionHoldTargetX;
+        lastPositionHoldY = positionHoldTargetY;
+        lastPositionHoldHeading = positionHoldTargetHeading;
+        lastPositionHoldTimeNanos = System.nanoTime();
+        positionHoldActive = true;
+        return true;
+    }
+
+    public boolean isPositionHoldActive() {
+        return positionHoldActive;
+    }
+
+    /**
+     * Applies disturbance-aware PD corrections to return to the captured pose.
+     * The position reference stays fixed until hold is disabled.
+     */
+    public boolean updatePositionHold() {
+        if (!positionHoldActive || odometry == null) {
+            return false;
+        }
+
+        long nowNanos = System.nanoTime();
+        double deltaTime = (nowNanos - lastPositionHoldTimeNanos) / 1_000_000_000.0;
+        deltaTime = Math.max(0.005, Math.min(0.1, deltaTime));
+
+        double currentX = odometry.getXPositionCentimeters();
+        double currentY = odometry.getYPositionCentimeters();
+        double currentHeading = odometry.getHeadingDegrees();
+        double velocityX = (currentX - lastPositionHoldX) / deltaTime;
+        double velocityY = (currentY - lastPositionHoldY) / deltaTime;
+        double headingRate = normalizeAngle(currentHeading - lastPositionHoldHeading) / deltaTime;
+
+        lastPositionHoldX = currentX;
+        lastPositionHoldY = currentY;
+        lastPositionHoldHeading = currentHeading;
+        lastPositionHoldTimeNanos = nowNanos;
+
+        double errorX = positionHoldTargetX - currentX;
+        double errorY = positionHoldTargetY - currentY;
+        double errorDistance = Math.hypot(errorX, errorY);
+        double stiffness = errorDistance > RobotConstants.POSITION_HOLD_PUSH_THRESHOLD_CM
+                ? Math.min(2.0, errorDistance / RobotConstants.POSITION_HOLD_PUSH_THRESHOLD_CM)
+                : 1.0;
+
+        double fieldForward = errorDistance <= RobotConstants.POSITION_HOLD_DEADBAND_CM
+                ? 0.0
+                : limit(
+                        errorX * RobotConstants.POSITION_HOLD_KP * stiffness
+                                - velocityX * RobotConstants.POSITION_HOLD_KD,
+                        RobotConstants.POSITION_HOLD_MAX_POWER
+                );
+        double fieldStrafe = errorDistance <= RobotConstants.POSITION_HOLD_DEADBAND_CM
+                ? 0.0
+                : limit(
+                        errorY * RobotConstants.POSITION_HOLD_KP * stiffness
+                                - velocityY * RobotConstants.POSITION_HOLD_KD,
+                        RobotConstants.POSITION_HOLD_MAX_POWER
+                );
+
+        double headingError = normalizeAngle(positionHoldTargetHeading - currentHeading);
+        double turnCorrection = limit(
+                headingError * RobotConstants.POSITION_HOLD_HEADING_KP
+                        - headingRate * RobotConstants.POSITION_HOLD_HEADING_KD,
+                RobotConstants.POSITION_HOLD_MAX_TURN
+        );
+
+        double headingRadians = Math.toRadians(currentHeading);
+        double robotForward = fieldForward * Math.cos(headingRadians)
+                + fieldStrafe * Math.sin(headingRadians);
+        double robotStrafe = -fieldForward * Math.sin(headingRadians)
+                + fieldStrafe * Math.cos(headingRadians);
+        setMecanumPowers(robotForward, robotStrafe, -turnCorrection);
+        return true;
     }
 
     public double getFrontLeftPower() {
@@ -337,61 +324,20 @@ public class DriveTrain {
         return currentBackRightPower;
     }
 
-    public double getLeftSpeed() {
-        if (mecanumInstalled) {
-            return 0.5 * (MotorUtils.getMotorVelocityTicksPerSec(frontLeftMotor)
-                    + MotorUtils.getMotorVelocityTicksPerSec(backLeftMotor));
-        }
-        return MotorUtils.getMotorVelocityTicksPerSec(leftDriveMotor);
-    }
-
-    public double getRightSpeed() {
-        if (mecanumInstalled) {
-            return 0.5 * (MotorUtils.getMotorVelocityTicksPerSec(frontRightMotor)
-                    + MotorUtils.getMotorVelocityTicksPerSec(backRightMotor));
-        }
-        return MotorUtils.getMotorVelocityTicksPerSec(rightDriveMotor);
-    }
-
-    public void getSpeeds(double[] speeds) {
-        speeds[0] = getLeftSpeed();
-        speeds[1] = getRightSpeed();
-    }
-
-    public double getLastLeftSpeed() {
-        return lastLeftSpeed;
-    }
-
-    public double getLastRightSpeed() {
-        return lastRightSpeed;
-    }
-
     public boolean isLeftStallDetected() {
-        if (mecanumInstalled) {
-            return frontLeftFaultDetector.isStallDetected() || backLeftFaultDetector.isStallDetected();
-        }
-        return leftFaultDetector.isStallDetected();
+        return frontLeftFaultDetector.isStallDetected() || backLeftFaultDetector.isStallDetected();
     }
 
     public boolean isRightStallDetected() {
-        if (mecanumInstalled) {
-            return frontRightFaultDetector.isStallDetected() || backRightFaultDetector.isStallDetected();
-        }
-        return rightFaultDetector.isStallDetected();
+        return frontRightFaultDetector.isStallDetected() || backRightFaultDetector.isStallDetected();
     }
 
     public boolean isLeftEncoderFault() {
-        if (mecanumInstalled) {
-            return frontLeftFaultDetector.isEncoderFault() || backLeftFaultDetector.isEncoderFault();
-        }
-        return leftFaultDetector.isEncoderFault();
+        return frontLeftFaultDetector.isEncoderFault() || backLeftFaultDetector.isEncoderFault();
     }
 
     public boolean isRightEncoderFault() {
-        if (mecanumInstalled) {
-            return frontRightFaultDetector.isEncoderFault() || backRightFaultDetector.isEncoderFault();
-        }
-        return rightFaultDetector.isEncoderFault();
+        return frontRightFaultDetector.isEncoderFault() || backRightFaultDetector.isEncoderFault();
     }
 
     public static final String SUBSYSTEM_KEY = "driveTrain";
@@ -404,15 +350,10 @@ public class DriveTrain {
     /** Clears an active Auto E-Stop on the drivetrain and resets drive fault detectors. */
     public void clearAutoEStop() {
         EmergencyStop.getInstance().clearSubsystem(SUBSYSTEM_KEY);
-        if (mecanumInstalled) {
-            frontLeftFaultDetector.reset();
-            frontRightFaultDetector.reset();
-            backLeftFaultDetector.reset();
-            backRightFaultDetector.reset();
-        } else {
-            leftFaultDetector.reset();
-            rightFaultDetector.reset();
-        }
+        frontLeftFaultDetector.reset();
+        frontRightFaultDetector.reset();
+        backLeftFaultDetector.reset();
+        backRightFaultDetector.reset();
     }
 
     // ---- Continuous control ----
@@ -433,52 +374,32 @@ public class DriveTrain {
             return;
         }
 
-        if (mecanumInstalled) {
-            currentFrontLeftPower = ramp(currentFrontLeftPower, targetFrontLeftPower, dt);
-            currentFrontRightPower = ramp(currentFrontRightPower, targetFrontRightPower, dt);
-            currentBackLeftPower = ramp(currentBackLeftPower, targetBackLeftPower, dt);
-            currentBackRightPower = ramp(currentBackRightPower, targetBackRightPower, dt);
+        currentFrontLeftPower = ramp(currentFrontLeftPower, targetFrontLeftPower, dt);
+        currentFrontRightPower = ramp(currentFrontRightPower, targetFrontRightPower, dt);
+        currentBackLeftPower = ramp(currentBackLeftPower, targetBackLeftPower, dt);
+        currentBackRightPower = ramp(currentBackRightPower, targetBackRightPower, dt);
 
-            frontLeftMotor.setPower(currentFrontLeftPower);
-            frontRightMotor.setPower(currentFrontRightPower);
-            backLeftMotor.setPower(currentBackLeftPower);
-            backRightMotor.setPower(currentBackRightPower);
+        frontLeftMotor.setPower(currentFrontLeftPower);
+        frontRightMotor.setPower(currentFrontRightPower);
+        backLeftMotor.setPower(currentBackLeftPower);
+        backRightMotor.setPower(currentBackRightPower);
 
-            double flSpeed = RobotConstants.MECANUM_MOTORS_HAVE_ENCODERS
-                    ? MotorUtils.getMotorVelocityTicksPerSec(frontLeftMotor) : 0.0;
-            double frSpeed = RobotConstants.MECANUM_MOTORS_HAVE_ENCODERS
-                    ? MotorUtils.getMotorVelocityTicksPerSec(frontRightMotor) : 0.0;
-            double blSpeed = RobotConstants.MECANUM_MOTORS_HAVE_ENCODERS
-                    ? MotorUtils.getMotorVelocityTicksPerSec(backLeftMotor) : 0.0;
-            double brSpeed = RobotConstants.MECANUM_MOTORS_HAVE_ENCODERS
-                    ? MotorUtils.getMotorVelocityTicksPerSec(backRightMotor) : 0.0;
+        double flSpeed = RobotConstants.MECANUM_MOTORS_HAVE_ENCODERS
+                ? MotorUtils.getMotorVelocityTicksPerSec(frontLeftMotor) : 0.0;
+        double frSpeed = RobotConstants.MECANUM_MOTORS_HAVE_ENCODERS
+                ? MotorUtils.getMotorVelocityTicksPerSec(frontRightMotor) : 0.0;
+        double blSpeed = RobotConstants.MECANUM_MOTORS_HAVE_ENCODERS
+                ? MotorUtils.getMotorVelocityTicksPerSec(backLeftMotor) : 0.0;
+        double brSpeed = RobotConstants.MECANUM_MOTORS_HAVE_ENCODERS
+                ? MotorUtils.getMotorVelocityTicksPerSec(backRightMotor) : 0.0;
 
-            frontLeftFaultDetector.update(currentFrontLeftPower, frontLeftMotor.getCurrentPosition(), flSpeed);
-            frontRightFaultDetector.update(currentFrontRightPower, frontRightMotor.getCurrentPosition(), frSpeed);
-            backLeftFaultDetector.update(currentBackLeftPower, backLeftMotor.getCurrentPosition(), blSpeed);
-            backRightFaultDetector.update(currentBackRightPower, backRightMotor.getCurrentPosition(), brSpeed);
+        frontLeftFaultDetector.update(currentFrontLeftPower, frontLeftMotor.getCurrentPosition(), flSpeed);
+        frontRightFaultDetector.update(currentFrontRightPower, frontRightMotor.getCurrentPosition(), frSpeed);
+        backLeftFaultDetector.update(currentBackLeftPower, backLeftMotor.getCurrentPosition(), blSpeed);
+        backRightFaultDetector.update(currentBackRightPower, backRightMotor.getCurrentPosition(), brSpeed);
 
-            lastLeftSpeed = 0.5 * (flSpeed + blSpeed);
-            lastRightSpeed = 0.5 * (frSpeed + brSpeed);
-
-            checkDriveAutoEStop(emergencyStop, frontLeftFaultDetector, frontRightFaultDetector,
-                    backLeftFaultDetector, backRightFaultDetector);
-
-        } else {
-            currentLeftPower = ramp(currentLeftPower, targetLeftPower, dt);
-            currentRightPower = ramp(currentRightPower, targetRightPower, dt);
-
-            leftDriveMotor.setPower(currentLeftPower);
-            rightDriveMotor.setPower(currentRightPower);
-
-            lastLeftSpeed = MotorUtils.getMotorVelocityTicksPerSec(leftDriveMotor);
-            lastRightSpeed = MotorUtils.getMotorVelocityTicksPerSec(rightDriveMotor);
-
-            leftFaultDetector.update(currentLeftPower, leftDriveMotor.getCurrentPosition(), lastLeftSpeed);
-            rightFaultDetector.update(currentRightPower, rightDriveMotor.getCurrentPosition(), lastRightSpeed);
-
-            checkDriveAutoEStop(emergencyStop, leftFaultDetector, rightFaultDetector);
-        }
+        checkDriveAutoEStop(emergencyStop, frontLeftFaultDetector, frontRightFaultDetector,
+                backLeftFaultDetector, backRightFaultDetector);
 
         if (odometry != null) {
             odometry.update();
@@ -525,31 +446,22 @@ public class DriveTrain {
 
     private void reportTelemetry() {
         TelemetryServer server = TelemetryServer.getInstance();
-        String driveMode = mecanumInstalled ? "mecanum" : "tank";
-        server.setSubsystemTelemetry(
-                "driveTrain",
-                "mode",
-                odometry != null ? driveMode + "+odo" : driveMode
-        );
+        server.setSubsystemTelemetry("driveTrain", "mode", odometry != null ? "mecanum+odo" : "mecanum");
         server.setSubsystemTelemetry("driveTrain", "speedMultiplier", speedMultiplier);
-
-        if (mecanumInstalled) {
-            server.setSubsystemTelemetry("driveTrain", "frontLeftPower", currentFrontLeftPower);
-            server.setSubsystemTelemetry("driveTrain", "frontRightPower", currentFrontRightPower);
-            server.setSubsystemTelemetry("driveTrain", "backLeftPower", currentBackLeftPower);
-            server.setSubsystemTelemetry("driveTrain", "backRightPower", currentBackRightPower);
-        } else {
-            server.setSubsystemTelemetry("driveTrain", "leftPower", currentLeftPower);
-            server.setSubsystemTelemetry("driveTrain", "rightPower", currentRightPower);
-            server.setSubsystemTelemetry("driveTrain", "leftSpeed", lastLeftSpeed);
-            server.setSubsystemTelemetry("driveTrain", "rightSpeed", lastRightSpeed);
-        }
-
+        server.setSubsystemTelemetry("driveTrain", "frontLeftPower", currentFrontLeftPower);
+        server.setSubsystemTelemetry("driveTrain", "frontRightPower", currentFrontRightPower);
+        server.setSubsystemTelemetry("driveTrain", "backLeftPower", currentBackLeftPower);
+        server.setSubsystemTelemetry("driveTrain", "backRightPower", currentBackRightPower);
         server.setSubsystemTelemetry("driveTrain", "leftStall", isLeftStallDetected());
         server.setSubsystemTelemetry("driveTrain", "rightStall", isRightStallDetected());
         server.setSubsystemTelemetry("driveTrain", "leftEncoderFault", isLeftEncoderFault());
         server.setSubsystemTelemetry("driveTrain", "rightEncoderFault", isRightEncoderFault());
         server.setSubsystemTelemetry("driveTrain", "emergencyStopped", isEStopped());
+        server.setSubsystemTelemetry("driveTrain", "positionHoldActive", positionHoldActive);
+    }
+
+    private static double limit(double value, double maximumMagnitude) {
+        return Math.max(-maximumMagnitude, Math.min(maximumMagnitude, value));
     }
 
     // =========================================================================
@@ -564,19 +476,22 @@ public class DriveTrain {
         public final String name;
 
         public Waypoint(double x, double y, double heading) {
-            this(x, y, heading, String.format("WP(%.0f,%.0f,%.0f°)", x, y, heading));
+            this(x, y, heading, String.format("WP(%.0f,%.0f,%.0f\u00B0)", x, y, heading));
         }
 
         public Waypoint(double x, double y, double heading, String name) {
             this.x = x;
             this.y = y;
             this.heading = heading;
-            this.name = name;
+            this.name = name == null ? String.format("WP(%.0f,%.0f,%.0f\u00B0)", x, y, heading) : name;
         }
 
         public static Waypoint fromArray(double[] poseCoordinates, String name) {
             if (poseCoordinates == null
-                    || poseCoordinates.length < RobotConstants.FIELD_POSE_COORDINATE_COUNT) {
+                    || poseCoordinates.length < RobotConstants.FIELD_POSE_COORDINATE_COUNT
+                    || !Double.isFinite(poseCoordinates[0])
+                    || !Double.isFinite(poseCoordinates[1])
+                    || !Double.isFinite(poseCoordinates[2])) {
                 return null;
             }
             return new Waypoint(
@@ -590,6 +505,13 @@ public class DriveTrain {
         public static Waypoint fromArray(double[] poseCoordinates) {
             return fromArray(poseCoordinates, null);
         }
+    }
+
+    private static boolean isValidWaypoint(Waypoint waypoint) {
+        return waypoint != null
+                && Double.isFinite(waypoint.x)
+                && Double.isFinite(waypoint.y)
+                && Double.isFinite(waypoint.heading);
     }
 
     /**
@@ -612,16 +534,29 @@ public class DriveTrain {
     private int currentWaypointIndex = 0;
     private long waypointStartTime = 0;
     private double lastOdometryX = 0, lastOdometryY = 0;
+    private double lastOdometryHeading = 0.0;
     private long lastOdometryChangeTime = 0;
     private boolean autoDriveActive = false;
     private AutoDriveResult lastResult = AutoDriveResult.SUCCESS;
     private String lastErrorMessage = "";
+    private boolean positionHoldActive = false;
+    private double positionHoldTargetX;
+    private double positionHoldTargetY;
+    private double positionHoldTargetHeading;
+    private double lastPositionHoldX;
+    private double lastPositionHoldY;
+    private double lastPositionHoldHeading;
+    private long lastPositionHoldTimeNanos;
 
     /**
      * Initializes the auto-drive controllers. Call once after robot initialization.
      */
-    public void initAutoDrive() {
-        if (!mecanumInstalled || odometry == null) return;
+    public boolean initAutoDrive() {
+        if (odometry == null) {
+            lastResult = AutoDriveResult.WAYPOINT_UNREACHABLE;
+            lastErrorMessage = "Odometry is not installed";
+            return false;
+        }
 
         xPositionController = new PIDController(
                 RobotConstants.AUTO_DRIVE_POS_KP,
@@ -650,6 +585,8 @@ public class DriveTrain {
         headingController.setOutputBounds(-RobotConstants.AUTO_TURN_MAX_SPEED, RobotConstants.AUTO_TURN_MAX_SPEED);
         headingController.setIntegralLimit(RobotConstants.AUTO_DRIVE_HEADING_INTEGRAL_LIMIT);
         headingController.setContinuousInput(-180, 180);
+        lastErrorMessage = "";
+        return true;
     }
 
     /**
@@ -671,9 +608,15 @@ public class DriveTrain {
      * @return true if auto-drive started, false if not available
      */
     public boolean driveTo(Waypoint waypoint) {
-        if (!mecanumInstalled || odometry == null || xPositionController == null) {
+        if (!isValidWaypoint(waypoint)) {
             lastResult = AutoDriveResult.WAYPOINT_UNREACHABLE;
-            lastErrorMessage = "Mecanum+Odometry not installed or not initialized";
+            lastErrorMessage = "Waypoint is missing or contains invalid coordinates";
+            return false;
+        }
+        if (odometry == null || xPositionController == null
+                || yPositionController == null || headingController == null) {
+            lastResult = AutoDriveResult.WAYPOINT_UNREACHABLE;
+            lastErrorMessage = "Odometry or auto-drive controllers are not initialized";
             return false;
         }
         if (isEStopped()) {
@@ -688,6 +631,7 @@ public class DriveTrain {
         waypointStartTime = System.currentTimeMillis();
         lastOdometryX = odometry.getXPositionCentimeters();
         lastOdometryY = odometry.getYPositionCentimeters();
+        lastOdometryHeading = odometry.getHeadingDegrees();
         lastOdometryChangeTime = System.currentTimeMillis();
 
         xPositionController.reset();
@@ -707,9 +651,10 @@ public class DriveTrain {
      * @return true if auto-drive started, false if not available
      */
     public boolean driveThrough(List<Waypoint> waypoints) {
-        if (!mecanumInstalled || odometry == null || xPositionController == null) {
+        if (odometry == null || xPositionController == null
+                || yPositionController == null || headingController == null) {
             lastResult = AutoDriveResult.WAYPOINT_UNREACHABLE;
-            lastErrorMessage = "Mecanum+Odometry not installed or not initialized";
+            lastErrorMessage = "Odometry or auto-drive controllers are not initialized";
             return false;
         }
         if (isEStopped()) {
@@ -722,12 +667,20 @@ public class DriveTrain {
             lastErrorMessage = "Empty waypoint list";
             return false;
         }
+        for (Waypoint waypoint : waypoints) {
+            if (!isValidWaypoint(waypoint)) {
+                lastResult = AutoDriveResult.WAYPOINT_UNREACHABLE;
+                lastErrorMessage = "Path contains a missing or invalid waypoint";
+                return false;
+            }
+        }
 
         currentPath = new ArrayList<>(waypoints);
         currentWaypointIndex = 0;
         waypointStartTime = System.currentTimeMillis();
         lastOdometryX = odometry.getXPositionCentimeters();
         lastOdometryY = odometry.getYPositionCentimeters();
+        lastOdometryHeading = odometry.getHeadingDegrees();
         lastOdometryChangeTime = System.currentTimeMillis();
 
         xPositionController.reset();
@@ -757,7 +710,7 @@ public class DriveTrain {
      * @return true if auto-drive is still active, false if completed or failed
      */
     public boolean updateAutoDrive() {
-        if (!autoDriveActive || !mecanumInstalled || odometry == null) {
+        if (!autoDriveActive || odometry == null) {
             return false;
         }
 
@@ -786,14 +739,16 @@ public class DriveTrain {
 
         // Check odometry fault (motors powered but no position change)
         double distanceMoved = Math.hypot(currentX - lastOdometryX, currentY - lastOdometryY);
+        double headingMoved = Math.abs(normalizeAngle(currentHeading - lastOdometryHeading));
         double motorPower = Math.max(
                 Math.abs(currentFrontLeftPower),
                 Math.max(Math.abs(currentFrontRightPower),
-                Math.max(Math.abs(currentBackLeftPower), Math.abs(currentBackRightPower)))
+                        Math.max(Math.abs(currentBackLeftPower), Math.abs(currentBackRightPower)))
         );
 
         if (motorPower > RobotConstants.AUTO_DRIVE_ODOMETRY_FAULT_POWER_THRESHOLD
-                && distanceMoved < RobotConstants.AUTO_DRIVE_ODOMETRY_FAULT_MINIMUM_MOVEMENT_CM) {
+                && distanceMoved < RobotConstants.AUTO_DRIVE_ODOMETRY_FAULT_MINIMUM_MOVEMENT_CM
+                && headingMoved < RobotConstants.AUTO_DRIVE_ODOMETRY_FAULT_MINIMUM_HEADING_CHANGE_DEGREES) {
             if (System.currentTimeMillis() - lastOdometryChangeTime > RobotConstants.AUTO_DRIVE_ODOMETRY_FAULT_TIMEOUT_MS) {
                 lastResult = AutoDriveResult.ODOMETRY_FAULT;
                 lastErrorMessage = String.format("Odometry fault: motors powered (%.2f) but no position change for %dms",
@@ -801,9 +756,11 @@ public class DriveTrain {
                 stopAutoDrive();
                 return false;
             }
-        } else if (distanceMoved >= RobotConstants.AUTO_DRIVE_ODOMETRY_FAULT_MINIMUM_MOVEMENT_CM) {
+        } else if (distanceMoved >= RobotConstants.AUTO_DRIVE_ODOMETRY_FAULT_MINIMUM_MOVEMENT_CM
+                || headingMoved >= RobotConstants.AUTO_DRIVE_ODOMETRY_FAULT_MINIMUM_HEADING_CHANGE_DEGREES) {
             lastOdometryX = currentX;
             lastOdometryY = currentY;
+            lastOdometryHeading = currentHeading;
             lastOdometryChangeTime = System.currentTimeMillis();
         }
 
@@ -819,7 +776,14 @@ public class DriveTrain {
         Waypoint target = currentPath.get(currentWaypointIndex);
 
         // Check for obstacles on path to waypoint
-        if (checkPathObstacle(currentX, currentY, target.x, target.y)) {
+        if (checkPathObstacle(
+                currentX,
+                currentY,
+                currentHeading,
+                target.x,
+                target.y,
+                target.heading
+        )) {
             lastResult = AutoDriveResult.OBSTACLE_DETECTED;
             lastErrorMessage = String.format("Obstacle detected on path to waypoint %d (%s)",
                     currentWaypointIndex, target.name);
@@ -854,9 +818,7 @@ public class DriveTrain {
             yPositionController.reset();
             headingController.reset();
             target = currentPath.get(currentWaypointIndex);
-            errorX = target.x - currentX;
-            errorY = target.y - currentY;
-            headingError = normalizeAngle(target.heading - currentHeading);
+            targetHeading = target.heading;
         }
 
         // Calculate PID outputs
@@ -873,7 +835,7 @@ public class DriveTrain {
         double robotStrafe = -forwardOutput * sinHeading + strafeOutput * cosHeading;
 
         // Set mecanum powers
-        setMecanumPowers(robotForward, robotStrafe, turnOutput);
+        setMecanumPowers(robotForward, robotStrafe, -turnOutput);
 
         return true;
     }
@@ -887,16 +849,36 @@ public class DriveTrain {
      * @param y2 end Y
      * @return true if obstacle detected, false if clear
      */
-    private boolean checkPathObstacle(double x1, double y1, double x2, double y2) {
-        // Path coordinates are at the robot center; inflate obstacles by the footprint radius.
-        double robotCollisionRadius = RobotConstants.ROBOT_COLLISION_RADIUS_CM
+    private boolean checkPathObstacle(
+            double x1,
+            double y1,
+            double heading1,
+            double x2,
+            double y2,
+            double heading2
+    ) {
+        double robotRadius = RobotConstants.ROBOT_COLLISION_RADIUS_CM
                 + RobotConstants.OBSTACLE_CLEARANCE_CM;
+        double hiveCollisionRadius = robotRadius
+                + RobotConstants.HIVE_SUPPORT_COLLISION_RADIUS_CM;
+        for (double supportSign : new double[]{-1.0, 1.0}) {
+            double supportX = supportSign * RobotConstants.HIVE_SUPPORT_CENTER_X_CM;
+            if (lineCapsuleIntersection(
+                    x1,
+                    y1,
+                    x2,
+                    y2,
+                    supportX,
+                    -RobotConstants.HIVE_SUPPORT_HALF_LENGTH_CM,
+                    supportX,
+                    RobotConstants.HIVE_SUPPORT_HALF_LENGTH_CM,
+                    hiveCollisionRadius
+            )) {
+                return true;
+            }
+        }
 
-        // Check static obstacles (BIOBUZZ 2026-27 field elements) - using circular approximation
         double[][] obstacles = {
-                RobotConstants.OBSTACLE_HIVE,
-                RobotConstants.OBSTACLE_BLUE_GARDEN,
-                RobotConstants.OBSTACLE_RED_GARDEN,
                 RobotConstants.OBSTACLE_BLUE_FLOWER,
                 RobotConstants.OBSTACLE_RED_FLOWER,
                 RobotConstants.OBSTACLE_AUDIENCE_FLOWER,
@@ -906,7 +888,7 @@ public class DriveTrain {
         for (double[] obstacleCoordinates : obstacles) {
             double obstacleX = obstacleCoordinates[0];
             double obstacleY = obstacleCoordinates[1];
-            double obstacleRadius = obstacleCoordinates[2] + robotCollisionRadius;
+            double obstacleRadius = obstacleCoordinates[2] + robotRadius;
             if (lineCircleIntersection(
                     x1,
                     y1,
@@ -920,19 +902,23 @@ public class DriveTrain {
             }
         }
 
-        // Check field walls with buffer (field is centered at 0,0 with ±182.88cm bounds)
-        // Use the circumscribed radius so wall clearance remains safe at any heading.
-        double wallBuffer = RobotConstants.FIELD_WALL_BUFFER_CM + robotCollisionRadius;
-        double halfLength = RobotConstants.FIELD_LENGTH_CM / 2.0;
-        double halfWidth = RobotConstants.FIELD_WIDTH_CM / 2.0;
-        if (x1 - wallBuffer < -halfLength || x1 + wallBuffer > halfLength
-                || y1 - wallBuffer < -halfWidth || y1 + wallBuffer > halfWidth
-                || x2 - wallBuffer < -halfLength || x2 + wallBuffer > halfLength
-                || y2 - wallBuffer < -halfWidth || y2 + wallBuffer > halfWidth) {
+        if (!isInsideField(x1, y1, heading1) || !isInsideField(x2, y2, heading2)) {
             return true;
         }
 
         return false;
+    }
+
+    private boolean isInsideField(double x, double y, double headingDegrees) {
+        double headingRadians = Math.toRadians(headingDegrees);
+        double halfExtentX = Math.abs(Math.cos(headingRadians)) * RobotConstants.ROBOT_HALF_LENGTH_CM
+                + Math.abs(Math.sin(headingRadians)) * RobotConstants.ROBOT_HALF_WIDTH_CM;
+        double halfExtentY = Math.abs(Math.sin(headingRadians)) * RobotConstants.ROBOT_HALF_LENGTH_CM
+                + Math.abs(Math.cos(headingRadians)) * RobotConstants.ROBOT_HALF_WIDTH_CM;
+        return Math.abs(x) + halfExtentX
+                <= RobotConstants.HALF_FIELD_LENGTH_CM + RobotConstants.FIELD_EDGE_TOLERANCE_CM
+                && Math.abs(y) + halfExtentY
+                <= RobotConstants.HALF_FIELD_WIDTH_CM + RobotConstants.FIELD_EDGE_TOLERANCE_CM;
     }
 
     /**
@@ -944,8 +930,18 @@ public class DriveTrain {
         double dy = y2 - y1;
         double fx = x1 - centerX;
         double fy = y1 - centerY;
+        double endX = x2 - centerX;
+        double endY = y2 - centerY;
+
+        if (fx * fx + fy * fy <= radius * radius
+                || endX * endX + endY * endY <= radius * radius) {
+            return true;
+        }
 
         double a = dx * dx + dy * dy;
+        if (a == 0.0) {
+            return fx * fx + fy * fy <= radius * radius;
+        }
         double b = 2 * (fx * dx + fy * dy);
         double c = (fx * fx + fy * fy) - radius * radius;
 
@@ -959,6 +955,93 @@ public class DriveTrain {
         return (t1 >= 0 && t1 <= 1) || (t2 >= 0 && t2 <= 1);
     }
 
+    private static boolean lineCapsuleIntersection(
+            double pathX1,
+            double pathY1,
+            double pathX2,
+            double pathY2,
+            double capsuleX1,
+            double capsuleY1,
+            double capsuleX2,
+            double capsuleY2,
+            double radius
+    ) {
+        if (lineSegmentsIntersect(
+                pathX1, pathY1, pathX2, pathY2,
+                capsuleX1, capsuleY1, capsuleX2, capsuleY2
+        )) {
+            return true;
+        }
+
+        double minimumDistanceSquared = Math.min(
+                Math.min(
+                        pointSegmentDistanceSquared(
+                                pathX1, pathY1, capsuleX1, capsuleY1, capsuleX2, capsuleY2
+                        ),
+                        pointSegmentDistanceSquared(
+                                pathX2, pathY2, capsuleX1, capsuleY1, capsuleX2, capsuleY2
+                        )
+                ),
+                Math.min(
+                        pointSegmentDistanceSquared(
+                                capsuleX1, capsuleY1, pathX1, pathY1, pathX2, pathY2
+                        ),
+                        pointSegmentDistanceSquared(
+                                capsuleX2, capsuleY2, pathX1, pathY1, pathX2, pathY2
+                        )
+                )
+        );
+        return minimumDistanceSquared <= radius * radius;
+    }
+
+    private static boolean lineSegmentsIntersect(
+            double x1, double y1, double x2, double y2,
+            double x3, double y3, double x4, double y4
+    ) {
+        double denominator = (x2 - x1) * (y4 - y3) - (y2 - y1) * (x4 - x3);
+        double numeratorPath = (x3 - x1) * (y4 - y3) - (y3 - y1) * (x4 - x3);
+        double numeratorCapsule = (x3 - x1) * (y2 - y1) - (y3 - y1) * (x2 - x1);
+
+        if (Math.abs(denominator) < 1e-9) {
+            return pointSegmentDistanceSquared(x1, y1, x3, y3, x4, y4) < 1e-12
+                    || pointSegmentDistanceSquared(x2, y2, x3, y3, x4, y4) < 1e-12
+                    || pointSegmentDistanceSquared(x3, y3, x1, y1, x2, y2) < 1e-12
+                    || pointSegmentDistanceSquared(x4, y4, x1, y1, x2, y2) < 1e-12;
+        }
+
+        double pathFraction = numeratorPath / denominator;
+        double capsuleFraction = numeratorCapsule / denominator;
+        return pathFraction >= 0.0 && pathFraction <= 1.0
+                && capsuleFraction >= 0.0 && capsuleFraction <= 1.0;
+    }
+
+    private static double pointSegmentDistanceSquared(
+            double pointX,
+            double pointY,
+            double segmentX1,
+            double segmentY1,
+            double segmentX2,
+            double segmentY2
+    ) {
+        double segmentX = segmentX2 - segmentX1;
+        double segmentY = segmentY2 - segmentY1;
+        double segmentLengthSquared = segmentX * segmentX + segmentY * segmentY;
+        if (segmentLengthSquared == 0.0) {
+            double dx = pointX - segmentX1;
+            double dy = pointY - segmentY1;
+            return dx * dx + dy * dy;
+        }
+
+        double fraction = ((pointX - segmentX1) * segmentX
+                + (pointY - segmentY1) * segmentY) / segmentLengthSquared;
+        fraction = Math.max(0.0, Math.min(1.0, fraction));
+        double closestX = segmentX1 + fraction * segmentX;
+        double closestY = segmentY1 + fraction * segmentY;
+        double dx = pointX - closestX;
+        double dy = pointY - closestY;
+        return dx * dx + dy * dy;
+    }
+
     /**
      * Normalizes angle to [-180, 180) degrees.
      */
@@ -970,95 +1053,42 @@ public class DriveTrain {
 
     // ---- Key Point Auto-Drive Methods (Easily Callable) ----
 
-    /**
-     * Drives to the field center.
-     */
-    public boolean driveToFieldCenter() {
-        return driveTo(Waypoint.fromArray(RobotConstants.FIELD_CENTER, "FieldCenter"));
+    public boolean driveToBlueHiveApproach() {
+        return driveTo(Waypoint.fromArray(RobotConstants.BLUE_HIVE_APPROACH_POSE, "BlueHiveApproach"));
     }
 
-    /**
-     * Drives to the blue alliance wall center.
-     */
-    public boolean driveToBlueWallCenter() {
-        return driveTo(Waypoint.fromArray(RobotConstants.BLUE_WALL_CENTER, "BlueWallCenter"));
+    public boolean driveToRedHiveApproach() {
+        return driveTo(Waypoint.fromArray(RobotConstants.RED_HIVE_APPROACH_POSE, "RedHiveApproach"));
     }
 
-    /**
-     * Drives to the red alliance wall center.
-     */
-    public boolean driveToRedWallCenter() {
-        return driveTo(Waypoint.fromArray(RobotConstants.RED_WALL_CENTER, "RedWallCenter"));
+    public boolean driveToBlueFlowerApproach() {
+        return driveTo(Waypoint.fromArray(RobotConstants.BLUE_FLOWER_APPROACH_POSE, "BlueFlowerApproach"));
     }
 
-    /**
-     * Drives to the blue hive cell (scoring position).
-     */
-    public boolean driveToBlueHiveCell() {
-        return driveTo(Waypoint.fromArray(RobotConstants.BLUE_HIVE_CELL, "BlueHiveCell"));
+    public boolean driveToRedFlowerApproach() {
+        return driveTo(Waypoint.fromArray(RobotConstants.RED_FLOWER_APPROACH_POSE, "RedFlowerApproach"));
     }
 
-    /**
-     * Drives to the red hive cell (scoring position).
-     */
-    public boolean driveToRedHiveCell() {
-        return driveTo(Waypoint.fromArray(RobotConstants.RED_HIVE_CELL, "RedHiveCell"));
+    public boolean driveToAudienceFlowerApproach() {
+        return driveTo(Waypoint.fromArray(
+                RobotConstants.AUDIENCE_FLOWER_APPROACH_POSE,
+                "AudienceFlowerApproach"
+        ));
     }
 
-    /**
-     * Drives to the blue flower (on blue alliance wall).
-     */
-    public boolean driveToBlueFlower() {
-        return driveTo(Waypoint.fromArray(RobotConstants.BLUE_FLOWER, "BlueFlower"));
+    public boolean driveToFarWallFlowerApproach() {
+        return driveTo(Waypoint.fromArray(
+                RobotConstants.FAR_WALL_FLOWER_APPROACH_POSE,
+                "FarWallFlowerApproach"
+        ));
     }
 
-    /**
-     * Drives to the red flower (on red alliance wall).
-     */
-    public boolean driveToRedFlower() {
-        return driveTo(Waypoint.fromArray(RobotConstants.RED_FLOWER, "RedFlower"));
+    public boolean driveToBlueGardenApproach() {
+        return driveTo(Waypoint.fromArray(RobotConstants.BLUE_GARDEN_APPROACH_POSE, "BlueGardenApproach"));
     }
 
-    /**
-     * Drives to the audience wall flower (far wall, left side).
-     */
-    public boolean driveToAudienceFlower() {
-        return driveTo(Waypoint.fromArray(RobotConstants.AUDIENCE_FLOWER, "AudienceFlower"));
-    }
-
-    /**
-     * Drives to the far wall flower (far wall, right side).
-     */
-    public boolean driveToFarWallFlower() {
-        return driveTo(Waypoint.fromArray(RobotConstants.FAR_WALL_FLOWER, "FarWallFlower"));
-    }
-
-    /**
-     * Drives to the blue garden (far wall, right corner from blue perspective).
-     */
-    public boolean driveToBlueGarden() {
-        return driveTo(Waypoint.fromArray(RobotConstants.BLUE_GARDEN, "BlueGarden"));
-    }
-
-    /**
-     * Drives to the red garden (far wall, left corner from red perspective).
-     */
-    public boolean driveToRedGarden() {
-        return driveTo(Waypoint.fromArray(RobotConstants.RED_GARDEN, "RedGarden"));
-    }
-
-    /**
-     * Drives to the blue loading zone.
-     */
-    public boolean driveToBlueLoadingZone() {
-        return driveTo(Waypoint.fromArray(RobotConstants.BLUE_LOADING_ZONE, "BlueLoadingZone"));
-    }
-
-    /**
-     * Drives to the red loading zone.
-     */
-    public boolean driveToRedLoadingZone() {
-        return driveTo(Waypoint.fromArray(RobotConstants.RED_LOADING_ZONE, "RedLoadingZone"));
+    public boolean driveToRedGardenApproach() {
+        return driveTo(Waypoint.fromArray(RobotConstants.RED_GARDEN_APPROACH_POSE, "RedGardenApproach"));
     }
 
     /**
@@ -1089,11 +1119,10 @@ public class DriveTrain {
         }
     }
 
-    /**
-     * Creates a path through multiple key points.
-     * Example: driveThroughPath(Waypoint.fromArray(FIELD_CENTER), Waypoint.fromArray(BLUE_HIVE_CELL))
-     */
     public boolean driveThroughPath(Waypoint... waypoints) {
+        if (waypoints == null) {
+            return driveThrough(null);
+        }
         List<Waypoint> list = new ArrayList<>();
         for (Waypoint wp : waypoints) {
             if (wp != null) list.add(wp);

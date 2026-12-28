@@ -104,11 +104,12 @@ then Start. Always verify that the displayed OpMode is the intended one.
 | Area | Responsibility |
 | --- | --- |
 | [`HardwareNames.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/HardwareNames.java) | Exact Robot Configuration device names and device roles. |
-| [`RobotConstants.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/RobotConstants.java) | Drive feature flags, tuning values, fault thresholds, field poses, color thresholds, and E-stop options. |
+| [`RobotConstants.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/RobotConstants.java) | Drive and odometry tuning, robot dimensions, field poses, fault thresholds, color thresholds, and E-stop options. |
 | [`RobotHardware.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/RobotHardware.java) | Creates subsystems and calls each subsystem's update once per cycle. |
-| [`DriveTrain.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/subsystems/DriveTrain.java) | Tank and mecanum motor control, ramping, fault reporting, and waypoint drive logic. |
+| [`DriveTrain.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/subsystems/DriveTrain.java) | Mecanum motor control, ramping, fault reporting, and waypoint drive logic. |
 | [`Intake.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/subsystems/Intake.java) | Intake state machine, jam recovery, and fault reporting. |
 | [`FlyWheel.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/subsystems/FlyWheel.java) | Flywheel velocity PID control and fault/E-stop handling. |
+| [`BallLaunchSequence.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/BallLaunchSequence.java) | Nonblocking TeleOp launch sequence: validate ball and pose, align, aim, spin up, and feed. |
 | [`Aimer.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/subsystems/Aimer.java) | Servo position selection and color-based ball-size detection. |
 | [`TwoWheelOdometry.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/odometry/TwoWheelOdometry.java) | Pose estimate from two encoder pods and the Control Hub IMU. |
 | [`RobotMonitor.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/debug/RobotMonitor.java) | Shared OpMode initialization, E-stop polling, and Driver Station telemetry. |
@@ -120,38 +121,34 @@ Device strings in `HardwareNames` must match the configured names exactly,
 including capitalization. A missing or wrongly typed hardware device normally
 causes initialization to fail when `hardwareMap.get(...)` runs.
 
-### Devices used by the current two-motor configuration
+### Devices used by the robot
 
-The current drive mode is tank (`MECANUM_DRIVE_INSTALLED = false`) with
-odometry enabled (`ODOMETRY_INSTALLED = true`). The shared
-`RobotHardware.init()` creates all four subsystems, so configure all of these
-devices for the standard team OpModes:
+The drivetrain is four-wheel mecanum. `RobotHardware.init()` maps the drive,
+intake, flywheel, aimer, and feeder hardware for team OpModes:
 
 | Robot Configuration name | Expected type | Purpose |
 | --- | --- | --- |
-| `LeftDriveMotor` | DC motor | Left side of current tank drive. |
-| `RightDriveMotor` | DC motor | Right side of current tank drive. |
+| `FrontLeftDriveMotor` | DC motor | Front-left mecanum wheel. |
+| `FrontRightDriveMotor` | DC motor | Front-right mecanum wheel. |
+| `BackLeftDriveMotor` | DC motor | Back-left mecanum wheel. |
+| `BackRightDriveMotor` | DC motor | Back-right mecanum wheel. |
 | `IntakeMotor` | DC motor | Intake mechanism. |
 | `FlyWheelMotor` | DC motor | Flywheel. |
 | `AimerServo` | Servo | Ball guide / aimer position. |
 | `ColorSensor` | Color sensor | Ball color and approximate size detection. |
+| `BallPusherServo` | Servo | Ball feeder pusher. |
+| `EarlyStopperServo` | Servo | Ball feeder stopper. |
 
 The Control Hub voltage sensor is read when available. Team code reads the
 default hub IMU name `imu` when odometry is enabled.
 
-### Additional devices for odometry and mecanum
+### Additional devices for odometry
 
 Set `ODOMETRY_INSTALLED` to `true` only when both tracking pods and the IMU are
-configured and physically checked. Set `MECANUM_DRIVE_INSTALLED` to `true`
-only when all four mecanum motors are configured and physically checked.
-Odometry may be enabled with either tank or mecanum drive.
+configured and physically checked. Mecanum is the only supported drivetrain.
 
 | Robot Configuration name | Purpose |
 | --- | --- |
-| `FrontLeftDriveMotor` | Front-left mecanum wheel. |
-| `FrontRightDriveMotor` | Front-right mecanum wheel. |
-| `BackLeftDriveMotor` | Back-left mecanum wheel. |
-| `BackRightDriveMotor` | Back-right mecanum wheel. |
 | `OdoForward` | Forward-aligned odometry encoder pod. |
 | `OdoStrafe` | Strafe-aligned odometry encoder pod. |
 | `imu` | Control Hub built-in IMU. |
@@ -178,8 +175,7 @@ Configuration.
    saturation, and value thresholds if needed.
 5. For odometry, set wheel diameter, ticks per revolution, direction signs,
    pod offsets, and IMU orientation from measured hardware.
-6. Enable odometry and mecanum drive independently, only after the hardware
-   for each feature is present and its direction/scale is validated.
+6. Enable odometry only after its hardware and direction/scale are validated.
 
 ## 5. Runtime architecture
 
@@ -287,52 +283,38 @@ class rather than copying the complete control loop.
   the shared driver logic.
 - **Testing:** a separate test OpMode; read it before enabling or using it.
 
-The current drive-mode flag is false, so standard TeleOp uses the two-motor
-tank path. The alternate mecanum path is already represented in code, but
-requires the extra hardware and flag change described above.
+Standard TeleOp always uses the four-wheel mecanum drive. Circle resets the
+odometry estimate when odometry is installed.
 
 ### Autonomous modes
 
 - **Auto - Blue/Red Start Pos 1/2/3/Unk:** launchers extending
-  `AutoLauncher`. The base routine sets an assumed start pose and attempts to
-  drive to the alliance hive cell, field center, then alliance flower.
+  `AutoLauncher`. The base routine sets the configured robot-center pose and
+  follows the safe alliance-side staging route.
 - **Auto Leave:** a simple timed routine that drives forward at configured
   low power, waits, then reverses for the same duration. It does not use
   odometry to stop at a field coordinate.
 - **Vision Op Mode:** initializes an AprilTag processor and reports the
   detection count; it is a vision demonstration, not a field-driving routine.
 
-**Important readiness note:** the `AutoLauncher` waypoint routine requires
-`MECANUM_DRIVE_INSTALLED = true` and `ODOMETRY_INSTALLED = true` with a valid
-two-wheel odometry/IMU setup. The current configuration has odometry enabled
-but tank drive selected, so these launcher routines cannot execute their
-mecanum waypoint navigation. Do not select them for a match until mecanum
-drive and odometry have both been enabled and tested. `Auto Leave` uses timed
-tank-style commands and does not have this waypoint requirement.
+**Readiness note:** the `AutoLauncher` staging route requires
+`ODOMETRY_INSTALLED = true` with valid two-wheel odometry and IMU calibration.
+It moves inward from the selected starting wall, then visits safe hive and
+flower staging poses. It reports and stops at the first failed move.
+`Auto Leave` uses timed mecanum commands and does not use odometry.
 
-The default `AutoLauncher` sample route only navigates to waypoints; it does
-not implement all scoring actions. Waypoint arrays, obstacle estimates, and
-PID tuning values are configuration inputs, not evidence that a path has been
-field-validated.
+The sample route only navigates to staging poses; it does not perform scoring.
+Waypoint coordinates, obstacle estimates, and PID values still require
+validation on the actual field.
 
-## 7. Drive modes, odometry, and field coordinates
-
-### Tank drive
-
-When `MECANUM_DRIVE_INSTALLED` is false, only the configured left and right
-drive motors are mapped. The driver loop sends left-stick Y to the left side
-and right-stick Y to the right side. If `ODOMETRY_INSTALLED` is true, the
-tracking pods and IMU are also mapped and the pose is updated and displayed
-while driving. The source reverses the left motor direction in software;
-confirm forward motion on the physical robot.
+## 7. Drive, odometry, and field coordinates
 
 ### Mecanum drive
 
-When enabled, the four wheel powers are calculated from forward, strafe, and
+The four wheel powers are calculated from forward, strafe, and
 turn inputs, normalized to avoid exceeding motor power bounds, scaled by the
-selected speed multiplier, and ramped in `DriveTrain.update()`. Positive
-strafe/turn signs follow the current `DriveTrain` documentation and should be
-checked by lifting the robot before the first test.
+selected speed multiplier, and ramped in `DriveTrain.update()`. Verify wheel
+and turn directions with the robot lifted before the first test.
 
 Acceleration, deceleration, wheel reverse flags, and drive fault thresholds
 are in `RobotConstants`. `setSpeedMultiplier()` affects subsequent target
@@ -341,7 +323,7 @@ powers; the driver fast/slow buttons select 1.0 and 0.5 respectively.
 ### Odometry and coordinate frames
 
 `TwoWheelOdometry` uses a forward encoder pod, a strafe encoder pod, and IMU
-yaw. It converts encoder deltas to inches, compensates for configured pod
+yaw. It converts encoder deltas to centimeters, compensates for configured pod
 mount offsets during turns, and integrates displacement into the field pose.
 `resetPose()` resets the estimate to `(0, 0, 0°)`; it does not physically move
 the robot or establish its field starting location.
@@ -352,12 +334,18 @@ Field convention used by `RobotConstants`:
 - `+X`: toward the Blue alliance wall; `-X`: toward the Red alliance wall.
 - `+Y`: toward the far wall; `-Y`: toward the audience wall.
 - Heading: `0°` along `+X`; positive counter-clockwise.
-- Units: inches for position and degrees for headings in waypoint arrays.
+- Units: centimeters for positions and degrees for headings in waypoint arrays.
+- Robot poses identify the chassis center; the chassis is 42 cm long and 44 cm
+  wide. Heading `0°` points along `+X`, `90°` along `+Y`, `180°` along `-X`,
+  and `270°` along `-Y`.
 
-`AutoLauncher` initializes odometry to a configured starting pose before
-starting the routine. This is an assumption based on the selected launcher,
-not an absolute localization measurement. Confirm placement, pod geometry,
-encoder signs, IMU orientation, and drift experimentally.
+`AutoLauncher` initializes odometry from the configured center pose. Blue
+starts touch the Blue wall and face `180°` toward the field center; Red starts
+touch the Red wall and face `0°`. Matching Blue/Red position numbers are
+reflections through the field center. This is an assumption, not an absolute
+localization measurement. Confirm placement, pod geometry, encoder signs, IMU
+orientation, and drift experimentally. See
+[`field-reference.md`](field-reference.md) for exact poses and staging points.
 
 ### Waypoint drive
 
@@ -375,6 +363,30 @@ Check both the result and `getLastAutoDriveError()` when a move fails. A
 waypoint is a target pose `(x, y, heading)`; it is not automatically a
 collision-free path. Validate route geometry and obstacle assumptions on the
 real field at safe speed.
+
+### TeleOp assisted controls
+
+The shared driver OpMode uses R3 to toggle between direct right-stick turning
+and field-relative heading selection. L3 captures the current odometry pose
+and enables bounded translation/heading PD corrections; those corrections
+respond to measured displacement, not a direct force sensor. Press L3 again to
+release the hold. D-pad Left selects the alliance LOADING ZONE park target,
+Right selects the alliance GARDEN staging target, Up selects the nearest of
+the two configured launch poses for the current HIVE orientation, and Down
+records a HIVE TIP confirmed by the driver coach. Stick input cancels an active
+auto-drive task. See the [driver controls reference](../driverinfo.md) for the
+bindings and [field reference](field-reference.md) for geometry and
+calibration limits.
+
+Cross/A starts `BallLaunchSequence`, which moves to the nearest configured
+pose for the current alliance and HIVE orientation, aims, spins up, and feeds
+up to four balls. D-pad Up only pre-positions and does not fire. The sequence
+requires odometry and measured launch poses; Cross/A clears a latched flywheel
+fault on its first press without launching. Circle/B, manual stick movement,
+D-pad actions, R3/L3 changes, or an E-stop cancel the active sequence.
+Launch-pose coordinates are deliberately left unconfigured until measured
+for the physical robot. The game manual specifies scoring zones and rules, not
+safe robot-specific shooter poses.
 
 ## 8. Safety, faults, and telemetry
 
@@ -409,6 +421,11 @@ When debugging, read the reported subsystem, motor name, fault label, and
 reason first. Then inspect wiring, motor direction, encoder connection,
 mechanical binding, battery voltage, and the relevant threshold. Do not
 silence a fault by raising limits until the mechanical cause is understood.
+
+Automatic recovery is intentionally limited to the intake's bounded jam
+recovery sequence. A critical motor fault latches that subsystem off and
+requires an operator reset after inspection; software cannot safely repair
+loose wiring, a failed encoder, a jammed mechanism, or a damaged motor.
 
 ### Driver Station telemetry and live dashboard
 
@@ -460,7 +477,7 @@ physical correctness or autonomous readiness.
 | OpMode missing from Driver Station list | Confirm it compiles, has `@TeleOp` or `@Autonomous`, is not disabled, and the updated Robot Controller app is installed. |
 | Error during OpMode initialization | Match each required `HardwareNames` string and expected device type to the active Robot Configuration. Check the mode-specific hardware list. |
 | Robot moves backward or turns unexpectedly | Lift the robot, verify motor directions, gamepad axis signs, and `MECANUM_REVERSE_*` flags. |
-| Mecanum TeleOp or waypoint auto cannot initialize/run | Confirm the four mecanum motor names and `MECANUM_DRIVE_INSTALLED = true`; waypoint auto also requires both pod names, IMU orientation, encoder directions, and `ODOMETRY_INSTALLED = true`. |
+| Mecanum TeleOp or waypoint auto cannot initialize/run | Confirm the four drive motor names; waypoint auto also requires both pod names, IMU orientation, encoder directions, and `ODOMETRY_INSTALLED = true`. |
 | Odometry drifts or moves on the wrong axis | Verify pod mounting/alignment, wheel diameter, ticks/revolution, sign constants, pod offsets, IMU mounting direction, and pose reset/start assumptions. |
 | Mechanism stays off after an error | Read Driver Station fault/E-stop telemetry. Hold SHARE/BACK to reset all latches, then use the mechanism toggle as described in [`driverinfo.md`](../driverinfo.md). |
 | PID target is not reached | Check encoder readings, motor direction, power limits, target units (ticks/second for flywheel), PID gains, and battery voltage. Test safely before tuning. |
