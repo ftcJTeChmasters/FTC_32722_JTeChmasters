@@ -400,7 +400,7 @@ public class RobotConstants {
     public static final int COLOR_YELLOW_HUE_MAX = 90;
 
     /** Minimum color sensor saturation to consider a valid color reading. */
-    public static final double COLOR_MIN_SATURATION = 0.2;
+    public static final double COLOR_MIN_SATURATION = 0.002;
 
     /** Minimum color sensor value (brightness) to consider a valid color reading. */
     public static final double COLOR_MIN_VALUE = 0.2;
