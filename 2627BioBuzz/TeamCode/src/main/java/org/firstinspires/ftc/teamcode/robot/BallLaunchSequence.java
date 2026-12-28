@@ -124,9 +124,16 @@ public class BallLaunchSequence {
         }
 
         switch (state) {
-            case CHECK_INITIAL_BALL:
-                configureShot(aimer.getLastDetectedBallType());
+            case CHECK_INITIAL_BALL: {
+                Aimer.BallType initialBallType = aimer.getLastDetectedBallType();
+                if (initialBallType != Aimer.BallType.UNKNOWN) {
+                    configureShot(initialBallType);
+                } else if (hasWaited(RobotConstants.LAUNCH_INITIAL_BALL_DETECTION_TIMEOUT_MS)) {
+                    fail("No initial ball detected by the color sensor within "
+                            + RobotConstants.LAUNCH_INITIAL_BALL_DETECTION_TIMEOUT_MS + " ms.");
+                }
                 break;
+            }
 
             case WAIT_FOR_FLYWHEEL:
                 waitForShotReadiness();
@@ -517,6 +524,11 @@ public class BallLaunchSequence {
                 || !isValidServoPosition(RobotConstants.EARLY_STOPPER_CLOSED_POSITION)
                 || !isValidServoPosition(RobotConstants.EARLY_STOPPER_OPEN_POSITION)) {
             return "Launcher servo positions must be finite values from 0.0 to 1.0 in RobotConstants.";
+        }
+        if (Math.abs(RobotConstants.BALL_PUSHER_START_POSITION - RobotConstants.BALL_PUSHER_STAGE_POSITION) < 0.01
+                || Math.abs(RobotConstants.BALL_PUSHER_STAGE_POSITION - RobotConstants.BALL_PUSHER_FULL_POSITION) < 0.01
+                || Math.abs(RobotConstants.EARLY_STOPPER_CLOSED_POSITION - RobotConstants.EARLY_STOPPER_OPEN_POSITION) < 0.01) {
+            return "Pusher start/stage/full and stopper open/closed positions must differ in RobotConstants.";
         }
         if (RobotConstants.LAUNCH_MAXIMUM_BALLS_PER_SEQUENCE < 1) {
             return "Launch maximum ball count must be at least one.";

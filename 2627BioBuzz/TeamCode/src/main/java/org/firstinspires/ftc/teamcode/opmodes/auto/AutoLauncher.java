@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.opmodes.auto;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 
 import org.firstinspires.ftc.teamcode.config.RobotConstants;
+import org.firstinspires.ftc.teamcode.robot.BallLaunchSequence;
 import org.firstinspires.ftc.teamcode.robot.RobotHardware;
 import org.firstinspires.ftc.teamcode.robot.debug.RobotMonitor;
 import org.firstinspires.ftc.teamcode.robot.subsystems.DriveTrain;
@@ -40,13 +41,6 @@ public abstract class AutoLauncher extends LinearOpMode {
             }
         }
         return DriveTrain.Waypoint.fromArray(pose, "Start_" + allianceColor + "_" + startPosition);
-    }
-
-    private DriveTrain.Waypoint getHiveApproachWaypoint() {
-        double[] pose = allianceColor == AllianceColor.BLUE
-                ? RobotConstants.BLUE_HIVE_APPROACH_POSE
-                : RobotConstants.RED_HIVE_APPROACH_POSE;
-        return DriveTrain.Waypoint.fromArray(pose, allianceColor + "HiveApproach");
     }
 
     private DriveTrain.Waypoint getParkingWaypoint() {
@@ -106,25 +100,89 @@ public abstract class AutoLauncher extends LinearOpMode {
     }
 
     protected void runAutoRoutine() {
-        DriveTrain.Waypoint start = getStartWaypoint();
-        double departureX = start.x - Math.copySign(
-                RobotConstants.AUTO_START_DEPARTURE_DISTANCE_CM,
-                start.x
+        robot.driveTrain.setRampRates(
+                RobotConstants.AUTO_DRIVE_ACCELERATION_RATE,
+                RobotConstants.DRIVETRAIN_DECELERATION_RATE
         );
-        DriveTrain.Waypoint departure = new DriveTrain.Waypoint(
-                departureX,
-                start.y,
-                start.heading,
-                "ClearAllianceWall"
-        );
+        DriveTrain.Waypoint parking = getParkingWaypoint();
+        if (parking == null) {
+            monitor.setCurrentTask("Auto park unavailable: invalid park pose in RobotConstants");
+            monitor.setDriverStationExtra("AutoDriveError", "Invalid park pose in RobotConstants");
+            telemetry.addLine("Auto park unavailable: invalid park pose in RobotConstants.");
+            telemetry.update();
+            return;
+        }
 
-        if (!driveToWaypoint(departure)) {
+        BallLaunchSequence launchSequence = new BallLaunchSequence(
+                robot.aimer,
+                robot.ballFeeder,
+                robot.driveTrain,
+                robot.flyWheel
+        );
+        monitor.setCurrentTask("Starting autonomous launch sequence");
+        monitor.setDriverStationExtra("Auto park target", parking.name);
+        boolean sequenceStarted = launchSequence.start(false, true);
+        if (!sequenceStarted) {
+            monitor.setDriverStationExtra("Launch sequence", launchSequence.getErrorMessage());
+        }
+
+        double parkEtaSeconds = robot.driveTrain.estimateDriveTimeSeconds(parking);
+        long nextParkEtaUpdate = System.currentTimeMillis() + RobotConstants.AUTO_DRIVE_ETA_UPDATE_INTERVAL_MS;
+        while (sequenceStarted && launchSequence.isActive() && opModeIsActive()) {
+            long now = System.currentTimeMillis();
+            if (now >= nextParkEtaUpdate) {
+                parkEtaSeconds = robot.driveTrain.estimateDriveTimeSeconds(parking);
+                nextParkEtaUpdate = now + RobotConstants.AUTO_DRIVE_ETA_UPDATE_INTERVAL_MS;
+            }
+
+            if (RobotConstants.AUTO_PARK_DEADLINE_ENABLED) {
+                double latestParkStartSeconds = RobotConstants.AUTO_PARK_DEADLINE_SECONDS
+                        - parkEtaSeconds
+                        - RobotConstants.AUTO_PARK_DEADLINE_MARGIN_SECONDS;
+                if (!Double.isFinite(parkEtaSeconds) || getRuntime() >= latestParkStartSeconds) {
+                    launchSequence.cancel();
+                    monitor.setDriverStationExtra(
+                            "Launch sequence",
+                            "Stopped to meet the park deadline"
+                    );
+                    break;
+                }
+            }
+
+            launchSequence.update();
+            monitor.update();
+            monitor.setDriverStationExtra(
+                    "Park ETA",
+                    Double.isFinite(parkEtaSeconds)
+                            ? String.format("%.1f s", parkEtaSeconds)
+                            : "Route unavailable"
+            );
+            monitor.setDriverStationExtra("Launch sequence", launchSequence.getState().name());
+            idle();
+        }
+
+        if (!opModeIsActive()) {
+            if (launchSequence.isActive()) {
+                launchSequence.cancel();
+            }
+            robot.driveTrain.stopImmediately();
             return;
         }
-        if (!driveToWaypoint(getHiveApproachWaypoint())) {
-            return;
+
+        if (launchSequence.getState() == BallLaunchSequence.State.ERROR) {
+            String error = launchSequence.getErrorMessage();
+            monitor.setDriverStationExtra("Launch sequence", error);
+            monitor.setCurrentTask("Launch sequence failed; continuing to park: " + error);
+            telemetry.addLine("Launch sequence failed; continuing to park: " + error);
+            telemetry.update();
+        } else if (launchSequence.getState() == BallLaunchSequence.State.COMPLETE) {
+            monitor.setDriverStationExtra(
+                    "Launch sequence",
+                    "Complete: " + launchSequence.getShotsFired() + " shots"
+            );
         }
-        driveToWaypoint(getParkingWaypoint());
+
+        driveToWaypoint(parking);
     }
 
     private boolean driveToWaypoint(DriveTrain.Waypoint waypoint) {
@@ -138,6 +196,10 @@ public abstract class AutoLauncher extends LinearOpMode {
             robot.driveTrain.updateAutoDrive();
             monitor.update();
             monitor.setDriverStationExtra(
+                    "Drive ETA",
+                    String.format("%.1f s", robot.driveTrain.getEstimatedAutoDriveTimeRemainingSeconds())
+            );
+            monitor.setDriverStationExtra(
                     "Current pose",
                     String.format(
                             "X=%.1fcm Y=%.1fcm H=%.1f°",
@@ -147,6 +209,7 @@ public abstract class AutoLauncher extends LinearOpMode {
                     )
             );
             monitor.setDriverStationExtra("Target", robot.driveTrain.getCurrentWaypointName());
+            idle();
         }
 
         if (!opModeIsActive()) {

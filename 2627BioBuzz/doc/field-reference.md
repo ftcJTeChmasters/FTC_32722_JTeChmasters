@@ -95,7 +95,7 @@ They are staging points, not scoring/contact poses.
 
 | Staging point | Blue/field pose `(X, Y, heading)` cm/degrees | Mirrored pose |
 | --- | --- | --- |
-| Blue/Red hive | `(90.2, -66.4, 143.6°)` | `(-90.2, 66.4, 323.6°)` |
+| Blue/Red hive | `(113.3, -83.4, 143.6°)` | `(-113.3, 83.4, 323.6°)` |
 | Blue/Red flower | `(122.88, -58.93, 0°)` | `(-122.88, 58.93, 180°)` |
 | Blue/Red garden | `(152.4, 152.4, 90°)` | `(-152.4, -152.4, 270°)` |
 | Audience-wall flower | `(58.93, -122.88, 270°)` | — |
@@ -105,9 +105,10 @@ The garden staging poses are `(152.4, 152.4, 90°)` for Blue and its mirror for
 Red. Auto-park targets are robot-center targets near the Loading Zone, not
 start poses or coordinates published by the manual.
 
-The auto-drive routines stop and report a failed waypoint, obstruction, or
-odometry fault. The Garden and park paths are approximate and must be tested
-at low speed on the team's physical field before competition use.
+Intermediate route points are passed through; auto-drive stops at the final
+target or reports an obstruction, timeout, or odometry fault. The route
+planner uses the simplified obstacle geometry below and does not provide a
+live map. Garden and park paths must be tested on the team's physical field.
 
 The manual defines each GARDEN as a tape-marked scoring zone approximately
 23 in. by 2 in.; it is not a solid field obstacle. Section 9.6 and Figures
@@ -143,9 +144,17 @@ approximations for the FLOWERS:
 | Each FLOWER | Circle at its center above, radius 15.24 cm |
 
 Collision checks add the robot's 30.41 cm circumscribed radius and an additional
-10.16 cm margin. A detected obstruction stops auto-drive and reports failure;
-the current controller does not plan a detour. The approximations do not
-guarantee clearance; check the actual field layout and robot mechanism
+10.16 cm margin. The planner searches for a detour when a straight segment is
+blocked; it reports failure when no path can be found. The approximations do
+not guarantee clearance; check the actual field layout and robot mechanism
 envelope.
 `RobotConstants.java` is the source of truth for code coordinates and
 dimensions.
+
+The shared autonomous OpModes start the launch sequence, then route to the
+alliance park target even if a non-critical launch step fails, targeting
+completion by 30 seconds. With `AUTO_PARK_DEADLINE_ENABLED`, they stop the
+launch sequence early enough to reserve the estimated park travel time and
+margin. TeleOp has a separate `TELEOP_PARK_DEADLINE_ENABLED` setting and
+120-second deadline. Auto-drive ETA uses measured movement once available; its
+initial speed and turn-rate estimates are tunable in `RobotConstants.java`.

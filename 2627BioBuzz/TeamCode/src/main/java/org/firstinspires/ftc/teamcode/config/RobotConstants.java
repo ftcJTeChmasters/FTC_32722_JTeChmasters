@@ -38,6 +38,9 @@ public class RobotConstants {
     /** Driver Station telemetry transmission interval in milliseconds. */
     public static final int DS_TELEMETRY_INTERVAL_MS = 50;
 
+    /** Minimum drive power shown as an active wheel in the Driver Station diagram. */
+    public static final double TELEMETRY_WHEEL_ACTIVE_THRESHOLD = 0.05;
+
     /** Battery voltage at or above which Driver Station shows healthy green. */
     public static final double DS_GOOD_BATTERY_VOLTAGE = 12.2;
 
@@ -56,6 +59,25 @@ public class RobotConstants {
 
     /** Speed multiplier for slow/precision mode. */
     public static final double SLOW_SPEED_MULTIPLIER = 0.5;
+
+    /** Power level for controller rumble feedback when movement is blocked by position hold. */
+    public static final double BLOCKED_INPUT_RUMBLE_INTENSITY = 0.35;
+
+    /** Duration of controller rumble feedback when movement is blocked by position hold. */
+    public static final int BLOCKED_INPUT_RUMBLE_DURATION_MS = 120;
+
+    /** Number of rumble pulses used to report newly detected faults. */
+    public static final int FAULT_RUMBLE_BLIPS = 3;
+
+    /** Initial manual translation frame; Options/Menu toggles this at runtime. */
+    public static final boolean FIELD_CENTRIC_DRIVE_DEFAULT = true;
+
+    /** Field X direction produced by pushing the driver's left stick forward. */
+    public static final double DRIVER_FORWARD_FIELD_X_BLUE_SIGN = -1.0;
+    public static final double DRIVER_FORWARD_FIELD_X_RED_SIGN = 1.0;
+
+    /** Field Y direction produced by pushing the driver's left stick right. */
+    public static final double DRIVER_STRAFE_FIELD_Y_SIGN = -1.0;
 
     // =========================================================================
     // DriveTrain Constants
@@ -409,6 +431,9 @@ public class RobotConstants {
     /** Minimum color sensor value (brightness) to consider a valid color reading. */
     public static final double COLOR_MIN_VALUE = 0.002;
 
+    /** Maximum raw RGB channel value returned by the configured FTC ColorSensor API. */
+    public static final double COLOR_SENSOR_CHANNEL_MAX_VALUE = 255.0;
+
     /** Number of components in one HSV color-model sample. */
     public static final int COLOR_MODEL_COMPONENT_COUNT = 3;
 
@@ -422,14 +447,14 @@ public class RobotConstants {
     // Ball Launch Sequence Configuration
     // =========================================================================
 
-    /** Neutral placeholders; calibrate these values for the physical servos before use. */
+    /** Provisional servo positions; verify clearance and travel on the robot before competition use. */
     public static final double SERVO_POSITION_MINIMUM = 0.0;
     public static final double SERVO_POSITION_MAXIMUM = 1.0;
-    public static final double BALL_PUSHER_START_POSITION = 0.5;
+    public static final double BALL_PUSHER_START_POSITION = 0.35;
     public static final double BALL_PUSHER_STAGE_POSITION = 0.5;
-    public static final double BALL_PUSHER_FULL_POSITION = 0.5;
-    public static final double EARLY_STOPPER_CLOSED_POSITION = 0.5;
-    public static final double EARLY_STOPPER_OPEN_POSITION = 0.5;
+    public static final double BALL_PUSHER_FULL_POSITION = 0.65;
+    public static final double EARLY_STOPPER_CLOSED_POSITION = 0.4;
+    public static final double EARLY_STOPPER_OPEN_POSITION = 0.6;
 
     /** Minimum flywheel speed used during initial detection and final spin-down, in encoder ticks per second. */
     public static final double LAUNCH_MINIMUM_FLYWHEEL_SPEED_TICKS_PER_SECOND = 50.0;
@@ -439,6 +464,9 @@ public class RobotConstants {
 
     /** Maximum time allowed for the flywheel and aimer to reach their pre-shot targets. */
     public static final long LAUNCH_FLYWHEEL_READY_TIMEOUT_MS = 8000;
+
+    /** Time to wait for the color sensor to detect the initial ball before failing with a useful reason. */
+    public static final long LAUNCH_INITIAL_BALL_DETECTION_TIMEOUT_MS = 1000;
 
     /** Time allowed for the aimer's commanded servo position to settle. */
     public static final long LAUNCH_AIMER_SETTLE_TIME_MS = 600;
@@ -488,7 +516,7 @@ public class RobotConstants {
      * Each entry is {X cm, Y cm, heading degrees}; tune these on the field.
      */
     public static final double[][] BLUE_LAUNCH_POSITIONS = {
-            {-149.9, -138.6, 142.3},
+            {LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED},
             {LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED},
             {LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED},
             {LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED}
@@ -496,7 +524,7 @@ public class RobotConstants {
 
     /** Red launch poses use the same ordering as {@link #BLUE_LAUNCH_POSITIONS}. */
     public static final double[][] RED_LAUNCH_POSITIONS = {
-            {149.9, 138.6, -142.3},
+            {LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED},
             {LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED},
             {LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED},
             {LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED}
@@ -645,6 +673,37 @@ public class RobotConstants {
             0.0
     };
 
+    public static final double AUTO_PARK_RETURN_ROUTE_Y_THRESHOLD_CM = 30.0 * INCHES_TO_CM;
+    public static final double[] BLUE_PARK_HIVE_CLEARANCE_POSE = {
+            45.0 * INCHES_TO_CM, 0.0, 180.0
+    };
+    public static final double[] RED_PARK_HIVE_CLEARANCE_POSE = {
+            -BLUE_PARK_HIVE_CLEARANCE_POSE[0], 0.0, 0.0
+    };
+    public static final double[] BLUE_PARK_LOADING_LANE_POSE = {
+            48.0 * INCHES_TO_CM, -36.0 * INCHES_TO_CM, 180.0
+    };
+    public static final double[] RED_PARK_LOADING_LANE_POSE = {
+            -BLUE_PARK_LOADING_LANE_POSE[0], -BLUE_PARK_LOADING_LANE_POSE[1], 0.0
+    };
+
+    public static final double[] BLUE_GARDEN_LOADING_LANE_POSE = {
+            48.0 * INCHES_TO_CM, -48.0 * INCHES_TO_CM, 180.0
+    };
+    public static final double[] RED_GARDEN_LOADING_LANE_POSE = {
+            -BLUE_GARDEN_LOADING_LANE_POSE[0],
+            -BLUE_GARDEN_LOADING_LANE_POSE[1],
+            0.0
+    };
+    public static final double[] BLUE_GARDEN_HIVE_CLEARANCE_POSE = {
+            45.0 * INCHES_TO_CM, 0.0, 90.0
+    };
+    public static final double[] RED_GARDEN_HIVE_CLEARANCE_POSE = {
+            -BLUE_GARDEN_HIVE_CLEARANCE_POSE[0],
+            0.0,
+            270.0
+    };
+
     public static final double[] AUDIENCE_FLOWER_CENTER = {
             23.2 * INCHES_TO_CM, -HALF_FIELD_WIDTH_CM, 270.0
     };
@@ -687,6 +746,33 @@ public class RobotConstants {
     /** Maximum drive speed for auto-drive (0.0 to 1.0). */
     public static final double AUTO_DRIVE_MAX_SPEED = 1.0;
 
+    /** Speed multiplier used by autonomous paths, independent of the driver's precision mode. */
+    public static final double AUTO_DRIVE_SPEED_MULTIPLIER = 1.0;
+
+    /** Faster motor ramp for autonomous paths; still bounded by motor power limits. */
+    public static final double AUTO_DRIVE_ACCELERATION_RATE = 10.0;
+
+    /** Conservative starting speed estimate; runtime ETA adapts to measured odometry progress. */
+    public static final double AUTO_DRIVE_ESTIMATED_SPEED_CM_PER_SECOND = 50.0;
+
+    /** Estimated turn rate used by the initial route ETA. */
+    public static final double AUTO_DRIVE_ESTIMATED_TURN_RATE_DEGREES_PER_SECOND = 90.0;
+
+    /** Small startup allowance included in a route ETA for acceleration and control-loop settling. */
+    public static final double AUTO_DRIVE_ESTIMATED_STARTUP_SECONDS = 0.5;
+
+    /** Intermediate route points are passed through without requiring a full stop. */
+    public static final double AUTO_DRIVE_WAYPOINT_PASS_TOLERANCE_CM = 12.0;
+
+    /** Refresh interval for park and active-route ETA telemetry. */
+    public static final long AUTO_DRIVE_ETA_UPDATE_INTERVAL_MS = 1000;
+
+    /** Grid spacing for the obstacle-aware auto-route planner. */
+    public static final double AUTO_ROUTE_GRID_SPACING_CM = 5.0;
+
+    /** Maximum route-planner grid steps used to connect start/goal to a grid point. */
+    public static final int AUTO_ROUTE_MAX_GRID_CONNECTION_STEPS = 2;
+
     /** Maximum turn speed for auto-drive (0.0 to 1.0). */
     public static final double AUTO_TURN_MAX_SPEED = 1.0;
 
@@ -708,6 +794,24 @@ public class RobotConstants {
 
     /** Maximum time to wait for a waypoint before timeout (ms). */
     public static final long AUTO_DRIVE_WAYPOINT_TIMEOUT_MS = 8000;
+
+    /** Enable starting autonomous parking early enough to meet its runtime deadline. */
+    public static final boolean AUTO_PARK_DEADLINE_ENABLED = true;
+
+    /** Autonomous runtime by which the robot should have reached its park target. */
+    public static final double AUTO_PARK_DEADLINE_SECONDS = 30.0;
+
+    /** Extra margin added to the autonomous estimated park travel time. */
+    public static final double AUTO_PARK_DEADLINE_MARGIN_SECONDS = 10.0;
+
+    /** Enable automatic end-of-match parking in the shared TeleOp. */
+    public static final boolean TELEOP_PARK_DEADLINE_ENABLED = true;
+
+    /** TeleOp runtime by which the robot should have reached its park target. */
+    public static final double TELEOP_PARK_DEADLINE_SECONDS = 120.0;
+
+    /** Extra margin added to the TeleOp estimated park travel time. */
+    public static final double TELEOP_PARK_DEADLINE_MARGIN_SECONDS = 10.0;
 
     /** Integral clamp for auto-drive X/Y position controllers. */
     public static final double AUTO_DRIVE_POSITION_INTEGRAL_LIMIT = 0.5;
@@ -752,4 +856,7 @@ public class RobotConstants {
 
     /** Displacement at which position hold increases stiffness to resist a push. */
     public static final double POSITION_HOLD_PUSH_THRESHOLD_CM = 5.0;
+
+    /** Minimum control-loop interval used to bound position-hold derivative calculations. */
+    public static final double POSITION_HOLD_MIN_DELTA_TIME_SECONDS = 0.005;
 }

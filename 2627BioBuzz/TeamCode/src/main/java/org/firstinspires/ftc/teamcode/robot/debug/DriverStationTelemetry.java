@@ -39,8 +39,6 @@ public class DriverStationTelemetry {
 
     private static final double PERCENT_SCALE = 100.0;
     private static final int SECONDS_PER_MINUTE = 60;
-    private static final double WHEEL_ACTIVE_THRESHOLD = 0.05;
-
     private final Telemetry telemetry;
     private final String opModeName;
     private final Map<String, String> extras = new LinkedHashMap<>();
@@ -398,15 +396,15 @@ public class DriverStationTelemetry {
     private void renderRobotDiagram(DriveTrain driveTrain, FlyWheel flyWheel, Intake intake, Aimer aimer) {
         boolean driveEStop = driveTrain != null && driveTrain.isEStopped();
 
-        double blPwr = driveTrain == null ? 0.0 : driveTrain.getBackLeftPower();
-        double brPwr = driveTrain == null ? 0.0 : driveTrain.getBackRightPower();
-        double flPwr = driveTrain == null ? 0.0 : driveTrain.getFrontLeftPower();
-        double frPwr = driveTrain == null ? 0.0 : driveTrain.getFrontRightPower();
+        double backLeftPower = driveTrain == null ? 0.0 : driveTrain.getBackLeftPower();
+        double backRightPower = driveTrain == null ? 0.0 : driveTrain.getBackRightPower();
+        double frontLeftPower = driveTrain == null ? 0.0 : driveTrain.getFrontLeftPower();
+        double frontRightPower = driveTrain == null ? 0.0 : driveTrain.getFrontRightPower();
 
-        String blWheel = formatWheel(blPwr, driveEStop);
-        String brWheel = formatWheel(brPwr, driveEStop);
-        String flWheel = formatWheel(flPwr, driveEStop);
-        String frWheel = formatWheel(frPwr, driveEStop);
+        String backLeftWheel = formatWheel(backLeftPower, driveEStop);
+        String backRightWheel = formatWheel(backRightPower, driveEStop);
+        String frontLeftWheel = formatWheel(frontLeftPower, driveEStop);
+        String frontRightWheel = formatWheel(frontRightPower, driveEStop);
 
         boolean intakeEStop = intake != null && intake.isEStopped();
         boolean intakeReverse = intake != null && intake.currentState == RobotConstants.INTAKE_MOTOR_REVERSE;
@@ -421,13 +419,13 @@ public class DriverStationTelemetry {
                 : (intakeReverse ? "<"
                 : (intakeActive ? ">" : " "));
 
-        boolean fwEStop = flyWheel != null && flyWheel.isEStopped();
-        boolean fwRunning = flyWheel != null && flyWheel.isRunning();
-        boolean fwAtSpeed = fwRunning && !flyWheel.isSpeedErrorExceeded();
-        String rollerColor = fwEStop ? COLOR_ERROR
-                : (fwAtSpeed ? COLOR_OK
-                : (fwRunning ? COLOR_FLYWHEEL : COLOR_MUTED));
-        String rollerGlyph = fwEStop ? "×" : "●";
+        boolean flywheelEStopped = flyWheel != null && flyWheel.isEStopped();
+        boolean flywheelRunning = flyWheel != null && flyWheel.isRunning();
+        boolean flywheelAtSpeed = flywheelRunning && !flyWheel.isSpeedErrorExceeded();
+        String rollerColor = flywheelEStopped ? COLOR_ERROR
+                : (flywheelAtSpeed ? COLOR_OK
+                : (flywheelRunning ? COLOR_FLYWHEEL : COLOR_MUTED));
+        String rollerGlyph = flywheelEStopped ? "×" : "●";
 
         boolean aimerSmall = aimer != null && aimer.isAtSmallBallPosition();
         String ballColor = getBallColor(aimer);
@@ -458,9 +456,9 @@ public class DriverStationTelemetry {
 
         // Row 1: Rear wheels + purple aimer top | brown sensor ring + purple hood + back wall
         addDiagramRow(
-                mono(null, " ") + blWheel + mono(COLOR_CHASSIS, "│")
+                mono(null, " ") + backLeftWheel + mono(COLOR_CHASSIS, "│")
                         + mono(null, "  ") + mono(COLOR_AIMER, "╭───╮") + mono(null, "  ")
-                        + mono(COLOR_CHASSIS, "│") + brWheel,
+                        + mono(COLOR_CHASSIS, "│") + backRightWheel,
                 mono(null, "     ") + mono(COLOR_SENSOR, "╭─╮") + hoodRow1 + mono(COLOR_CHASSIS, "│")
         );
 
@@ -505,9 +503,9 @@ public class DriverStationTelemetry {
 
         // Row 6: Front wheels + green intake top | green intake bottom + curved gray chute bottom
         addDiagramRow(
-                mono(null, " ") + flWheel + mono(COLOR_CHASSIS, "│")
+                mono(null, " ") + frontLeftWheel + mono(COLOR_CHASSIS, "│")
                         + mono(null, " ") + mono(intakeColor, "╭─────╮") + mono(null, " ")
-                        + mono(COLOR_CHASSIS, "│") + frWheel,
+                        + mono(COLOR_CHASSIS, "│") + frontRightWheel,
                 mono(null, " ") + mono(intakeColor, "╰┬╯") + mono(null, "  ")
                         + mono(COLOR_MUTED, "╰─────╯") + mono(null, " ") + mono(COLOR_CHASSIS, "│")
         );
@@ -536,10 +534,10 @@ public class DriverStationTelemetry {
         if (eStopped) {
             return mono(COLOR_WARN, "[") + mono(COLOR_ERROR, "X") + mono(COLOR_WARN, "]");
         }
-        if (power > WHEEL_ACTIVE_THRESHOLD) {
+        if (power > RobotConstants.TELEMETRY_WHEEL_ACTIVE_THRESHOLD) {
             return mono(COLOR_WARN, "[") + mono(COLOR_OK, "▼") + mono(COLOR_WARN, "]");
         }
-        if (power < -WHEEL_ACTIVE_THRESHOLD) {
+        if (power < -RobotConstants.TELEMETRY_WHEEL_ACTIVE_THRESHOLD) {
             return mono(COLOR_WARN, "[") + mono(COLOR_ERROR, "▲") + mono(COLOR_WARN, "]");
         }
         return mono(COLOR_WARN, "[ ]");

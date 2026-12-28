@@ -367,8 +367,13 @@ real field at safe speed.
 
 ### TeleOp assisted controls
 
-The shared driver OpMode uses R3 to toggle between direct right-stick turning
-and field-relative heading selection. L3 captures the current odometry pose
+The shared driver OpMode starts in the translation frame configured by
+`FIELD_CENTRIC_DRIVE_DEFAULT` in `RobotConstants`. Options/Menu toggles between
+absolute (field-relative) translation and relative (robot-relative)
+translation; absolute mode uses the alliance-specific field X direction and
+odometry heading, with a robot-relative fallback if odometry is unavailable.
+R3 toggles between direct right-stick turning and field-relative heading
+selection. L3 captures the current odometry pose
 and enables bounded translation/heading PD corrections; those corrections
 respond to measured displacement, not a direct force sensor. Press L3 again to
 release the hold. D-pad Left selects the alliance LOADING ZONE park target,
@@ -390,7 +395,17 @@ press without launching. Circle/B, manual stick movement, D-pad actions,
 R3/L3 changes, or an E-stop cancel the active sequence.
 Launch-pose coordinates are deliberately left unconfigured until measured
 for the physical robot. The game manual specifies scoring zones and rules, not
-safe robot-specific shooter poses.
+safe robot-specific shooter poses. Feeder servo values in `RobotConstants` are
+provisional travel placeholders and must be checked for direction and
+mechanical clearance before launcher use.
+
+The shared autonomous OpModes start the launch sequence and then park at the
+configured alliance target, continuing to park after non-critical launch
+failures, targeting completion by 30 seconds. Separately, TeleOp can start
+timed parking early enough to meet its 120-second deadline. Both deadlines and
+their enable flags/margins are in `RobotConstants`. Auto-drive ETA uses the
+route geometry and measured odometry speed when available; intermediate
+waypoints are passed through instead of treated as stop points.
 
 ## 8. Safety, faults, and telemetry
 

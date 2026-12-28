@@ -228,9 +228,9 @@ public class Aimer {
      * Converts RGB values (0-255) to HSV (hue 0-360, saturation 0-1, value 0-1).
      */
     private float[] rgbToHsv(int redChannel, int greenChannel, int blueChannel) {
-        float normalizedRed = redChannel / 65535.0f;
-        float normalizedGreen = greenChannel / 65535.0f;
-        float normalizedBlue = blueChannel / 65535.0f;
+        float normalizedRed = (float) (redChannel / RobotConstants.COLOR_SENSOR_CHANNEL_MAX_VALUE);
+        float normalizedGreen = (float) (greenChannel / RobotConstants.COLOR_SENSOR_CHANNEL_MAX_VALUE);
+        float normalizedBlue = (float) (blueChannel / RobotConstants.COLOR_SENSOR_CHANNEL_MAX_VALUE);
 
         float maximumChannel = Math.max(
                 normalizedRed,

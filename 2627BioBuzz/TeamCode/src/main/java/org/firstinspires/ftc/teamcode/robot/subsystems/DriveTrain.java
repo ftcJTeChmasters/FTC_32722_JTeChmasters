@@ -31,8 +31,6 @@ import java.util.PriorityQueue;
  * {@link MotorErrorTracker}.
  */
 public class DriveTrain {
-    private static final double ROUTE_GRID_SPACING_CM = 5.0;
-
     private double accelerationRate = RobotConstants.DRIVETRAIN_ACCELERATION_RATE;
     private double decelerationRate = RobotConstants.DRIVETRAIN_DECELERATION_RATE;
 
@@ -155,6 +153,23 @@ public class DriveTrain {
         targetBackRightPower = clip((backRightPower / maximumMagnitude) * speedMultiplier);
     }
 
+    /**
+     * Sets field-relative translation powers while keeping turn robot-relative.
+     *
+     * @return false when odometry is unavailable
+     */
+    public boolean setFieldCentricPowers(double fieldX, double fieldY, double turn) {
+        if (odometry == null) {
+            return false;
+        }
+
+        double headingRadians = odometry.getHeadingRadians();
+        double robotForward = fieldX * Math.cos(headingRadians) + fieldY * Math.sin(headingRadians);
+        double robotStrafe = -fieldX * Math.sin(headingRadians) + fieldY * Math.cos(headingRadians);
+        setMecanumPowers(robotForward, -robotStrafe, turn);
+        return true;
+    }
+
     /** Eased stop: ramps all motors down to 0 using the decel rate, then brakes. */
     public void stop() {
         targetFrontLeftPower = 0.0;
@@ -262,7 +277,10 @@ public class DriveTrain {
 
         long nowNanos = System.nanoTime();
         double deltaTime = (nowNanos - lastPositionHoldTimeNanos) / 1_000_000_000.0;
-        deltaTime = Math.max(0.005, Math.min(0.1, deltaTime));
+        deltaTime = Math.max(
+                RobotConstants.POSITION_HOLD_MIN_DELTA_TIME_SECONDS,
+                Math.min(RobotConstants.DRIVETRAIN_MAX_DELTA_TIME_SECONDS, deltaTime)
+        );
 
         double currentX = odometry.getXPositionCentimeters();
         double currentY = odometry.getYPositionCentimeters();
@@ -390,19 +408,19 @@ public class DriveTrain {
         backLeftMotor.setPower(currentBackLeftPower);
         backRightMotor.setPower(currentBackRightPower);
 
-        double flSpeed = RobotConstants.MECANUM_MOTORS_HAVE_ENCODERS
+        double frontLeftSpeed = RobotConstants.MECANUM_MOTORS_HAVE_ENCODERS
                 ? MotorUtils.getMotorVelocityTicksPerSec(frontLeftMotor) : 0.0;
-        double frSpeed = RobotConstants.MECANUM_MOTORS_HAVE_ENCODERS
+        double frontRightSpeed = RobotConstants.MECANUM_MOTORS_HAVE_ENCODERS
                 ? MotorUtils.getMotorVelocityTicksPerSec(frontRightMotor) : 0.0;
-        double blSpeed = RobotConstants.MECANUM_MOTORS_HAVE_ENCODERS
+        double backLeftSpeed = RobotConstants.MECANUM_MOTORS_HAVE_ENCODERS
                 ? MotorUtils.getMotorVelocityTicksPerSec(backLeftMotor) : 0.0;
-        double brSpeed = RobotConstants.MECANUM_MOTORS_HAVE_ENCODERS
+        double backRightSpeed = RobotConstants.MECANUM_MOTORS_HAVE_ENCODERS
                 ? MotorUtils.getMotorVelocityTicksPerSec(backRightMotor) : 0.0;
 
-        frontLeftFaultDetector.update(currentFrontLeftPower, frontLeftMotor.getCurrentPosition(), flSpeed);
-        frontRightFaultDetector.update(currentFrontRightPower, frontRightMotor.getCurrentPosition(), frSpeed);
-        backLeftFaultDetector.update(currentBackLeftPower, backLeftMotor.getCurrentPosition(), blSpeed);
-        backRightFaultDetector.update(currentBackRightPower, backRightMotor.getCurrentPosition(), brSpeed);
+        frontLeftFaultDetector.update(currentFrontLeftPower, frontLeftMotor.getCurrentPosition(), frontLeftSpeed);
+        frontRightFaultDetector.update(currentFrontRightPower, frontRightMotor.getCurrentPosition(), frontRightSpeed);
+        backLeftFaultDetector.update(currentBackLeftPower, backLeftMotor.getCurrentPosition(), backLeftSpeed);
+        backRightFaultDetector.update(currentBackRightPower, backRightMotor.getCurrentPosition(), backRightSpeed);
 
         checkDriveAutoEStop(emergencyStop, frontLeftFaultDetector, frontRightFaultDetector,
                 backLeftFaultDetector, backRightFaultDetector);
@@ -555,6 +573,12 @@ public class DriveTrain {
     private double lastOdometryHeading = 0.0;
     private long lastOdometryChangeTime = 0;
     private boolean autoDriveActive = false;
+    private double autoDriveStartX;
+    private double autoDriveStartY;
+    private double lastAutoDriveSampleX;
+    private double lastAutoDriveSampleY;
+    private double autoDriveDistanceTravelledCm;
+    private long autoDriveStartTime;
     private AutoDriveResult lastResult = AutoDriveResult.SUCCESS;
     private String lastErrorMessage = "";
     private boolean positionHoldActive = false;
@@ -712,6 +736,99 @@ public class DriveTrain {
         return startAutoDrive(plannedPath);
     }
 
+    /**
+     * Estimates the time to drive from the current pose to a target. The configured
+     * speed is used before movement; active-drive ETA adapts to measured odometry.
+     */
+    public double estimateDriveTimeSeconds(Waypoint target) {
+        return estimateDriveThroughTimeSeconds(
+                target == null ? null : Collections.singletonList(target)
+        );
+    }
+
+    /** Estimates a multi-waypoint route using the same obstacle planner as {@link #driveThrough(List)}. */
+    public double estimateDriveThroughTimeSeconds(List<Waypoint> waypoints) {
+        if (waypoints == null || waypoints.isEmpty() || odometry == null
+                || xPositionController == null || yPositionController == null || headingController == null) {
+            return Double.POSITIVE_INFINITY;
+        }
+
+        double startX = odometry.getXPositionCentimeters();
+        double startY = odometry.getYPositionCentimeters();
+        double startHeading = odometry.getHeadingDegrees();
+        double routeDistance = 0.0;
+        double turnDegrees = 0.0;
+        for (Waypoint waypoint : waypoints) {
+            if (!isValidWaypoint(waypoint)) {
+                return Double.POSITIVE_INFINITY;
+            }
+            List<Waypoint> segment = planRouteToWaypoint(startX, startY, startHeading, waypoint);
+            if (segment == null) {
+                return Double.POSITIVE_INFINITY;
+            }
+            routeDistance += getPathDistance(startX, startY, segment);
+            turnDegrees += getPathTurnDegrees(startHeading, segment);
+            startX = waypoint.x;
+            startY = waypoint.y;
+            startHeading = waypoint.heading;
+        }
+
+        return routeDistance / RobotConstants.AUTO_DRIVE_ESTIMATED_SPEED_CM_PER_SECOND
+                + turnDegrees / RobotConstants.AUTO_DRIVE_ESTIMATED_TURN_RATE_DEGREES_PER_SECOND
+                + RobotConstants.AUTO_DRIVE_ESTIMATED_STARTUP_SECONDS;
+    }
+
+    /** Returns the current route ETA, using observed average speed once the robot is moving. */
+    public double getEstimatedAutoDriveTimeRemainingSeconds() {
+        if (!autoDriveActive || odometry == null || currentWaypointIndex >= currentPath.size()) {
+            return 0.0;
+        }
+
+        double currentX = odometry.getXPositionCentimeters();
+        double currentY = odometry.getYPositionCentimeters();
+        double remainingDistance = getPathDistance(
+                currentX,
+                currentY,
+                currentPath.subList(currentWaypointIndex, currentPath.size())
+        );
+        double elapsedSeconds = Math.max(
+                0.001,
+                (System.currentTimeMillis() - autoDriveStartTime) / 1000.0
+        );
+        double estimatedSpeed = RobotConstants.AUTO_DRIVE_ESTIMATED_SPEED_CM_PER_SECOND;
+        if (autoDriveDistanceTravelledCm >= RobotConstants.AUTO_DRIVE_WAYPOINT_PASS_TOLERANCE_CM) {
+            estimatedSpeed = autoDriveDistanceTravelledCm / elapsedSeconds;
+        }
+        double remainingTurn = getPathTurnDegrees(getHeadingDegrees(), currentPath.subList(
+                currentWaypointIndex,
+                currentPath.size()
+        ));
+        return remainingDistance / Math.max(1.0, estimatedSpeed)
+                + remainingTurn / RobotConstants.AUTO_DRIVE_ESTIMATED_TURN_RATE_DEGREES_PER_SECOND;
+    }
+
+    private double getPathDistance(double startX, double startY, List<Waypoint> path) {
+        double distance = 0.0;
+        double previousX = startX;
+        double previousY = startY;
+        for (Waypoint waypoint : path) {
+            distance += Math.hypot(waypoint.x - previousX, waypoint.y - previousY);
+            previousX = waypoint.x;
+            previousY = waypoint.y;
+        }
+        return distance;
+    }
+
+    private double getPathTurnDegrees(double startHeading, List<Waypoint> path) {
+        double totalTurn = 0.0;
+        double previousHeading = startHeading;
+        for (Waypoint waypoint : path) {
+            totalTurn += Math.abs(normalizeAngle(waypoint.heading - previousHeading));
+            previousHeading = waypoint.heading;
+        }
+        return totalTurn;
+    }
+
     private boolean startAutoDrive(List<Waypoint> path) {
         currentPath = new ArrayList<>(path);
         currentWaypointIndex = 0;
@@ -720,6 +837,12 @@ public class DriveTrain {
         lastOdometryY = odometry.getYPositionCentimeters();
         lastOdometryHeading = odometry.getHeadingDegrees();
         lastOdometryChangeTime = System.currentTimeMillis();
+        autoDriveStartX = lastOdometryX;
+        autoDriveStartY = lastOdometryY;
+        lastAutoDriveSampleX = lastOdometryX;
+        lastAutoDriveSampleY = lastOdometryY;
+        autoDriveDistanceTravelledCm = 0.0;
+        autoDriveStartTime = System.currentTimeMillis();
 
         xPositionController.reset();
         yPositionController.reset();
@@ -749,10 +872,10 @@ public class DriveTrain {
         }
 
         int gridWidth = (int) Math.floor(
-                RobotConstants.FIELD_LENGTH_CM / ROUTE_GRID_SPACING_CM
+                RobotConstants.FIELD_LENGTH_CM / RobotConstants.AUTO_ROUTE_GRID_SPACING_CM
         ) + 1;
         int gridHeight = (int) Math.floor(
-                RobotConstants.FIELD_WIDTH_CM / ROUTE_GRID_SPACING_CM
+                RobotConstants.FIELD_WIDTH_CM / RobotConstants.AUTO_ROUTE_GRID_SPACING_CM
         ) + 1;
         int gridSize = gridWidth * gridHeight;
         int startIndex = gridSize;
@@ -764,13 +887,14 @@ public class DriveTrain {
         List<Integer> startConnections = new ArrayList<>();
         double gridOriginX = -RobotConstants.HALF_FIELD_LENGTH_CM;
         double gridOriginY = -RobotConstants.HALF_FIELD_WIDTH_CM;
-        double maximumConnectionDistance = ROUTE_GRID_SPACING_CM * 2.0;
+        double maximumConnectionDistance = RobotConstants.AUTO_ROUTE_GRID_SPACING_CM
+                * RobotConstants.AUTO_ROUTE_MAX_GRID_CONNECTION_STEPS;
 
         for (int row = 0; row < gridHeight; row++) {
             for (int column = 0; column < gridWidth; column++) {
                 int index = row * gridWidth + column;
-                double x = gridOriginX + column * ROUTE_GRID_SPACING_CM;
-                double y = gridOriginY + row * ROUTE_GRID_SPACING_CM;
+                double x = gridOriginX + column * RobotConstants.AUTO_ROUTE_GRID_SPACING_CM;
+                double y = gridOriginY + row * RobotConstants.AUTO_ROUTE_GRID_SPACING_CM;
                 gridX[index] = x;
                 gridY[index] = y;
                 if (!isRoutePointClear(x, y, target.heading)) {
@@ -975,6 +1099,12 @@ public class DriveTrain {
         double currentX = odometry.getXPositionCentimeters();
         double currentY = odometry.getYPositionCentimeters();
         double currentHeading = odometry.getHeadingDegrees();
+        autoDriveDistanceTravelledCm += Math.hypot(
+                currentX - lastAutoDriveSampleX,
+                currentY - lastAutoDriveSampleY
+        );
+        lastAutoDriveSampleX = currentX;
+        lastAutoDriveSampleY = currentY;
 
         // Check odometry fault (motors powered but no position change)
         double distanceMoved = Math.hypot(currentX - lastOdometryX, currentY - lastOdometryY);
@@ -1030,34 +1160,27 @@ public class DriveTrain {
             return false;
         }
 
-        // Calculate position errors
-        double errorX = target.x - currentX;
-        double errorY = target.y - currentY;
-        double distanceToTarget = Math.hypot(errorX, errorY);
-
-        // Calculate heading error (shortest angular distance)
+        while (currentWaypointIndex < currentPath.size() - 1) {
+            target = currentPath.get(currentWaypointIndex);
+            double distanceToTarget = Math.hypot(target.x - currentX, target.y - currentY);
+            if (distanceToTarget > RobotConstants.AUTO_DRIVE_WAYPOINT_PASS_TOLERANCE_CM
+                    && !hasPassedWaypoint(currentWaypointIndex, currentX, currentY)) {
+                break;
+            }
+            currentWaypointIndex++;
+            waypointStartTime = System.currentTimeMillis();
+        }
+        target = currentPath.get(currentWaypointIndex);
         double targetHeading = target.heading;
         double headingError = normalizeAngle(targetHeading - currentHeading);
-
-        // Check if waypoint reached
-        if (distanceToTarget <= RobotConstants.AUTO_DRIVE_POS_TOLERANCE_CM
+        double distanceToTarget = Math.hypot(target.x - currentX, target.y - currentY);
+        if (currentWaypointIndex == currentPath.size() - 1
+                && distanceToTarget <= RobotConstants.AUTO_DRIVE_POS_TOLERANCE_CM
                 && Math.abs(headingError) <= RobotConstants.AUTO_DRIVE_HEADING_TOLERANCE_DEGREES) {
-            // Waypoint reached, advance to next
-            currentWaypointIndex++;
-            if (currentWaypointIndex >= currentPath.size()) {
-                // All waypoints completed
-                lastResult = AutoDriveResult.SUCCESS;
-                lastErrorMessage = "Path completed";
-                stopAutoDrive();
-                return false;
-            }
-            // Reset controllers for next waypoint
-            waypointStartTime = System.currentTimeMillis();
-            xPositionController.reset();
-            yPositionController.reset();
-            headingController.reset();
-            target = currentPath.get(currentWaypointIndex);
-            targetHeading = target.heading;
+            lastResult = AutoDriveResult.SUCCESS;
+            lastErrorMessage = "Path completed";
+            stopAutoDrive();
+            return false;
         }
 
         // Calculate PID outputs
@@ -1079,22 +1202,33 @@ public class DriveTrain {
         return true;
     }
 
-    /**
-     * Checks if the straight-line path from (x1,y1) to (x2,y2) intersects any field obstacle.
-     *
-     * @param x1 start X
-     * @param y1 start Y
-     * @param x2 end X
-     * @param y2 end Y
-     * @return true if obstacle detected, false if clear
-     */
+    private boolean hasPassedWaypoint(int waypointIndex, double currentX, double currentY) {
+        Waypoint waypoint = currentPath.get(waypointIndex);
+        double previousX = waypointIndex == 0 ? autoDriveStartX : currentPath.get(waypointIndex - 1).x;
+        double previousY = waypointIndex == 0 ? autoDriveStartY : currentPath.get(waypointIndex - 1).y;
+        double segmentX = waypoint.x - previousX;
+        double segmentY = waypoint.y - previousY;
+        double segmentLength = Math.hypot(segmentX, segmentY);
+        if (segmentLength == 0.0) {
+            return true;
+        }
+
+        double passedDistance = ((currentX - waypoint.x) * segmentX
+                + (currentY - waypoint.y) * segmentY) / segmentLength;
+        double crossTrackDistance = Math.abs((currentX - previousX) * segmentY
+                - (currentY - previousY) * segmentX) / segmentLength;
+        return passedDistance >= 0.0
+                && crossTrackDistance <= RobotConstants.AUTO_DRIVE_WAYPOINT_PASS_TOLERANCE_CM;
+    }
+
+    /** Checks whether a straight-line path intersects any modeled field obstacle. */
     private boolean checkPathObstacle(
-            double x1,
-            double y1,
-            double heading1,
-            double x2,
-            double y2,
-            double heading2
+            double startX,
+            double startY,
+            double startHeading,
+            double endX,
+            double endY,
+            double endHeading
     ) {
         double robotRadius = RobotConstants.ROBOT_COLLISION_RADIUS_CM
                 + RobotConstants.OBSTACLE_CLEARANCE_CM;
@@ -1103,10 +1237,10 @@ public class DriveTrain {
         for (double supportSign : new double[]{-1.0, 1.0}) {
             double supportX = supportSign * RobotConstants.HIVE_SUPPORT_CENTER_X_CM;
             if (lineCapsuleIntersection(
-                    x1,
-                    y1,
-                    x2,
-                    y2,
+                    startX,
+                    startY,
+                    endX,
+                    endY,
                     supportX,
                     -RobotConstants.HIVE_SUPPORT_HALF_LENGTH_CM,
                     supportX,
@@ -1129,10 +1263,10 @@ public class DriveTrain {
             double obstacleY = obstacleCoordinates[1];
             double obstacleRadius = obstacleCoordinates[2] + robotRadius;
             if (lineCircleIntersection(
-                    x1,
-                    y1,
-                    x2,
-                    y2,
+                    startX,
+                    startY,
+                    endX,
+                    endY,
                     obstacleX,
                     obstacleY,
                     obstacleRadius
@@ -1141,7 +1275,7 @@ public class DriveTrain {
             }
         }
 
-        if (!isInsideField(x1, y1, heading1) || !isInsideField(x2, y2, heading2)) {
+        if (!isInsideField(startX, startY, startHeading) || !isInsideField(endX, endY, endHeading)) {
             return true;
         }
 
@@ -1163,51 +1297,53 @@ public class DriveTrain {
     /**
      * Checks if a line segment intersects a circle.
      */
-    private boolean lineCircleIntersection(double x1, double y1, double x2, double y2,
+    private boolean lineCircleIntersection(double startX, double startY, double endX, double endY,
                                            double centerX, double centerY, double radius) {
-        double dx = x2 - x1;
-        double dy = y2 - y1;
-        double fx = x1 - centerX;
-        double fy = y1 - centerY;
-        double endX = x2 - centerX;
-        double endY = y2 - centerY;
+        double deltaX = endX - startX;
+        double deltaY = endY - startY;
+        double startOffsetX = startX - centerX;
+        double startOffsetY = startY - centerY;
+        double endOffsetX = endX - centerX;
+        double endOffsetY = endY - centerY;
 
-        if (fx * fx + fy * fy <= radius * radius
-                || endX * endX + endY * endY <= radius * radius) {
+        if (startOffsetX * startOffsetX + startOffsetY * startOffsetY <= radius * radius
+                || endOffsetX * endOffsetX + endOffsetY * endOffsetY <= radius * radius) {
             return true;
         }
 
-        double a = dx * dx + dy * dy;
-        if (a == 0.0) {
-            return fx * fx + fy * fy <= radius * radius;
+        double quadraticCoefficient = deltaX * deltaX + deltaY * deltaY;
+        if (quadraticCoefficient == 0.0) {
+            return startOffsetX * startOffsetX + startOffsetY * startOffsetY <= radius * radius;
         }
-        double b = 2 * (fx * dx + fy * dy);
-        double c = (fx * fx + fy * fy) - radius * radius;
+        double linearCoefficient = 2.0 * (startOffsetX * deltaX + startOffsetY * deltaY);
+        double constantCoefficient =
+                (startOffsetX * startOffsetX + startOffsetY * startOffsetY) - radius * radius;
 
-        double discriminant = b * b - 4 * a * c;
+        double discriminant = linearCoefficient * linearCoefficient
+                - 4.0 * quadraticCoefficient * constantCoefficient;
         if (discriminant < 0) return false;
 
         discriminant = Math.sqrt(discriminant);
-        double t1 = (-b - discriminant) / (2 * a);
-        double t2 = (-b + discriminant) / (2 * a);
+        double entryFraction = (-linearCoefficient - discriminant) / (2.0 * quadraticCoefficient);
+        double exitFraction = (-linearCoefficient + discriminant) / (2.0 * quadraticCoefficient);
 
-        return (t1 >= 0 && t1 <= 1) || (t2 >= 0 && t2 <= 1);
+        return (entryFraction >= 0 && entryFraction <= 1) || (exitFraction >= 0 && exitFraction <= 1);
     }
 
     private static boolean lineCapsuleIntersection(
-            double pathX1,
-            double pathY1,
-            double pathX2,
-            double pathY2,
-            double capsuleX1,
-            double capsuleY1,
-            double capsuleX2,
-            double capsuleY2,
+            double pathStartX,
+            double pathStartY,
+            double pathEndX,
+            double pathEndY,
+            double capsuleStartX,
+            double capsuleStartY,
+            double capsuleEndX,
+            double capsuleEndY,
             double radius
     ) {
         if (lineSegmentsIntersect(
-                pathX1, pathY1, pathX2, pathY2,
-                capsuleX1, capsuleY1, capsuleX2, capsuleY2
+                pathStartX, pathStartY, pathEndX, pathEndY,
+                capsuleStartX, capsuleStartY, capsuleEndX, capsuleEndY
         )) {
             return true;
         }
@@ -1215,18 +1351,18 @@ public class DriveTrain {
         double minimumDistanceSquared = Math.min(
                 Math.min(
                         pointSegmentDistanceSquared(
-                                pathX1, pathY1, capsuleX1, capsuleY1, capsuleX2, capsuleY2
+                                pathStartX, pathStartY, capsuleStartX, capsuleStartY, capsuleEndX, capsuleEndY
                         ),
                         pointSegmentDistanceSquared(
-                                pathX2, pathY2, capsuleX1, capsuleY1, capsuleX2, capsuleY2
+                                pathEndX, pathEndY, capsuleStartX, capsuleStartY, capsuleEndX, capsuleEndY
                         )
                 ),
                 Math.min(
                         pointSegmentDistanceSquared(
-                                capsuleX1, capsuleY1, pathX1, pathY1, pathX2, pathY2
+                                capsuleStartX, capsuleStartY, pathStartX, pathStartY, pathEndX, pathEndY
                         ),
                         pointSegmentDistanceSquared(
-                                capsuleX2, capsuleY2, pathX1, pathY1, pathX2, pathY2
+                                capsuleEndX, capsuleEndY, pathStartX, pathStartY, pathEndX, pathEndY
                         )
                 )
         );
@@ -1234,48 +1370,59 @@ public class DriveTrain {
     }
 
     private static boolean lineSegmentsIntersect(
-            double x1, double y1, double x2, double y2,
-            double x3, double y3, double x4, double y4
+            double firstStartX, double firstStartY, double firstEndX, double firstEndY,
+            double secondStartX, double secondStartY, double secondEndX, double secondEndY
     ) {
-        double denominator = (x2 - x1) * (y4 - y3) - (y2 - y1) * (x4 - x3);
-        double numeratorPath = (x3 - x1) * (y4 - y3) - (y3 - y1) * (x4 - x3);
-        double numeratorCapsule = (x3 - x1) * (y2 - y1) - (y3 - y1) * (x2 - x1);
+        double denominator = (firstEndX - firstStartX) * (secondEndY - secondStartY)
+                - (firstEndY - firstStartY) * (secondEndX - secondStartX);
+        double firstIntersectionNumerator = (secondStartX - firstStartX) * (secondEndY - secondStartY)
+                - (secondStartY - firstStartY) * (secondEndX - secondStartX);
+        double secondIntersectionNumerator = (secondStartX - firstStartX) * (firstEndY - firstStartY)
+                - (secondStartY - firstStartY) * (firstEndX - firstStartX);
 
         if (Math.abs(denominator) < 1e-9) {
-            return pointSegmentDistanceSquared(x1, y1, x3, y3, x4, y4) < 1e-12
-                    || pointSegmentDistanceSquared(x2, y2, x3, y3, x4, y4) < 1e-12
-                    || pointSegmentDistanceSquared(x3, y3, x1, y1, x2, y2) < 1e-12
-                    || pointSegmentDistanceSquared(x4, y4, x1, y1, x2, y2) < 1e-12;
+            return pointSegmentDistanceSquared(
+                    firstStartX, firstStartY, secondStartX, secondStartY, secondEndX, secondEndY
+            ) < 1e-12
+                    || pointSegmentDistanceSquared(
+                    firstEndX, firstEndY, secondStartX, secondStartY, secondEndX, secondEndY
+            ) < 1e-12
+                    || pointSegmentDistanceSquared(
+                    secondStartX, secondStartY, firstStartX, firstStartY, firstEndX, firstEndY
+            ) < 1e-12
+                    || pointSegmentDistanceSquared(
+                    secondEndX, secondEndY, firstStartX, firstStartY, firstEndX, firstEndY
+            ) < 1e-12;
         }
 
-        double pathFraction = numeratorPath / denominator;
-        double capsuleFraction = numeratorCapsule / denominator;
-        return pathFraction >= 0.0 && pathFraction <= 1.0
-                && capsuleFraction >= 0.0 && capsuleFraction <= 1.0;
+        double firstSegmentFraction = firstIntersectionNumerator / denominator;
+        double secondSegmentFraction = secondIntersectionNumerator / denominator;
+        return firstSegmentFraction >= 0.0 && firstSegmentFraction <= 1.0
+                && secondSegmentFraction >= 0.0 && secondSegmentFraction <= 1.0;
     }
 
     private static double pointSegmentDistanceSquared(
             double pointX,
             double pointY,
-            double segmentX1,
-            double segmentY1,
-            double segmentX2,
-            double segmentY2
+            double segmentStartX,
+            double segmentStartY,
+            double segmentEndX,
+            double segmentEndY
     ) {
-        double segmentX = segmentX2 - segmentX1;
-        double segmentY = segmentY2 - segmentY1;
+        double segmentX = segmentEndX - segmentStartX;
+        double segmentY = segmentEndY - segmentStartY;
         double segmentLengthSquared = segmentX * segmentX + segmentY * segmentY;
         if (segmentLengthSquared == 0.0) {
-            double dx = pointX - segmentX1;
-            double dy = pointY - segmentY1;
+            double dx = pointX - segmentStartX;
+            double dy = pointY - segmentStartY;
             return dx * dx + dy * dy;
         }
 
-        double fraction = ((pointX - segmentX1) * segmentX
-                + (pointY - segmentY1) * segmentY) / segmentLengthSquared;
+        double fraction = ((pointX - segmentStartX) * segmentX
+                + (pointY - segmentStartY) * segmentY) / segmentLengthSquared;
         fraction = Math.max(0.0, Math.min(1.0, fraction));
-        double closestX = segmentX1 + fraction * segmentX;
-        double closestY = segmentY1 + fraction * segmentY;
+        double closestX = segmentStartX + fraction * segmentX;
+        double closestY = segmentStartY + fraction * segmentY;
         double dx = pointX - closestX;
         double dy = pointY - closestY;
         return dx * dx + dy * dy;

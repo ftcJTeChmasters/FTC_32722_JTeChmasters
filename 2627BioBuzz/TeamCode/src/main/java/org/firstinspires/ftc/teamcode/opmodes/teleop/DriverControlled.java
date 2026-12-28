@@ -13,15 +13,13 @@ import org.firstinspires.ftc.teamcode.util.EmergencyStop;
 import org.firstinspires.ftc.teamcode.util.MotorError;
 import org.firstinspires.ftc.teamcode.util.MotorErrorTracker;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 
 @TeleOp(name = "Driver Controlled")
 public class DriverControlled extends LinearOpMode {
-
-    private static final double BLOCKED_INPUT_RUMBLE_INTENSITY = 0.35;
-    private static final int BLOCKED_INPUT_RUMBLE_DURATION_MS = 120;
-    private static final int FAULT_RUMBLE_BLIPS = 3;
 
     private final RobotHardware robot = new RobotHardware(this);
     private final RobotMonitor monitor = new RobotMonitor(this, robot);
@@ -30,11 +28,16 @@ public class DriverControlled extends LinearOpMode {
     private boolean autoDriveReady;
     private boolean headingModeActive;
     private boolean positionHoldActive;
+    private boolean fieldCentricDriveActive = RobotConstants.FIELD_CENTRIC_DRIVE_DEFAULT;
     private boolean hiveTipped;
     private boolean autoDriveSpeedSaved;
     private boolean positionHoldInputBlockedLastLoop;
+    private boolean teleopParkDeadlineActive;
+    private boolean teleopParkDeadlineAttempted;
     private double headingTargetDegrees;
     private double autoDrivePreviousSpeed;
+    private double teleopParkEtaSeconds = Double.NaN;
+    private long nextTeleopParkEtaUpdateMillis;
     private String lastFaultRumbleSignature = "";
 
     @Override
@@ -51,8 +54,9 @@ public class DriverControlled extends LinearOpMode {
         pad1 = new ButtonUtils(gamepad1);
         monitor.setDriverStationExtra(
                 "Auto drive",
-                autoDriveReady ? "Ready (reduced speed)" : "Unavailable: odometry/controllers not ready"
+                autoDriveReady ? "Ready (configured speed)" : "Unavailable: odometry/controllers not ready"
         );
+        updateDriveFrameTelemetry();
         monitor.setDriverStationExtra("Right stick", "Turn");
         monitor.setDriverStationExtra("Position hold", "Off");
         monitor.setDriverStationExtra("Hive", "Initial orientation");
@@ -63,12 +67,23 @@ public class DriverControlled extends LinearOpMode {
         while (opModeIsActive()) {
             pad1.update();
 
-            if (monitor.pollEmergencyStop()) {
+            boolean emergencyStopped = monitor.pollEmergencyStop();
+            if (!emergencyStopped) {
+                maybeStartTeleopPark();
+            }
+
+            if (emergencyStopped) {
                 if (launchSequence.isActive()) {
                     launchSequence.cancel();
                     monitor.setDriverStationExtra("Launch sequence", "Stopped by emergency stop");
                 }
+                if (teleopParkDeadlineActive) {
+                    teleopParkDeadlineActive = false;
+                    monitor.setCurrentTask("Timed park interrupted by emergency stop");
+                }
                 positionHoldInputBlockedLastLoop = false;
+            } else if (teleopParkDeadlineActive) {
+                updateTeleopPark();
             } else if (pad1.pressed(ButtonUtils.Button.B)) {
                 cancelForegroundDriveAction();
                 positionHoldInputBlockedLastLoop = false;
@@ -77,6 +92,16 @@ public class DriverControlled extends LinearOpMode {
                 double strafe = applyDeadzone(gamepad1.left_stick_x, RobotConstants.GAMEPAD_DEADZONE);
                 double rightX = applyDeadzone(gamepad1.right_stick_x, RobotConstants.GAMEPAD_DEADZONE);
                 double rightY = applyDeadzone(gamepad1.right_stick_y, RobotConstants.GAMEPAD_DEADZONE);
+                double fieldForwardX = forward * (RobotConstants.TEAM_COLOR_BLUE
+                        ? RobotConstants.DRIVER_FORWARD_FIELD_X_BLUE_SIGN
+                        : RobotConstants.DRIVER_FORWARD_FIELD_X_RED_SIGN);
+                double fieldStrafeY = strafe * RobotConstants.DRIVER_STRAFE_FIELD_Y_SIGN;
+
+                if (pad1.pressed(ButtonUtils.Button.START)) {
+                    cancelLaunchSequence("Launch sequence cancelled by drive-frame change");
+                    fieldCentricDriveActive = !fieldCentricDriveActive;
+                    updateDriveFrameTelemetry();
+                }
 
                 if (positionHoldActive && !robot.driveTrain.isPositionHoldActive()) {
                     positionHoldActive = false;
@@ -205,18 +230,34 @@ public class DriverControlled extends LinearOpMode {
                             headingTargetDegrees = Math.toDegrees(Math.atan2(-rightY, rightX));
                         }
                         double turn = -robot.driveTrain.calculateHeadingHoldTurn(headingTargetDegrees);
-                        robot.driveTrain.setMecanumPowers(forward, strafe, turn);
+                        if (!fieldCentricDriveActive
+                                || !robot.driveTrain.setFieldCentricPowers(fieldForwardX, fieldStrafeY, turn)) {
+                            robot.driveTrain.setMecanumPowers(forward, strafe, turn);
+                        }
                     } else {
-                        robot.driveTrain.setMecanumPowers(forward, strafe, rightX);
+                        if (!fieldCentricDriveActive
+                                || !robot.driveTrain.setFieldCentricPowers(fieldForwardX, fieldStrafeY, rightX)) {
+                            robot.driveTrain.setMecanumPowers(forward, strafe, rightX);
+                        }
                     }
                 }
             }
 
-            if (autoDriveSpeedSaved && !robot.driveTrain.isAutoDriveActive()) {
+            if (autoDriveSpeedSaved
+                    && !robot.driveTrain.isAutoDriveActive()
+                    && !launchSequence.isActive()) {
                 restoreAutoDriveSpeed();
             }
 
             monitor.update();
+            if (robot.driveTrain.isAutoDriveActive()) {
+                monitor.setDriverStationExtra(
+                        "Drive ETA",
+                        String.format("%.1f s", robot.driveTrain.getEstimatedAutoDriveTimeRemainingSeconds())
+                );
+            } else {
+                monitor.setDriverStationExtra("Drive ETA", null);
+            }
             alertOnNewFaults();
         }
 
@@ -232,38 +273,112 @@ public class DriverControlled extends LinearOpMode {
             return;
         }
 
-        DriveTrain.Waypoint parkTarget = DriveTrain.Waypoint.fromArray(
-                RobotConstants.TEAM_COLOR_BLUE ? RobotConstants.BLUE_PARK_POSE : RobotConstants.RED_PARK_POSE,
-                "AllianceLoadingZone"
-        );
-        if (parkTarget == null) {
+        List<DriveTrain.Waypoint> route = getAutoParkWaypoints();
+        if (route == null) {
             reportAutoDriveUnavailable("Auto-park target is invalid");
             return;
         }
 
-        double x = inches(RobotConstants.TEAM_COLOR_BLUE ? 48.0 : -48.0);
-        double y = inches(RobotConstants.TEAM_COLOR_BLUE ? -36.0 : 36.0);
+        startAutoDrive(
+                "Auto-parking in alliance Loading Zone",
+                route.toArray(new DriveTrain.Waypoint[0])
+        );
+    }
+
+    private List<DriveTrain.Waypoint> getAutoParkWaypoints() {
+        boolean blue = RobotConstants.TEAM_COLOR_BLUE;
+        DriveTrain.Waypoint parkTarget = DriveTrain.Waypoint.fromArray(
+                blue ? RobotConstants.BLUE_PARK_POSE : RobotConstants.RED_PARK_POSE,
+                "AllianceLoadingZone"
+        );
+        if (parkTarget == null) {
+            return null;
+        }
+
+        List<DriveTrain.Waypoint> route = new ArrayList<>();
         double currentY = robot.driveTrain.getPoseY();
-        boolean needsReturnRoute = RobotConstants.TEAM_COLOR_BLUE
-                ? currentY > inches(-30.0)
-                : currentY < inches(30.0);
+        boolean needsReturnRoute = blue
+                ? currentY > -RobotConstants.AUTO_PARK_RETURN_ROUTE_Y_THRESHOLD_CM
+                : currentY < RobotConstants.AUTO_PARK_RETURN_ROUTE_Y_THRESHOLD_CM;
         if (needsReturnRoute) {
-            double approachX = inches(RobotConstants.TEAM_COLOR_BLUE ? 45.0 : -45.0);
-            DriveTrain.Waypoint outsideHive = new DriveTrain.Waypoint(
-                    approachX,
-                    0.0,
-                    RobotConstants.TEAM_COLOR_BLUE ? 180.0 : 0.0,
+            route.add(DriveTrain.Waypoint.fromArray(
+                    blue ? RobotConstants.BLUE_PARK_HIVE_CLEARANCE_POSE : RobotConstants.RED_PARK_HIVE_CLEARANCE_POSE,
                     "ClearHiveApproach"
-            );
-            DriveTrain.Waypoint returnLane = new DriveTrain.Waypoint(
-                    x,
-                    y,
-                    RobotConstants.TEAM_COLOR_BLUE ? 180.0 : 0.0,
+            ));
+            route.add(DriveTrain.Waypoint.fromArray(
+                    blue ? RobotConstants.BLUE_PARK_LOADING_LANE_POSE : RobotConstants.RED_PARK_LOADING_LANE_POSE,
                     "LoadingZoneLane"
-            );
-            startAutoDrive("Auto-parking in alliance Loading Zone", outsideHive, returnLane, parkTarget);
+            ));
+        }
+        route.add(parkTarget);
+        return route;
+    }
+
+    private void maybeStartTeleopPark() {
+        if (!RobotConstants.TELEOP_PARK_DEADLINE_ENABLED
+                || teleopParkDeadlineActive
+                || teleopParkDeadlineAttempted
+                || !autoDriveReady) {
+            return;
+        }
+
+        long now = System.currentTimeMillis();
+        if (now >= nextTeleopParkEtaUpdateMillis) {
+            List<DriveTrain.Waypoint> route = getAutoParkWaypoints();
+            teleopParkEtaSeconds = route == null
+                    ? Double.POSITIVE_INFINITY
+                    : robot.driveTrain.estimateDriveThroughTimeSeconds(route);
+            nextTeleopParkEtaUpdateMillis = now + RobotConstants.AUTO_DRIVE_ETA_UPDATE_INTERVAL_MS;
+        }
+
+        monitor.setDriverStationExtra(
+                "Timed park ETA",
+                Double.isFinite(teleopParkEtaSeconds)
+                        ? String.format("%.1f s", teleopParkEtaSeconds)
+                        : "Route unavailable"
+        );
+        double latestParkStartSeconds = RobotConstants.TELEOP_PARK_DEADLINE_SECONDS
+                - teleopParkEtaSeconds
+                - RobotConstants.TELEOP_PARK_DEADLINE_MARGIN_SECONDS;
+        if (Double.isFinite(teleopParkEtaSeconds)
+                && getRuntime() < latestParkStartSeconds) {
+            return;
+        }
+
+        teleopParkDeadlineAttempted = true;
+        cancelLaunchSequence("Launch sequence stopped for timed TeleOp parking");
+        cancelAutoDrive("Starting timed TeleOp parking");
+        robot.driveTrain.setPositionHoldEnabled(false);
+        positionHoldActive = false;
+        if (startTeleopParkRoute()) {
+            teleopParkDeadlineActive = true;
+            monitor.setCurrentTask("Timed TeleOp park route started");
         } else {
-            startAutoDrive("Auto-parking in alliance Loading Zone", parkTarget);
+            monitor.setDriverStationExtra("Timed park ETA", "Could not start safe park route");
+        }
+    }
+
+    private boolean startTeleopParkRoute() {
+        startAutoPark();
+        return robot.driveTrain.isAutoDriveActive();
+    }
+
+    private void updateTeleopPark() {
+        if (robot.driveTrain.isAutoDriveActive()) {
+            boolean wasActive = robot.driveTrain.isAutoDriveActive();
+            robot.driveTrain.updateAutoDrive();
+            if (wasActive && !robot.driveTrain.isAutoDriveActive()) {
+                finishAutoDrive();
+                if (robot.driveTrain.getLastAutoDriveResult() == DriveTrain.AutoDriveResult.SUCCESS) {
+                    monitor.setCurrentTask("Parked by TeleOp deadline");
+                } else {
+                    teleopParkDeadlineActive = false;
+                    monitor.setCurrentTask(
+                            "Timed park failed; manual control restored: "
+                                    + robot.driveTrain.getLastAutoDriveError()
+                    );
+                }
+            }
         }
     }
 
@@ -285,16 +400,12 @@ public class DriverControlled extends LinearOpMode {
         double currentY = robot.driveTrain.getPoseY();
         boolean startsOnAllianceLoadingSide = blue ? currentY < 0.0 : currentY > 0.0;
         if (startsOnAllianceLoadingSide) {
-            DriveTrain.Waypoint loadingLane = new DriveTrain.Waypoint(
-                    inches(blue ? 48.0 : -48.0),
-                    inches(blue ? -48.0 : 48.0),
-                    blue ? 180.0 : 0.0,
+            DriveTrain.Waypoint loadingLane = DriveTrain.Waypoint.fromArray(
+                    blue ? RobotConstants.BLUE_GARDEN_LOADING_LANE_POSE : RobotConstants.RED_GARDEN_LOADING_LANE_POSE,
                     "LoadingLane"
             );
-            DriveTrain.Waypoint hiveClearance = new DriveTrain.Waypoint(
-                    inches(blue ? 45.0 : -45.0),
-                    0.0,
-                    blue ? 90.0 : 270.0,
+            DriveTrain.Waypoint hiveClearance = DriveTrain.Waypoint.fromArray(
+                    blue ? RobotConstants.BLUE_GARDEN_HIVE_CLEARANCE_POSE : RobotConstants.RED_GARDEN_HIVE_CLEARANCE_POSE,
                     "ClearHiveApproach"
             );
             startAutoDrive("Driving to alliance Garden approach", loadingLane, hiveClearance, gardenTarget);
@@ -349,11 +460,7 @@ public class DriverControlled extends LinearOpMode {
         robot.driveTrain.setPositionHoldEnabled(false);
         positionHoldActive = false;
         monitor.setDriverStationExtra("Position hold", "Off");
-        autoDrivePreviousSpeed = robot.driveTrain.getSpeedMultiplier();
-        autoDriveSpeedSaved = true;
-        robot.driveTrain.setSpeedMultiplier(
-                Math.min(autoDrivePreviousSpeed, RobotConstants.SLOW_SPEED_MULTIPLIER)
-        );
+        applyAutoDriveSpeed();
         if (!robot.driveTrain.driveThroughPath(waypoints)) {
             restoreAutoDriveSpeed();
             reportAutoDriveUnavailable(robot.driveTrain.getLastAutoDriveError());
@@ -399,8 +506,22 @@ public class DriverControlled extends LinearOpMode {
     private void restoreAutoDriveSpeed() {
         if (autoDriveSpeedSaved) {
             robot.driveTrain.setSpeedMultiplier(autoDrivePreviousSpeed);
+            robot.driveTrain.setRampRates(
+                    RobotConstants.DRIVETRAIN_ACCELERATION_RATE,
+                    RobotConstants.DRIVETRAIN_DECELERATION_RATE
+            );
             autoDriveSpeedSaved = false;
         }
+    }
+
+    private void applyAutoDriveSpeed() {
+        autoDrivePreviousSpeed = robot.driveTrain.getSpeedMultiplier();
+        autoDriveSpeedSaved = true;
+        robot.driveTrain.setRampRates(
+                RobotConstants.AUTO_DRIVE_ACCELERATION_RATE,
+                RobotConstants.DRIVETRAIN_DECELERATION_RATE
+        );
+        robot.driveTrain.setSpeedMultiplier(RobotConstants.AUTO_DRIVE_SPEED_MULTIPLIER);
     }
 
     private void cancelForegroundDriveAction() {
@@ -453,6 +574,7 @@ public class DriverControlled extends LinearOpMode {
         }
         positionHoldInputBlockedLastLoop = false;
         monitor.setDriverStationExtra("Launch sequence", "Starting");
+        applyAutoDriveSpeed();
         if (!launchSequence.start(hiveTipped, autoDriveReady)) {
             monitor.setDriverStationExtra("Launch sequence", launchSequence.getErrorMessage());
         }
@@ -483,7 +605,7 @@ public class DriverControlled extends LinearOpMode {
                 break;
             case ERROR:
                 monitor.setDriverStationExtra("Launch sequence", launchSequence.getErrorMessage());
-                monitor.setCurrentTask("Launch sequence failed");
+                monitor.setCurrentTask("Launch sequence failed: " + launchSequence.getErrorMessage());
                 break;
             case CANCELLED:
                 monitor.setDriverStationExtra("Launch sequence", "Cancelled");
@@ -496,18 +618,28 @@ public class DriverControlled extends LinearOpMode {
     private void rumbleForBlockedMovement() {
         if (!gamepad1.isRumbling()) {
             gamepad1.rumble(
-                    BLOCKED_INPUT_RUMBLE_INTENSITY,
-                    BLOCKED_INPUT_RUMBLE_INTENSITY,
-                    BLOCKED_INPUT_RUMBLE_DURATION_MS
+                    RobotConstants.BLOCKED_INPUT_RUMBLE_INTENSITY,
+                    RobotConstants.BLOCKED_INPUT_RUMBLE_INTENSITY,
+                    RobotConstants.BLOCKED_INPUT_RUMBLE_DURATION_MS
             );
         }
+
         if (!gamepad2.isRumbling()) {
             gamepad2.rumble(
-                    BLOCKED_INPUT_RUMBLE_INTENSITY,
-                    BLOCKED_INPUT_RUMBLE_INTENSITY,
-                    BLOCKED_INPUT_RUMBLE_DURATION_MS
+                    RobotConstants.BLOCKED_INPUT_RUMBLE_INTENSITY,
+                    RobotConstants.BLOCKED_INPUT_RUMBLE_INTENSITY,
+                    RobotConstants.BLOCKED_INPUT_RUMBLE_DURATION_MS
             );
         }
+    }
+
+    private void updateDriveFrameTelemetry() {
+        String driveFrame = fieldCentricDriveActive
+                ? (robot.driveTrain.canControlHeading()
+                        ? "Absolute (field-relative)"
+                        : "Absolute selected; relative fallback (no odometry)")
+                : "Relative (robot-relative)";
+        monitor.setDriverStationExtra("Drive frame", driveFrame);
     }
 
     private void alertOnNewFaults() {
@@ -515,8 +647,8 @@ public class DriverControlled extends LinearOpMode {
         if (!signature.isEmpty() && !signature.equals(lastFaultRumbleSignature)) {
             gamepad1.stopRumble();
             gamepad2.stopRumble();
-            gamepad1.rumbleBlips(FAULT_RUMBLE_BLIPS);
-            gamepad2.rumbleBlips(FAULT_RUMBLE_BLIPS);
+            gamepad1.rumbleBlips(RobotConstants.FAULT_RUMBLE_BLIPS);
+            gamepad2.rumbleBlips(RobotConstants.FAULT_RUMBLE_BLIPS);
         }
         lastFaultRumbleSignature = signature;
     }
@@ -544,10 +676,6 @@ public class DriverControlled extends LinearOpMode {
         }
 
         return activeFaults.toString();
-    }
-
-    private static double inches(double value) {
-        return value * RobotConstants.INCHES_TO_CM;
     }
 
     private void applyConfiguredStartPose() {

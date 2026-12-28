@@ -82,7 +82,7 @@ no separate Gamepad 2 mechanism-control layout in this OpMode.
 
 | Input | PlayStation label | Xbox label | Action |
 | --- | --- | --- | --- |
-| Left stick | Left stick | Left stick | Translate the robot. Push up to drive forward. |
+| Left stick | Left stick | Left stick | Field-relative translation. Push up toward field -X for Blue or +X for Red. |
 | Right stick, default mode | Right stick | Right stick | Turn left/right. The vertical axis is not used for direct turning. |
 | Right stick, R3 mode | Right stick | Right stick | Point the robot toward the stick's field direction; see [Heading mode](#heading-mode-r3). |
 | Left stick click | L3 | L3 | Toggle position-and-heading hold. |
@@ -98,15 +98,18 @@ no separate Gamepad 2 mechanism-control layout in this OpMode.
 | D-pad up | Up | Up | Pre-position at the nearest configured launch pose for the current HIVE state; does not launch. |
 | D-pad down | Down | Down | Confirm/update the driver's HIVE-tip state. It does not touch the HIVE. |
 | Both triggers on the same gamepad | L2 + R2 | LT + RT | Global emergency stop when both are held past the configured threshold. |
+| Options | Options | Menu / Start | Toggle absolute (field-relative) and relative (robot-relative) translation. |
 | Back / Share | Share | Back / View | Hold to clear global and subsystem emergency-stop latches. |
 
 ### Button behavior notes
 
-- **L1 and R1 select speed; they do not need to be held.** L1 selects the
-  reduced-speed setting and R1 selects full speed. Auto-drive applies its own
-  lower speed cap regardless of the selected manual speed. If either is
-  pressed during an auto task, it selects the manual speed that will be
-  restored after that task ends.
+- **L1 and R1 select manual speed; they do not need to be held.** L1 selects
+  the reduced-speed setting and R1 selects full speed. Auto-drive uses its
+  configured full-speed multiplier; the selected manual speed is restored
+  after that task ends.
+- **Options / Menu toggles the translation frame.** Absolute mode keeps the
+  stick direction aligned to the field; relative mode moves in the robot's
+  forward/strafe directions. This button does not clear an E-stop.
 - **Circle / B cancels the active launch sequence first.** If no sequence is
   running, it cancels auto-drive, releases L3 position hold, or exits R3 heading
   mode. It does not stop the intake or clear an E-stop.
@@ -125,30 +128,37 @@ no separate Gamepad 2 mechanism-control layout in this OpMode.
 
 ## Driving modes
 
-### Default mode: mecanum translation plus direct turning
+### Translation frame: absolute or relative
 
-The robot starts in the default mode.
+The robot starts in the mode configured by
+`FIELD_CENTRIC_DRIVE_DEFAULT` in `RobotConstants`. Press Options (PlayStation)
+or Menu/Start (Xbox) to toggle modes. The Driver Station's **Drive frame**
+status shows the selected mode.
 
-- Left-stick up/down commands forward/backward motion; left-stick left/right
-  commands lateral motion.
+- **Absolute (field-relative):** left-stick up/down commands motion along
+  field X: toward `-X` for Blue and `+X` for Red. Left-stick left/right
+  commands motion along field Y. Turning the robot does not change the
+  direction a stick input moves it.
+- **Relative (robot-relative):** left-stick up/down moves toward/away from
+  the robot's front, and left-stick left/right strafes relative to the robot.
 - Right-stick left/right commands rotation. Right-stick up/down has no direct
   turn function in this mode.
-- This is **robot-relative driving**: pushing the left stick forward drives
-  toward the robot's front, wherever the robot is currently facing. Turning
-  the robot changes the direction that forward stick input moves it.
+- Absolute mode uses odometry heading. If odometry is unavailable, it falls
+  back to relative translation and the status reports that fallback.
 - The code applies a small stick deadzone and rescales input outside that
   deadzone. Small accidental stick drift should not move the robot.
 - L1 selects reduced manual speed; R1 selects full manual speed.
 
 ### Heading mode (R3)
 
-Press R3 to switch between the default direct-turn mode and heading mode. The
-mode remains selected until R3 is pressed again.
+Press R3 to switch between direct-turn mode and heading mode. The mode remains
+selected until R3 is pressed again.
 
 - Move the right stick away from center to choose a desired **field heading**.
   The robot turns toward that direction using its heading controller.
-- The left stick continues to translate the robot; R3 changes the right-stick
-  function, not the translation controls.
+- The left stick continues to translate using the selected absolute or
+  relative frame; R3 changes the right-stick function, not the translation
+  controls.
 - Centering the right stick leaves the last heading target in place, so the
   robot attempts to maintain that heading while the left stick drives.
 - This mode requires valid odometry/heading data.
@@ -176,7 +186,7 @@ pose.
 
 ## D-pad automation
 
-These are low-speed, preconfigured drive tasks. They require a valid alliance,
+These are preconfigured drive tasks. They require a valid alliance,
 the expected odometry hardware, a useful pose estimate, and a field path that
 is clear. They are not substitutes for a driver watching the robot.
 
@@ -189,10 +199,20 @@ is clear. They are not substitutes for a driver watching the robot.
 
 ### Auto-drive safety and cancellation
 
-- Auto tasks use hand-authored staging targets and a reduced speed cap. The
-  path/obstacle checks can reject a blocked or invalid segment; they do not
-  build a complete live field map or autonomously find a detour around every
-  obstacle.
+- Auto tasks use hand-authored staging targets and the configured full-speed
+  multiplier. Intermediate route points are passed through rather than treated
+  as required stop positions; final targets still use position/heading
+  tolerances.
+- Driver Station telemetry shows a drive ETA. It begins with a conservative
+  configured speed estimate and adapts to measured odometry progress.
+- Path planning models the configured field obstacles and can select a detour,
+  but it is not a complete live field map and cannot detect unmodeled objects.
+  A route with no modeled-safe path is rejected.
+- With `TELEOP_PARK_DEADLINE_ENABLED`, TeleOp starts the park route early enough
+  to reserve its ETA and margin before the 120-second deadline. Normal drive
+  inputs are ignored while this timed route is active; the emergency stop still
+  takes priority. Disable the setting in `RobotConstants` to turn off timed
+  TeleOp parking.
 - Keep watching the robot, the path, and other teams. An odometry error,
   unexpected obstacle, or wrong alliance/start pose can make a planned route
   unsafe.
@@ -234,8 +254,12 @@ field feature references, start poses, and simplified obstacle model.
   code times the ejection attempt but cannot confirm the ball physically left.
 - Unknown color, sensor/flywheel faults, timeouts, or missing scoring poses
   stop the sequence without feeding that ball. It processes at most four balls
-  per press, including opponent-eject attempts. Check the Driver Station's
-  **Launch sequence** status if it stops early.
+  per press, including opponent-eject attempts. A missing initial ball is
+  given a short detection window and the Driver Station displays the specific
+  failure reason.
+- Feeder positions in `RobotConstants` are provisional travel placeholders,
+  not robot-calibrated positions. Verify the pusher and stopper move freely
+  and in the intended direction before using the launcher.
 - Circle / B cancels safely. Stick movement, a D-pad action, changing R3/L3
   modes, and the global emergency stop also cancel it. The launch sequence
   controls the drivetrain while active; do not approach the robot or launcher.
