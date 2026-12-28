@@ -391,13 +391,13 @@ public class RobotConstants {
 
     /** Color sensor HSV hue range for RED balls (large) - wraps around 0/360. */
     public static final int COLOR_RED_HUE_MIN_1 = 0;
-    public static final int COLOR_RED_HUE_MAX_1 = 20;
+    public static final int COLOR_RED_HUE_MAX_1 = 40;
     public static final int COLOR_RED_HUE_MIN_2 = 340;
     public static final int COLOR_RED_HUE_MAX_2 = 360;
 
-    /** Color sensor HSV hue range for YELLOW balls (small) - approximate center 60. */
-    public static final int COLOR_YELLOW_HUE_MIN = 30;
-    public static final int COLOR_YELLOW_HUE_MAX = 90;
+    /** Color sensor HSV hue range for YELLOW balls (small) - approximate center 90. */
+    public static final int COLOR_YELLOW_HUE_MIN = 80;
+    public static final int COLOR_YELLOW_HUE_MAX = 100;
 
     /** Minimum color sensor saturation to consider a valid color reading. */
     public static final double COLOR_MIN_SATURATION = 0.2;
