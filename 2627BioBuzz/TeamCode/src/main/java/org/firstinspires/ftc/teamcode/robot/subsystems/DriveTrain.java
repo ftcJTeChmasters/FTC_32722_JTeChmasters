@@ -304,7 +304,7 @@ public class DriveTrain {
                 + fieldStrafe * Math.sin(headingRadians);
         double robotStrafe = -fieldForward * Math.sin(headingRadians)
                 + fieldStrafe * Math.cos(headingRadians);
-        setMecanumPowers(robotForward, robotStrafe, -turnCorrection);
+        setMecanumPowers(robotForward, -robotStrafe, -turnCorrection);
         return true;
     }
 
