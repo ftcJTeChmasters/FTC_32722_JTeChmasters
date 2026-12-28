@@ -1023,11 +1023,11 @@ public class DriveTrain {
                 target.y,
                 target.heading
         )) {
-            lastResult = AutoDriveResult.OBSTACLE_DETECTED;
-            lastErrorMessage = String.format("Obstacle detected on path to waypoint %d (%s)",
-                    currentWaypointIndex, target.name);
-            stopAutoDrive();
-            return false;
+            // lastResult = AutoDriveResult.OBSTACLE_DETECTED;
+            // lastErrorMessage = String.format("Obstacle detected on path to waypoint %d (%s)",
+            //         currentWaypointIndex, target.name);
+            // stopAutoDrive();
+            // return false;
         }
 
         // Calculate position errors
