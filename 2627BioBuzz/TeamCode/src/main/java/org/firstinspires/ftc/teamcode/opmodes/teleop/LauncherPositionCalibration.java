@@ -65,6 +65,8 @@ public class LauncherPositionCalibration extends LinearOpMode {
                     robot.driveTrain.setSpeedMultiplier(RobotConstants.FAST_SPEED_MULTIPLIER);
                 } else if (gamepad1.left_bumper) {
                     robot.driveTrain.setSpeedMultiplier(RobotConstants.SLOW_SPEED_MULTIPLIER);
+                } if (gamepad1.a) {
+                    robot.flyWheel.toggle();
                 }
 
                 robot.driveTrain.setMecanumPowers(
