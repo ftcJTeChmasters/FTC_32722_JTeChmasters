@@ -678,10 +678,10 @@ public class RobotConstants {
     // =========================================================================
 
     /** Maximum drive speed for auto-drive (0.0 to 1.0). */
-    public static final double AUTO_DRIVE_MAX_SPEED = 0.7;
+    public static final double AUTO_DRIVE_MAX_SPEED = 1.0;
 
     /** Maximum turn speed for auto-drive (0.0 to 1.0). */
-    public static final double AUTO_TURN_MAX_SPEED = 0.5;
+    public static final double AUTO_TURN_MAX_SPEED = 1.0;
 
     /** Position tolerance for reaching waypoint (centimeters). */
     public static final double AUTO_DRIVE_POS_TOLERANCE_CM = 2.0 * INCHES_TO_CM; // 5.08cm

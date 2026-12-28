@@ -49,11 +49,11 @@ public abstract class AutoLauncher extends LinearOpMode {
         return DriveTrain.Waypoint.fromArray(pose, allianceColor + "HiveApproach");
     }
 
-    private DriveTrain.Waypoint getFlowerApproachWaypoint() {
+    private DriveTrain.Waypoint getParkingWaypoint() {
         double[] pose = allianceColor == AllianceColor.BLUE
-                ? RobotConstants.BLUE_FLOWER_APPROACH_POSE
-                : RobotConstants.RED_FLOWER_APPROACH_POSE;
-        return DriveTrain.Waypoint.fromArray(pose, allianceColor + "FlowerApproach");
+                ? RobotConstants.BLUE_PARK_POSE
+                : RobotConstants.RED_PARK_POSE;
+        return DriveTrain.Waypoint.fromArray(pose, allianceColor + "Parking");
     }
 
     @Override
@@ -124,7 +124,7 @@ public abstract class AutoLauncher extends LinearOpMode {
         if (!driveToWaypoint(getHiveApproachWaypoint())) {
             return;
         }
-        driveToWaypoint(getFlowerApproachWaypoint());
+        driveToWaypoint(getParkingWaypoint());
     }
 
     private boolean driveToWaypoint(DriveTrain.Waypoint waypoint) {
