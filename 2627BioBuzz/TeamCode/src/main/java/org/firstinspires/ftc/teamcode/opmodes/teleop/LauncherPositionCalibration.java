@@ -61,6 +61,7 @@ public class LauncherPositionCalibration extends LinearOpMode {
             if (monitor.pollEmergencyStop()) {
                 robot.driveTrain.stopImmediately();
             } else if (true) {
+                robot.aimer.setSmallBallPosition();
                 if (gamepad1.right_bumper) {
                     robot.driveTrain.setSpeedMultiplier(RobotConstants.FAST_SPEED_MULTIPLIER);
                 } else if (gamepad1.left_bumper) {
