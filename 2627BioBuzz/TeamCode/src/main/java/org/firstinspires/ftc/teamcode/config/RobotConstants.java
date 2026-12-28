@@ -84,10 +84,10 @@ public class RobotConstants {
     public static final double ROBOT_COLLISION_RADIUS_CM =
             Math.hypot(ROBOT_HALF_LENGTH_CM, ROBOT_HALF_WIDTH_CM);
 
-    public static final boolean MECANUM_REVERSE_FRONT_LEFT = true;
-    public static final boolean MECANUM_REVERSE_FRONT_RIGHT = false;
+    public static final boolean MECANUM_REVERSE_FRONT_LEFT = false;
+    public static final boolean MECANUM_REVERSE_FRONT_RIGHT = true;
     public static final boolean MECANUM_REVERSE_BACK_LEFT = true;
-    public static final boolean MECANUM_REVERSE_BACK_RIGHT = true;
+    public static final boolean MECANUM_REVERSE_BACK_RIGHT = false;
 
     // =========================================================================
     // Two-Wheel Odometry + IMU Configuration (centimeters & degrees)
