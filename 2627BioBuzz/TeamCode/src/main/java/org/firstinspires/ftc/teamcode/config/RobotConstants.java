@@ -86,8 +86,8 @@ public class RobotConstants {
 
     public static final boolean MECANUM_REVERSE_FRONT_LEFT = false;
     public static final boolean MECANUM_REVERSE_FRONT_RIGHT = true;
-    public static final boolean MECANUM_REVERSE_BACK_LEFT = false;
-    public static final boolean MECANUM_REVERSE_BACK_RIGHT = false;
+    public static final boolean MECANUM_REVERSE_BACK_LEFT = true;
+    public static final boolean MECANUM_REVERSE_BACK_RIGHT = true;
 
     // =========================================================================
     // Two-Wheel Odometry + IMU Configuration (centimeters & degrees)
