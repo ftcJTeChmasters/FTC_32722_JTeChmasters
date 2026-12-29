@@ -6,6 +6,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import org.firstinspires.ftc.teamcode.config.RobotConstants;
 import org.firstinspires.ftc.teamcode.robot.RobotHardware;
 import org.firstinspires.ftc.teamcode.robot.debug.RobotMonitor;
+import org.firstinspires.ftc.teamcode.util.ButtonUtils;
 
 import java.util.Locale;
 
@@ -42,6 +43,7 @@ public class LauncherPositionCalibration extends LinearOpMode {
         if (robot.driveTrain.getOdometry() == null) {
             telemetry.addLine("Calibration requires odometry, but no odometry is configured.");
             telemetry.update();
+            monitor.stop();
             return;
         }
 
@@ -53,20 +55,24 @@ public class LauncherPositionCalibration extends LinearOpMode {
 
         waitForStart();
         if (isStopRequested()) {
+            monitor.stop();
             return;
         }
         monitor.start();
+        ButtonUtils buttons = new ButtonUtils(gamepad1);
 
         while (opModeIsActive()) {
+            buttons.update();
             if (monitor.pollEmergencyStop()) {
                 robot.driveTrain.stopImmediately();
-            } else if (true) {
+            } else {
                 robot.aimer.setSmallBallPosition();
                 if (gamepad1.right_bumper) {
                     robot.driveTrain.setSpeedMultiplier(RobotConstants.FAST_SPEED_MULTIPLIER);
                 } else if (gamepad1.left_bumper) {
                     robot.driveTrain.setSpeedMultiplier(RobotConstants.SLOW_SPEED_MULTIPLIER);
-                } if (gamepad1.a) {
+                }
+                if (buttons.pressed(ButtonUtils.Button.A)) {
                     robot.flyWheel.toggle();
                 }
 

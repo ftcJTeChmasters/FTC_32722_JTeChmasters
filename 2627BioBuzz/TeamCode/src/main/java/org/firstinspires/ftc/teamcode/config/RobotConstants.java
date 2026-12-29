@@ -23,7 +23,7 @@ public class RobotConstants {
      * Set to {@code false} if encoder ports are used for odometry pods or drive
      * motors run without encoders (prevents false encoder faults on drive motors).
      */
-    public static final boolean MECANUM_MOTORS_HAVE_ENCODERS = false;
+    public static final boolean MECANUM_MOTORS_HAVE_ENCODERS = true;
 
     // =========================================================================
     // Telemetry / Dashboard / Driver Station Viewer
@@ -34,6 +34,26 @@ public class RobotConstants {
 
     /** Telemetry server port. */
     public static final int TELEMETRY_SERVER_PORT = 8000;
+
+    /** Disable the separate read-only match-download HTTP service for competition use. */
+    public static final boolean DISABLE_MATCH_PLAYBACK_SERVER = false;
+
+    /** Port for the read-only match-download HTTP service; distinct from TelemetryServer. */
+    public static final int MATCH_PLAYBACK_SERVER_PORT = 8001;
+
+    /** Disable local match recording if storage or match logging is not wanted. */
+    public static final boolean DISABLE_MATCH_RECORDING = false;
+
+    /** Bounded handoff capacity; a full queue drops records rather than blocking robot control. */
+    public static final int MATCH_RECORDING_QUEUE_CAPACITY = 512;
+    public static final long MATCH_RECORDING_WRITER_POLL_MS = 100L;
+    public static final long MATCH_RECORDING_STOP_WAIT_MS = 2500L;
+    public static final int MATCH_PLAYBACK_ACCEPT_TIMEOUT_MS = 1000;
+    public static final int MATCH_PLAYBACK_CLIENT_TIMEOUT_MS = 2000;
+    public static final int MATCH_PLAYBACK_MAX_REQUEST_LINE_CHARS = 2048;
+    public static final int MATCH_PLAYBACK_MAX_HEADER_LINE_CHARS = 2048;
+    public static final int MATCH_PLAYBACK_MAX_HEADERS = 64;
+    public static final int MATCH_PLAYBACK_COPY_BUFFER_BYTES = 8192;
 
     /** Driver Station telemetry transmission interval in milliseconds. */
     public static final int DS_TELEMETRY_INTERVAL_MS = 50;
@@ -99,12 +119,48 @@ public class RobotConstants {
     public static final double DRIVETRAIN_OUTPUT_MIN = -1.0;
     public static final double DRIVETRAIN_OUTPUT_MAX = 1.0;
 
+    /** Enable field-coordinate virtual keep-out zones when odometry is reliable. */
+    public static final boolean VIRTUAL_WALLS_ENABLED = true;
+    public static final double VIRTUAL_WALL_MAX_SPEED_ESTIMATE_CM_PER_SECOND = 120.0;
+    public static final double VIRTUAL_WALL_MAX_DECELERATION_CM_PER_SECOND_SQUARED = 150.0;
+    public static final double VIRTUAL_WALL_REACTION_TIME_SECONDS = 0.15;
+    public static final double VIRTUAL_WALL_MAX_TURN_RATE_DEGREES_PER_SECOND = 180.0;
+    public static final int VIRTUAL_WALL_CIRCLE_POLYGON_SIDES = 24;
+
     public static final double ROBOT_LENGTH_CM = 42.0;
     public static final double ROBOT_WIDTH_CM = 44.0;
     public static final double ROBOT_HALF_LENGTH_CM = ROBOT_LENGTH_CM / 2.0;
     public static final double ROBOT_HALF_WIDTH_CM = ROBOT_WIDTH_CM / 2.0;
     public static final double ROBOT_COLLISION_RADIUS_CM =
             Math.hypot(ROBOT_HALF_LENGTH_CM, ROBOT_HALF_WIDTH_CM);
+
+    /** Effective wheel diameter starting value; calibrate on the assembled robot. */
+    public static final double DRIVE_WHEEL_DIAMETER_CM = 7.65;
+
+    /** Encoder ticks per driven wheel/output revolution after gearing. */
+    public static final double DRIVE_WHEEL_TICKS_PER_REVOLUTION = 529.2;
+
+    /** Measured wheel-center spacing, converted from millimeters to centimeters. */
+    public static final double DRIVE_WHEELBASE_CM = 28.8;
+    public static final double DRIVE_TRACK_WIDTH_CM = 34.699097;
+
+    /** Traction control is driver-toggleable; it starts off until verified on blocks. */
+    public static final boolean TRACTION_CONTROL_AVAILABLE = true;
+    public static final double TRACTION_SLIP_RATIO_THRESHOLD = 0.35;
+    public static final double TRACTION_MIN_ENCODER_SPEED_TICKS_PER_SECOND = 100.0;
+    public static final double TRACTION_MIN_DRIVE_POWER = 0.20;
+    public static final long TRACTION_SLIP_CONFIRMATION_MS = 120L;
+    public static final long TRACTION_RECOVERY_DELAY_MS = 250L;
+    public static final double TRACTION_MIN_POWER_SCALE = 0.35;
+    public static final double TRACTION_REDUCTION_PER_SECOND = 1.8;
+    public static final double TRACTION_RECOVERY_PER_SECOND = 0.30;
+    public static final double TRACTION_SLIP_RESPONSE_GAIN = 1.5;
+
+    /** Odometry samples outside these bounds latch its reliability warning for the OpMode. */
+    public static final double ODOMETRY_MAX_SAMPLE_TRANSLATION_CM = 30.0;
+    public static final double ODOMETRY_MAX_SAMPLE_HEADING_DEGREES = 60.0;
+    public static final double ODOMETRY_MAX_SAMPLE_INTERVAL_SECONDS = 1.0;
+    public static final long ODOMETRY_STALE_TIMEOUT_NANOS = 500_000_000L;
 
     public static final boolean MECANUM_REVERSE_FRONT_LEFT = false;
     public static final boolean MECANUM_REVERSE_FRONT_RIGHT = true;
@@ -516,18 +572,21 @@ public class RobotConstants {
      * Each entry is {X cm, Y cm, heading degrees}; tune these on the field.
      */
     public static final double[][] BLUE_LAUNCH_POSITIONS = {
-            {LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED},
-            {LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED},
-            {LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED},
-            {LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED}
+            {149.9, 138.6, -142.3},
+            {-89.9, 138.6, -37.7},
+            {149.9, -138.6, 142.3},
+            {-89.9, -138.6, 37.7}
     };
 
-    /** Red launch poses use the same ordering as {@link #BLUE_LAUNCH_POSITIONS}. */
+    /**
+     * Red poses reflect Blue poses across the field Y-axis, using the Red
+     * alliance's HIVE-state ordering: Blue indices 2, 3, 0, 1 respectively.
+     */
     public static final double[][] RED_LAUNCH_POSITIONS = {
-            {LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED},
-            {LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED},
-            {LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED},
-            {LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED, LAUNCH_POSITION_UNCONFIGURED}
+            {-149.9, -138.6, 37.7},
+            {89.9, -138.6, 142.3},
+            {-149.9, 138.6, -37.7},
+            {89.9, 138.6, -142.3}
     };
 
     // =========================================================================
@@ -583,6 +642,7 @@ public class RobotConstants {
     public static final double HALF_FIELD_LENGTH_CM = FIELD_LENGTH_CM / 2.0;
     public static final double HALF_FIELD_WIDTH_CM = FIELD_WIDTH_CM / 2.0;
     public static final double OBSTACLE_CLEARANCE_CM = 4.0 * INCHES_TO_CM;
+    public static final double VIRTUAL_WALL_CLEARANCE_CM = OBSTACLE_CLEARANCE_CM;
     public static final double START_WALL_CLEARANCE_CM = 0.0;
     public static final double FIELD_EDGE_TOLERANCE_CM = 0.01;
     public static final double AUTO_START_DEPARTURE_DISTANCE_CM = 25.0;
@@ -630,7 +690,7 @@ public class RobotConstants {
     public static final double[] RED_HIVE_APPROACH_POSE = {-113.3, 83.4, 323.6};
 
     public static final double[] BLUE_FLOWER_CENTER = {
-            HALF_FIELD_LENGTH_CM, -23.2 * INCHES_TO_CM, 0.0
+            HALF_FIELD_LENGTH_CM, 23.2 * INCHES_TO_CM, 0.0
     };
     public static final double[] RED_FLOWER_CENTER = {
             -BLUE_FLOWER_CENTER[0], -BLUE_FLOWER_CENTER[1], 180.0
@@ -670,6 +730,23 @@ public class RobotConstants {
     public static final double[] RED_PARK_POSE = {
             -BLUE_PARK_POSE[0],
             -BLUE_PARK_POSE[1],
+            0.0
+    };
+
+    /**
+     * Robot-center poses in the corner next to each alliance's LOADING ZONE,
+     * facing toward the opponent's side (used by the TeleOp L2 + Cross / LT + A reset).
+     * Blue: Blue wall (+X) and audience wall (-Y), facing 180° (-X).
+     * Red:  Red wall (-X) and far wall (+Y), facing 0° (+X).
+     */
+    public static final double[] BLUE_PARK_CORNER_RESET_POSE = {
+            HALF_FIELD_LENGTH_CM - ROBOT_HALF_LENGTH_CM - START_WALL_CLEARANCE_CM,
+            -HALF_FIELD_WIDTH_CM + ROBOT_HALF_WIDTH_CM + START_WALL_CLEARANCE_CM,
+            180.0
+    };
+    public static final double[] RED_PARK_CORNER_RESET_POSE = {
+            -BLUE_PARK_CORNER_RESET_POSE[0],
+            -BLUE_PARK_CORNER_RESET_POSE[1],
             0.0
     };
 
@@ -717,8 +794,8 @@ public class RobotConstants {
             FAR_WALL_FLOWER_CENTER[0], FAR_WALL_FLOWER_CENTER[1] - 60.0, 90.0
     };
 
-    public static final double HIVE_FRAME_WIDTH_CM = 49.46 * INCHES_TO_CM;
-    public static final double HIVE_FRAME_BASE_DEPTH_CM = 38.95 * INCHES_TO_CM;
+    public static final double HIVE_FRAME_WIDTH_CM = 49.362580 * INCHES_TO_CM;
+    public static final double HIVE_FRAME_BASE_DEPTH_CM = 38.898135 * INCHES_TO_CM;
     /** Radius for each approximate 10.16 cm wide HIVE support capsule. */
     public static final double HIVE_SUPPORT_COLLISION_RADIUS_CM = 2.0 * INCHES_TO_CM;
     public static final double HIVE_SUPPORT_CENTER_X_CM =

@@ -59,6 +59,7 @@ public class BallLaunchSequence {
     private String errorMessage = "";
     private boolean hiveTipped;
     private boolean autoDriveReady;
+    private boolean odometryBypassed;
     private boolean rejectingOpponentBall;
 
     public BallLaunchSequence(
@@ -79,6 +80,10 @@ public class BallLaunchSequence {
      * @param hiveTipped whether the driver has confirmed a HIVE tip
      */
     public boolean start(boolean hiveTipped, boolean autoDriveReady) {
+        return start(hiveTipped, autoDriveReady, false);
+    }
+
+    public boolean start(boolean hiveTipped, boolean autoDriveReady, boolean odometryBypassed) {
         if (isActive()) {
             return false;
         }
@@ -99,6 +104,7 @@ public class BallLaunchSequence {
         currentShotAimerPosition = 0.0;
         this.hiveTipped = hiveTipped;
         this.autoDriveReady = autoDriveReady;
+        this.odometryBypassed = odometryBypassed;
         rejectingOpponentBall = false;
         if (driveTrain.isAutoDriveActive()) {
             driveTrain.stopAutoDrive();
@@ -109,6 +115,10 @@ public class BallLaunchSequence {
         enterState(State.CHECK_INITIAL_BALL);
         reportTelemetry();
         return true;
+    }
+
+    public void setOdometryBypassed(boolean odometryBypassed) {
+        this.odometryBypassed = odometryBypassed;
     }
 
     /** Advances the sequence by one control-loop iteration. */
@@ -309,6 +319,12 @@ public class BallLaunchSequence {
     }
 
     private void checkLaunchPosition() {
+        if (odometryBypassed) {
+            driveTrain.stopImmediately();
+            enterState(State.STAGE_PUSHER);
+            return;
+        }
+
         if (driveTrain.getOdometry() == null) {
             fail("Launch-position correction requires configured odometry.");
             return;
@@ -339,6 +355,11 @@ public class BallLaunchSequence {
     private void updateDriveToLaunchPosition() {
         if (driveTrain.isEStopped()) {
             fail("Drivetrain emergency stop interrupted launch-position correction.");
+            return;
+        }
+        if (odometryBypassed) {
+            driveTrain.stopImmediately();
+            enterState(State.STAGE_PUSHER);
             return;
         }
 
@@ -403,17 +424,20 @@ public class BallLaunchSequence {
 
         rejectingOpponentBall = isOpponentBall(ballType);
         if (!rejectingOpponentBall) {
-            if (!autoDriveReady || driveTrain.getOdometry() == null) {
+            if (odometryBypassed) {
+                targetWaypoint = null;
+            } else if (!autoDriveReady || !driveTrain.isOdometryReliable()) {
                 fail("Scoring launch requires working odometry/controllers.");
                 return;
-            }
-            targetWaypoint = findNearestLaunchWaypoint();
-            if (targetWaypoint == null) {
-                if (errorMessage.isEmpty()) {
-                    errorMessage = "Configure at least one launch pose for the current HIVE orientation in RobotConstants.";
+            } else {
+                targetWaypoint = findNearestLaunchWaypoint();
+                if (targetWaypoint == null) {
+                    if (errorMessage.isEmpty()) {
+                        errorMessage = "Configure at least one launch pose for the current HIVE orientation in RobotConstants.";
+                    }
+                    fail(errorMessage);
+                    return;
                 }
-                fail(errorMessage);
-                return;
             }
         }
 

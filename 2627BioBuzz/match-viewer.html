@@ -1,0 +1,2546 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FTC Match Replay Studio</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --bg: #0b1017;
+      --bg-elev: #121923;
+      --panel: #151e29;
+      --panel-2: #0f1620;
+      --border: #273444;
+      --border-soft: #1e2936;
+      --text: #e8eef4;
+      --muted: #8ea0b2;
+      --accent: #4ec0ff;
+      --accent-soft: rgba(78, 192, 255, 0.14);
+      --green: #3ddc97;
+      --amber: #ffbe4f;
+      --red: #ff626b;
+      --purple: #be95ff;
+      --orange: #ff9a52;
+      --radius: 10px;
+      --radius-sm: 6px;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); min-height: 100vh; }
+    body { overflow-x: hidden; }
+    body.dragging::after {
+      content: "Drop match .jsonl file to load";
+      position: fixed; inset: 12px; z-index: 999;
+      display: grid; place-items: center;
+      font-size: 1.5rem; font-weight: 700; color: var(--accent);
+      background: rgba(11, 16, 23, 0.88);
+      border: 3px dashed var(--accent);
+      border-radius: 16px;
+      backdrop-filter: blur(4px);
+      pointer-events: none;
+    }
+
+    button, input, select {
+      min-height: 34px; padding: 5px 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--panel-2);
+      color: var(--text);
+      font: inherit; font-size: .86rem;
+    }
+    button {
+      cursor: pointer;
+      background: #1c2836;
+      transition: border-color .15s, background .15s, color .15s;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      white-space: nowrap;
+    }
+    button:hover:not(:disabled) { border-color: var(--accent); background: #223144; }
+    button:disabled { opacity: .42; cursor: not-allowed; }
+    button.primary { background: #145b82; border-color: #2b8bc0; color: #fff; font-weight: 600; }
+    button.primary:hover:not(:disabled) { background: #1a6d9a; border-color: var(--accent); }
+    button.active, .pill.active {
+      background: var(--accent-soft); border-color: var(--accent); color: #cdeeff;
+    }
+    input[type="range"] { padding: 0; accent-color: var(--accent); }
+
+    /* Header */
+    header {
+      position: sticky; top: 0; z-index: 20;
+      padding: 10px 18px;
+      background: rgba(18, 25, 35, 0.94);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-mark {
+      width: 32px; height: 32px; border-radius: 8px;
+      background: linear-gradient(135deg, #0ea5e9, #10b981);
+      display: grid; place-items: center; font-weight: 800; font-size: .85rem; color: #06121b;
+      flex: none;
+    }
+    .brand h1 { margin: 0; font-size: 1.05rem; letter-spacing: .2px; }
+    .brand .sub { font-size: .74rem; color: var(--muted); }
+    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .connect-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    #robotAddress { width: 170px; }
+    #matchSelect { min-width: 190px; max-width: 300px; }
+    .status-dot {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: .8rem; color: var(--muted); padding: 0 6px;
+    }
+    .status-dot::before {
+      content: ""; width: 8px; height: 8px; border-radius: 50%; background: #5a6a7b;
+    }
+    .status-dot.ok { color: #b5f2d6; }
+    .status-dot.ok::before { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .status-dot.busy::before { background: var(--amber); }
+
+    #error {
+      display: none; margin: 10px 18px 0; padding: 10px 14px;
+      color: #ffd5d8; background: #3f1c22; border: 1px solid #9e3d49;
+      border-radius: var(--radius-sm); white-space: pre-wrap; font-size: .86rem;
+    }
+
+    /* Layout */
+    .shell { padding: 12px 18px 28px; display: flex; flex-direction: column; gap: 12px; max-width: 1760px; margin: 0 auto; }
+
+    /* Summary bar */
+    .summary-strip {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px;
+    }
+    .kpi {
+      background: var(--panel); border: 1px solid var(--border-soft); border-radius: var(--radius-sm);
+      padding: 8px 11px; min-width: 0;
+    }
+    .kpi .k { font-size: .7rem; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+    .kpi .v { margin-top: 2px; font-size: 1.02rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .kpi .s { font-size: .7rem; color: var(--muted); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .kpi.warn .v { color: var(--amber); }
+    .kpi.bad .v { color: var(--red); }
+    .kpi.good .v { color: var(--green); }
+
+    /* Main grid */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(380px, 1.05fr) minmax(420px, 1.15fr);
+      gap: 12px;
+      align-items: start;
+    }
+    .col-stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+    .panel {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 12px 14px; min-width: 0;
+    }
+    .panel-head {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 10px;
+    }
+    .panel-head h2 { margin: 0; font-size: .92rem; letter-spacing: .2px; display: flex; align-items: center; gap: 8px; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+    .pill {
+      min-height: 26px; padding: 2px 8px; font-size: .74rem;
+      border-radius: 999px; border: 1px solid var(--border);
+      background: var(--panel-2); color: var(--muted); cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .pill:hover { border-color: var(--accent); color: var(--text); }
+    .pill .swatch { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+
+    /* Field canvas */
+    .field-wrap { position: relative; border-radius: 8px; overflow: hidden; border: 1px solid var(--border-soft); background: #0d141a; }
+    #field { display: block; width: 100%; aspect-ratio: 1 / 1; max-height: 70vh; cursor: crosshair; }
+    .field-overlay {
+      position: absolute; left: 10px; top: 10px;
+      display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none;
+    }
+    .badge {
+      padding: 3px 8px; border-radius: 999px; font-size: .72rem; font-weight: 600;
+      background: rgba(11, 16, 23, 0.82); border: 1px solid var(--border);
+      color: var(--text); backdrop-filter: blur(4px);
+    }
+    .badge.ok { border-color: rgba(61, 220, 151, .5); color: var(--green); }
+    .badge.warn { border-color: rgba(255, 190, 79, .6); color: var(--amber); }
+    .badge.bad { border-color: rgba(255, 98, 107, .7); color: var(--red); }
+    #fieldCursor {
+      position: absolute; right: 10px; bottom: 10px;
+      padding: 2px 8px; border-radius: 4px; font-size: .72rem;
+      background: rgba(11, 16, 23, 0.82); color: var(--muted);
+      font-variant-numeric: tabular-nums; pointer-events: none;
+    }
+    .empty-overlay {
+      position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
+      padding: 24px; background: rgba(11, 16, 23, 0.72);
+    }
+    .empty-overlay.hidden { display: none; }
+    .empty-card { max-width: 360px; }
+    .empty-card h3 { margin: 0 0 8px; font-size: 1.05rem; }
+    .empty-card p { margin: 0 0 12px; font-size: .84rem; color: var(--muted); line-height: 1.45; }
+    .empty-card code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; color: #b9dff5; font-size: .78rem; }
+
+    /* Transport & Timeline */
+    .transport {
+      background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 10px 14px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .timeline-canvas-wrap { position: relative; height: 42px; border-radius: 6px; overflow: hidden; border: 1px solid var(--border-soft); background: var(--panel-2); cursor: pointer; }
+    #timelineCanvas { display: block; width: 100%; height: 100%; }
+    .transport-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .transport-left, .transport-right { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .time-readout { font-variant-numeric: tabular-nums; font-size: .88rem; font-weight: 600; padding: 0 8px; color: #d8ecfa; }
+    .time-readout span { color: var(--muted); font-weight: 400; }
+
+    /* Live Inspector */
+    .inspector-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin-bottom: 10px; }
+    .stat {
+      background: var(--panel-2); border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm); padding: 7px 9px; min-width: 0;
+    }
+    .stat .l { font-size: .68rem; color: var(--muted); text-transform: uppercase; letter-spacing: .35px; }
+    .stat .v { margin-top: 2px; font-size: .9rem; font-weight: 650; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .stat .v.good { color: var(--green); }
+    .stat .v.warn { color: var(--amber); }
+    .stat .v.bad { color: var(--red); }
+
+    .motor-bars { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
+    .motor-row { display: grid; grid-template-columns: 68px 1fr 42px 58px 42px; gap: 5px; align-items: center; font-size: .76rem; font-variant-numeric: tabular-nums; }
+    .motor-name { color: var(--muted); display: flex; align-items: center; gap: 5px; }
+    .motor-name i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+    .bar-track {
+      position: relative; height: 10px; border-radius: 999px; background: #0c1218;
+      border: 1px solid var(--border-soft); overflow: hidden;
+    }
+    .bar-center { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #364758; }
+    .bar-fill { position: absolute; top: 0; bottom: 0; border-radius: 999px; }
+    .motor-val { text-align: right; color: var(--text); }
+    .motor-spd { text-align: right; color: #9ddcff; }
+    .motor-amp { text-align: right; color: var(--muted); }
+    .motor-amp.hot { color: var(--red); font-weight: 700; }
+
+    /* Tabs */
+    .tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--border-soft); padding-bottom: 8px; margin-bottom: 10px; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    /* Graphs */
+    .graph-card { margin-bottom: 12px; }
+    .graph-card:last-child { margin-bottom: 0; }
+    .graph-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 5px; }
+    .graph-title { font-size: .8rem; font-weight: 600; color: #c7d6e4; }
+    .graph-wrap { position: relative; height: 138px; border-radius: 6px; border: 1px solid var(--border-soft); background: var(--panel-2); overflow: hidden; }
+    .graph-wrap.tall { height: 175px; }
+    .graph-wrap canvas { display: block; width: 100%; height: 100%; cursor: ew-resize; }
+    .graph-tooltip {
+      position: absolute; top: 6px; left: 52px; z-index: 4;
+      pointer-events: none; display: none;
+      padding: 4px 8px; border-radius: 5px; font-size: .72rem;
+      background: rgba(11, 16, 23, 0.92); border: 1px solid var(--border);
+      color: var(--text); font-variant-numeric: tabular-nums;
+      max-width: calc(100% - 62px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* Gamepad visualizer */
+    .pads { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .pad {
+      background: var(--panel-2); border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm); padding: 10px;
+    }
+    .pad-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: .78rem; font-weight: 650; }
+    .pad-combo { font-size: .7rem; color: var(--amber); font-weight: 600; }
+    .pad-body { display: grid; grid-template-columns: 74px 1fr 74px; gap: 8px; align-items: center; }
+    .stick-box { text-align: center; }
+    .stick-ring {
+      position: relative; width: 68px; height: 68px; margin: 0 auto 3px;
+      border-radius: 50%; background: #0a0f15; border: 1px solid var(--border);
+    }
+    .stick-ring::before, .stick-ring::after {
+      content: ""; position: absolute; background: #1d2834;
+    }
+    .stick-ring::before { left: 50%; top: 0; bottom: 0; width: 1px; }
+    .stick-ring::after { top: 50%; left: 0; right: 0; height: 1px; }
+    .stick-ring.clicked { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(78, 192, 255, .35); }
+    .stick-dot {
+      position: absolute; width: 12px; height: 12px; border-radius: 50%;
+      background: var(--accent); transform: translate(-50%, -50%);
+      left: 50%; top: 50%; box-shadow: 0 0 8px rgba(78, 192, 255, .6);
+    }
+    .stick-lbl { font-size: .65rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .pad-mid { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+    .trig-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
+    .trig { font-size: .65rem; color: var(--muted); }
+    .trig-bar { height: 7px; border-radius: 99px; background: #0a0f15; border: 1px solid var(--border); overflow: hidden; margin-top: 2px; }
+    .trig-fill { height: 100%; background: var(--amber); width: 0%; }
+    .bmp-row { display: flex; gap: 4px; width: 100%; justify-content: center; flex-wrap: wrap; }
+    .btn-cap {
+      min-width: 24px; height: 22px; padding: 0 5px; border-radius: 4px;
+      background: #141c26; border: 1px solid var(--border); color: var(--muted);
+      font-size: .65rem; font-weight: 700; display: grid; place-items: center;
+    }
+    .btn-cap.on { background: var(--accent); color: #06121b; border-color: #9be0ff; box-shadow: 0 0 8px rgba(78, 192, 255, .5); }
+    .btn-cap.a.on { background: #3ddc97; border-color: #9ff5ce; }
+    .btn-cap.b.on { background: #ff626b; border-color: #ffb0b4; }
+    .btn-cap.x.on { background: #4ec0ff; border-color: #a8e2ff; }
+    .btn-cap.y.on { background: #ffbe4f; border-color: #ffe0a3; }
+    .dpad-face { display: flex; gap: 10px; align-items: center; justify-content: center; }
+    .mini-grid { display: grid; grid-template-columns: repeat(3, 18px); grid-template-rows: repeat(3, 18px); gap: 2px; }
+    .mini-grid .btn-cap { min-width: 0; width: 18px; height: 18px; padding: 0; font-size: .6rem; }
+
+    /* Events */
+    #events { list-style: none; margin: 0; padding: 0; max-height: 250px; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+    .event-item {
+      display: grid; grid-template-columns: 58px 86px 1fr auto; gap: 8px; align-items: center;
+      padding: 6px 9px; border-radius: var(--radius-sm);
+      border: 1px solid var(--border-soft); background: var(--panel-2);
+      font-size: .8rem; cursor: pointer; transition: border-color .12s, background .12s;
+    }
+    .event-item:hover { border-color: var(--accent); background: #16212f; }
+    .event-item.current { border-color: var(--accent); background: var(--accent-soft); }
+    .event-time { font-variant-numeric: tabular-nums; font-weight: 700; color: #c7e5f8; }
+    .event-tag {
+      font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .3px;
+      padding: 2px 6px; border-radius: 4px; text-align: center;
+    }
+    .event-tag.wall { background: rgba(255, 98, 107, .18); color: #ff989e; }
+    .event-tag.slip { background: rgba(255, 190, 79, .18); color: #ffd480; }
+    .event-tag.odo { background: rgba(154, 171, 186, .2); color: #d0dbe6; }
+    .event-tag.batt { background: rgba(190, 149, 255, .2); color: #dec8ff; }
+    .event-tag.amp { background: rgba(255, 154, 82, .22); color: #ffc294; }
+    .event-tag.pad { background: rgba(78, 192, 255, .18); color: #a7e0ff; }
+    .event-tag.mode { background: rgba(190, 149, 255, .2); color: #e2d0ff; }
+    .badge.mode-M { border-color: rgba(78, 192, 255, .6); color: #9ddcff; }
+    .badge.mode-A { border-color: rgba(61, 220, 151, .6); color: #7ef0bc; }
+    .badge.mode-D, .badge.mode-T { border-color: rgba(190, 149, 255, .65); color: #dcc4ff; }
+    .badge.mode-L { border-color: rgba(255, 190, 79, .65); color: #ffd98f; }
+    .badge.mode-P, .badge.mode-H { border-color: rgba(45, 212, 191, .65); color: #8ff0e2; }
+    .badge.mode-E { border-color: rgba(255, 98, 107, .8); color: #ff9aa0; }
+    .period-pill {
+      display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: .68rem; font-weight: 800;
+      letter-spacing: .5px; text-transform: uppercase; vertical-align: middle; margin-right: 6px;
+    }
+    .period-pill.auto { background: rgba(61, 220, 151, .2); color: #5ef2b0; border: 1px solid rgba(61, 220, 151, .5); }
+    .period-pill.teleop { background: rgba(78, 192, 255, .2); color: #85d4ff; border: 1px solid rgba(78, 192, 255, .5); }
+    .period-pill.blue { background: rgba(59, 130, 246, .22); color: #93c5fd; border: 1px solid rgba(96, 165, 250, .5); }
+    .period-pill.red { background: rgba(239, 68, 68, .22); color: #fca5a5; border: 1px solid rgba(248, 113, 113, .5); }
+    .event-dur { font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 50; background: rgba(6, 10, 15, .75);
+      display: none; place-items: center; padding: 20px;
+    }
+    .modal-backdrop.open { display: grid; }
+    .modal {
+      width: min(460px, 100%); background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px;
+    }
+    .modal h3 { margin: 0 0 12px; font-size: 1rem; }
+    .shortcut-list { display: grid; grid-template-columns: auto 1fr; gap: 7px 14px; font-size: .84rem; }
+    kbd {
+      display: inline-block; padding: 2px 7px; border-radius: 4px;
+      background: var(--panel-2); border: 1px solid var(--border);
+      font-family: ui-monospace, Consolas, monospace; font-size: .76rem; color: #d8ecfa;
+    }
+
+    .hint { margin: 6px 0 0; color: var(--muted); font-size: .75rem; }
+    .meta-line { font-size: .78rem; color: var(--muted); }
+
+    @media (max-width: 1120px) {
+      .workspace { grid-template-columns: 1fr; }
+      .inspector-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #field { max-height: 62vh; }
+    }
+    @media (max-width: 720px) {
+      header, .shell { padding-left: 10px; padding-right: 10px; }
+      .pads { grid-template-columns: 1fr; }
+      .motor-bars { grid-template-columns: 1fr; }
+      .event-item { grid-template-columns: 52px 74px 1fr; }
+      .event-dur { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-mark">FTC</div>
+      <div>
+        <h1>Match Replay Studio</h1>
+        <div class="sub" id="matchSubtitle">BIOBUZZ 26/27 &bull; Offline-capable replay &amp; diagnostics</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <div class="connect-group">
+        <input id="robotAddress" value="192.168.43.1" autocomplete="url" spellcheck="false" title="Robot address (port 8001 default)" aria-label="Robot address">
+        <button id="connectButton" type="button">Connect</button>
+        <select id="matchSelect" aria-label="Saved matches">
+          <option value="">Connect to list matches</option>
+        </select>
+        <button id="loadButton" type="button" disabled>Load</button>
+        <span id="status" class="status-dot" role="status">Offline</span>
+      </div>
+      <input id="fileInput" type="file" accept=".jsonl,.json,application/json" hidden>
+      <button id="openButton" type="button" class="primary">Open file</button>
+      <button id="downloadButton" type="button" disabled title="Download loaded .jsonl">JSONL</button>
+      <button id="csvButton" type="button" disabled title="Export samples as CSV">CSV</button>
+      <button id="pngButton" type="button" disabled title="Save field view as PNG">PNG</button>
+      <button id="helpButton" type="button" title="Keyboard shortcuts">?</button>
+    </div>
+  </header>
+
+  <div id="error" role="alert"></div>
+
+  <div class="shell">
+    <!-- Match Summary KPI Strip -->
+    <section class="summary-strip" id="summaryStrip" aria-label="Match summary metrics"></section>
+
+    <!-- Transport & Event Timeline -->
+    <section class="transport" aria-label="Playback timeline and controls">
+      <div class="timeline-canvas-wrap" title="Click or drag to scrub playback">
+        <canvas id="timelineCanvas"></canvas>
+      </div>
+      <div class="transport-row">
+        <div class="transport-left">
+          <button id="restartButton" type="button" disabled title="Jump to start (Home)">|&lt;</button>
+          <button id="prevEventButton" type="button" disabled title="Previous event ([)">&lt; Ev</button>
+          <button id="stepBackButton" type="button" disabled title="Previous sample (Left arrow)">-1</button>
+          <button id="playButton" type="button" class="primary" disabled title="Play / Pause (Space)">Play</button>
+          <button id="stepFwdButton" type="button" disabled title="Next sample (Right arrow)">+1</button>
+          <button id="nextEventButton" type="button" disabled title="Next event (])">Ev &gt;</button>
+          <button id="loopButton" type="button" disabled title="Toggle loop playback (L)">Loop</button>
+          <div class="time-readout" id="timeReadout">0.00 s <span>/ 0.00 s</span></div>
+        </div>
+        <div class="transport-right">
+          <span class="meta-line" id="sampleReadout">Sample 0 / 0</span>
+          <label class="meta-line" for="speedSelect">Speed</label>
+          <select id="speedSelect" aria-label="Playback speed">
+            <option value="0.1">0.1x</option>
+            <option value="0.25">0.25x</option>
+            <option value="0.5">0.5x</option>
+            <option value="1" selected>1x</option>
+            <option value="1.5">1.5x</option>
+            <option value="2">2x</option>
+            <option value="4">4x</option>
+            <option value="8">8x</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <div class="workspace">
+      <!-- Left column: Field view + Gamepads -->
+      <div class="col-stack">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Field view</h2>
+            <div class="pill-row">
+              <button type="button" class="pill active" data-opt="fieldMap">Field map</button>
+              <button type="button" class="pill active" data-opt="zones">Zones</button>
+              <button type="button" class="pill active" data-opt="fullPath">Full path</button>
+              <button type="button" class="pill active" data-opt="vectors">Vectors</button>
+              <button type="button" class="pill active" data-opt="wheels">Wheels</button>
+              <button type="button" class="pill" data-opt="clearance">Clearance</button>
+              <button type="button" class="pill" data-opt="follow">Follow</button>
+              <select id="trailMode" aria-label="Path color mode" style="min-height:26px;padding:1px 6px;font-size:.74rem;border-radius:999px;">
+                <option value="speed">Trail: Speed</option>
+                <option value="mode">Trail: Mode</option>
+                <option value="state">Trail: State</option>
+                <option value="solid">Trail: Solid</option>
+              </select>
+            </div>
+          </div>
+          <div class="field-wrap">
+            <canvas id="field" aria-label="Top-down field playback"></canvas>
+            <div class="field-overlay" id="fieldBadges"></div>
+            <div id="fieldCursor">Click trail to seek</div>
+            <div class="empty-overlay" id="emptyOverlay">
+              <div class="empty-card">
+                <h3>Load a match recording</h3>
+                <p>Drag &amp; drop a <code>.jsonl</code> file anywhere on this page, click <strong>Open file</strong>, or connect to the robot on port <code>8001</code>.</p>
+                <p>Example files are included in <code>examples/matches/</code> so you can test teleop, autonomous, slip, wall interventions, and odometry bypass right away.</p>
+                <button type="button" class="primary" id="emptyOpenButton">Choose .jsonl file</button>
+              </div>
+            </div>
+          </div>
+          <p class="hint">Speed trail: <span style="color:#3b82f6">slow</span> &rarr; <span style="color:#3ddc97">med</span> &rarr; <span style="color:#ffbe4f">fast</span> &rarr; <span style="color:#ff626b">top</span> &nbsp;|&nbsp; Mode trail: <span style="color:#4ec0ff">Manual</span> &bull; <span style="color:#be95ff">Auto-drive</span> &bull; <span style="color:#f472b6">Timed park</span> &bull; <span style="color:#ffbe4f">Launch</span> &bull; <span style="color:#2dd4bf">Hold</span> &bull; <span style="color:#3ddc97">Auto</span>. Click path to seek.</p>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Controllers (Gamepad 1 &amp; 2)</h2>
+            <span class="meta-line" id="comboHint">Live input reconstruction</span>
+          </div>
+          <div class="pads">
+            <div class="pad" id="pad1"></div>
+            <div class="pad" id="pad2"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right column: Live Inspector + Graphs + Events -->
+      <div class="col-stack">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Live snapshot</h2>
+            <span class="meta-line" id="snapshotMode">--</span>
+          </div>
+          <div class="inspector-grid" id="liveValues"></div>
+          <div class="motor-bars" id="motorBars"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Telemetry graphs</h2>
+            <div class="pill-row">
+              <button type="button" class="pill active" data-tab="drive">Motion &amp; Power</button>
+              <button type="button" class="pill" data-tab="safety">Current &amp; Safety</button>
+              <button type="button" class="pill" data-tab="pose">Pose &amp; Battery</button>
+              <button type="button" class="pill" id="resetZoomButton" title="Reset graph zoom">Full view</button>
+            </div>
+          </div>
+
+          <div class="tab-pane active" data-pane="drive">
+            <div class="graph-card">
+              <div class="graph-head">
+                <span class="graph-title">Speed (cm/s) &amp; Turn rate (deg/s)</span>
+                <div class="pill-row" id="legend-speed"></div>
+              </div>
+              <div class="graph-wrap"><canvas id="speedGraph"></canvas><div class="graph-tooltip" id="tip-speedGraph"></div></div>
+            </div>
+            <div class="graph-card">
+              <div class="graph-head">
+                <span class="graph-title">Motor power (-1 to +1)</span>
+                <div class="pill-row" id="legend-power"></div>
+              </div>
+              <div class="graph-wrap tall"><canvas id="powerGraph"></canvas><div class="graph-tooltip" id="tip-powerGraph"></div></div>
+            </div>
+            <div class="graph-card">
+              <div class="graph-head">
+                <span class="graph-title">Motor speed (ticks/s)</span>
+                <div class="pill-row" id="legend-motorSpeed"></div>
+              </div>
+              <div class="graph-wrap tall"><canvas id="motorSpeedGraph"></canvas><div class="graph-tooltip" id="tip-motorSpeedGraph"></div></div>
+            </div>
+          </div>
+
+          <div class="tab-pane" data-pane="safety">
+            <div class="graph-card">
+              <div class="graph-head">
+                <span class="graph-title">Motor current (A) &mdash; 8.5 A overcurrent line</span>
+                <div class="pill-row" id="legend-current"></div>
+              </div>
+              <div class="graph-wrap tall"><canvas id="currentGraph"></canvas><div class="graph-tooltip" id="tip-currentGraph"></div></div>
+            </div>
+            <div class="graph-card">
+              <div class="graph-head">
+                <span class="graph-title">Traction &amp; Virtual Wall scaling</span>
+                <div class="pill-row" id="legend-safety"></div>
+              </div>
+              <div class="graph-wrap"><canvas id="safetyGraph"></canvas><div class="graph-tooltip" id="tip-safetyGraph"></div></div>
+            </div>
+          </div>
+
+          <div class="tab-pane" data-pane="pose">
+            <div class="graph-card">
+              <div class="graph-head">
+                <span class="graph-title">Pose X / Y (cm) &amp; Heading (deg)</span>
+                <div class="pill-row" id="legend-pose"></div>
+              </div>
+              <div class="graph-wrap tall"><canvas id="poseGraph"></canvas><div class="graph-tooltip" id="tip-poseGraph"></div></div>
+            </div>
+            <div class="graph-card">
+              <div class="graph-head">
+                <span class="graph-title">Battery voltage (V) &mdash; warn 11.4 V / low 11.0 V</span>
+                <div class="pill-row" id="legend-battery"></div>
+              </div>
+              <div class="graph-wrap"><canvas id="batteryGraph"></canvas><div class="graph-tooltip" id="tip-batteryGraph"></div></div>
+            </div>
+          </div>
+          <p class="hint">Click or drag any graph to scrub. Shift+drag on a graph to zoom a time window. Click legend pills to hide/show series.</p>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Events &amp; diagnostics</h2>
+            <div class="pill-row" id="eventFilters">
+              <button type="button" class="pill active" data-filter="all">All</button>
+              <button type="button" class="pill" data-filter="mode">Modes</button>
+              <button type="button" class="pill" data-filter="wall">Wall</button>
+              <button type="button" class="pill" data-filter="slip">Slip</button>
+              <button type="button" class="pill" data-filter="odo">Odometry</button>
+              <button type="button" class="pill" data-filter="diag">Battery/Amp</button>
+              <button type="button" class="pill" data-filter="pad">Combos</button>
+            </div>
+          </div>
+          <ol id="events"><li class="meta-line" style="padding:8px">Load a match to inspect recorded and auto-detected diagnostic events.</li></ol>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shortcut Modal -->
+  <div class="modal-backdrop" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="modal">
+      <h3 id="helpTitle">Keyboard Shortcuts &amp; Tips</h3>
+      <div class="shortcut-list">
+        <kbd>Space</kbd><span>Play / Pause</span>
+        <kbd>&larr;</kbd> / <kbd>&rarr;</kbd><span>Step 1 sample back / forward</span>
+        <kbd>Shift + &larr;/&rarr;</kbd><span>Jump 1 second back / forward</span>
+        <kbd>[</kbd> / <kbd>]</kbd><span>Previous / next visible event</span>
+        <kbd>Home</kbd> / <kbd>End</kbd><span>Jump to start / end of match</span>
+        <kbd>L</kbd><span>Toggle loop playback</span>
+        <kbd>1</kbd>&ndash;<kbd>5</kbd><span>Speed presets (0.25x, 0.5x, 1x, 2x, 4x)</span>
+        <kbd>Shift + Drag</kbd><span>Zoom time window on any graph</span>
+        <kbd>Esc</kbd><span>Close dialog / reset graph zoom</span>
+      </div>
+      <div style="margin-top:14px;text-align:right">
+        <button type="button" id="closeHelpButton" class="primary">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const $ = (id) => document.getElementById(id);
+      const MOTOR_NAMES = ["frontLeft", "frontRight", "backLeft", "backRight", "flywheel", "intake"];
+      const MOTOR_LABELS = {
+        frontLeft: "FL", frontRight: "FR", backLeft: "BL", backRight: "BR",
+        flywheel: "Flywheel", intake: "Intake"
+      };
+      const MOTOR_COLORS = {
+        frontLeft: "#4ec0ff", frontRight: "#ff7f6e", backLeft: "#3ddc97",
+        backRight: "#be95ff", flywheel: "#ffbe4f", intake: "#ff9a52"
+      };
+
+      const OVERCURRENT_A = 8.5;
+      const BATT_WARN_V = 11.4;
+      const BATT_LOW_V = 11.0;
+
+      const DRIVE_MODES = {
+        A: { label: "Autonomous", short: "AUTO", color: "#3ddc97", isAuto: true },
+        M: { label: "Manual", short: "MANUAL", color: "#4ec0ff", isAuto: false },
+        D: { label: "Auto-drive", short: "AUTO-DRV", color: "#be95ff", isAuto: true },
+        T: { label: "Timed Auto-park", short: "AUTO-PARK", color: "#f472b6", isAuto: true },
+        L: { label: "Launch Sequence", short: "LAUNCH", color: "#ffbe4f", isAuto: true },
+        P: { label: "Position Hold", short: "POS HOLD", color: "#2dd4bf", isAuto: true },
+        H: { label: "Heading Assist", short: "HEADING", color: "#818cf8", isAuto: true },
+        E: { label: "E-Stop", short: "E-STOP", color: "#ff626b", isAuto: false }
+      };
+
+      const BTN_KEYS = [
+        "a", "b", "x", "y",
+        "dpadUp", "dpadDown", "dpadLeft", "dpadRight",
+        "leftBumper", "rightBumper", "leftStickButton", "rightStickButton",
+        "start", "back", "guide"
+      ];
+
+      function decodeGamepad(arr) {
+        if (!Array.isArray(arr)) return arr || {};
+        const mask = arr[6] | 0;
+        const g = {
+          leftStickX: arr[0] || 0,
+          leftStickY: arr[1] || 0,
+          rightStickX: arr[2] || 0,
+          rightStickY: arr[3] || 0,
+          leftTrigger: arr[4] || 0,
+          rightTrigger: arr[5] || 0
+        };
+        BTN_KEYS.forEach((k, i) => { g[k] = (mask & (1 << i)) !== 0; });
+        return g;
+      }
+
+      function modeInfo(code) {
+        return DRIVE_MODES[code] || DRIVE_MODES.M;
+      }
+
+      function inferPeriod(header, samples) {
+        if (header.period === "auto" || header.period === "teleop") return header.period;
+        const name = String(header.opMode || "").toLowerCase();
+        if (name.startsWith("auto")) return "auto";
+        if (name.includes("teleop") || name.includes("driver")) return "teleop";
+        const anyInput = samples.some((s) => {
+          const g = s.gamepad1 || {};
+          return Math.abs(g.leftStickX || 0) > 0.05 || Math.abs(g.leftStickY || 0) > 0.05
+            || g.a || g.b || g.x || g.y || g.dpadUp || g.dpadLeft || g.dpadRight;
+        });
+        return anyInput ? "teleop" : "auto";
+      }
+
+      const options = {
+        fieldMap: true,
+        zones: true,
+        fullPath: true,
+        vectors: true,
+        wheels: true,
+        clearance: false,
+        follow: false
+      };
+
+      let robotBase = "";
+      let matchData = null;
+      let sourceText = "";
+      let currentFileName = "";
+      let currentTimeMs = 0;
+      let currentIndex = 0;
+      let animationFrame = 0;
+      let lastFrameTs = 0;
+      let looping = false;
+      let activeEventFilter = "all";
+      let zoomStartMs = 0;
+      let zoomEndMs = 0;
+      let hiddenSeries = new Set();
+      let graphState = {};
+      let activeDrag = null;
+      let lastFieldTransform = null;
+
+      function showError(msg) {
+        const box = $("error");
+        box.textContent = msg || "";
+        box.style.display = msg ? "block" : "none";
+      }
+
+      function setStatus(msg, cls) {
+        const el = $("status");
+        el.textContent = msg;
+        el.className = "status-dot" + (cls ? " " + cls : "");
+      }
+
+      function format(value, digits) {
+        return Number.isFinite(value) ? Number(value).toFixed(digits) : "--";
+      }
+
+      function clamp(v, lo, hi) {
+        return Math.max(lo, Math.min(hi, v));
+      }
+
+      function lerp(a, b, t) {
+        if (!Number.isFinite(a)) return Number.isFinite(b) ? b : null;
+        if (!Number.isFinite(b)) return a;
+        return a + (b - a) * t;
+      }
+
+      function lerpAngleDeg(a, b, t) {
+        if (!Number.isFinite(a)) return Number.isFinite(b) ? b : 0;
+        if (!Number.isFinite(b)) return a;
+        let d = ((b - a + 540) % 360) - 180;
+        return a + d * t;
+      }
+
+      function speedColor(speed, maxSpeed) {
+        const ratio = clamp(speed / Math.max(1, maxSpeed), 0, 1);
+        const stops = [
+          [59, 130, 246],
+          [61, 220, 151],
+          [255, 190, 79],
+          [255, 98, 107]
+        ];
+        const scaled = ratio * (stops.length - 1);
+        const idx = Math.min(stops.length - 2, Math.floor(scaled));
+        const frac = scaled - idx;
+        const c0 = stops[idx], c1 = stops[idx + 1];
+        return `rgb(${Math.round(c0[0] + (c1[0] - c0[0]) * frac)},${Math.round(c0[1] + (c1[1] - c0[1]) * frac)},${Math.round(c0[2] + (c1[2] - c0[2]) * frac)})`;
+      }
+
+      function sampleSpeed(sample) {
+        if (!sample || !sample.velocity) return 0;
+        return Math.hypot(sample.velocity.xCmPerSec || 0, sample.velocity.yCmPerSec || 0);
+      }
+
+      function getMotor(sample, name) {
+        if (!sample || !Array.isArray(sample.motors)) return null;
+        return sample.motors.find((m) => m.name === name) || null;
+      }
+
+      function parseMatch(text) {
+        let records;
+        try {
+          records = text.split(/\r?\n/).filter((l) => l.trim()).map((l) => JSON.parse(l));
+        } catch (err) {
+          throw new Error("Could not parse match file: " + err.message);
+        }
+        const header = records.find((r) => r.type === "header" || r.t === "h");
+        const isV2 = !!(header && (header.schemaVersion >= 2 || header.t === "h"));
+        const rawSamples = records.filter((r) => r.type === "sample" || r.t === "s");
+        const rawEvents = records.filter((r) => r.type === "event" || r.t === "e");
+        const ending = records.find((r) => r.type === "end" || r.t === "x");
+        if (!header || !Array.isArray(header.zones) || rawSamples.length === 0) {
+          throw new Error("This file is missing the match header, field zones, or samples.");
+        }
+
+        // Normalize v2 compact delta-encoded records into unified sample objects
+        let samples;
+        let recordedEvents;
+        if (isV2) {
+          const motorNames = Array.isArray(header.motors) && header.motors.length === 6 ? header.motors : MOTOR_NAMES;
+          let pPose = null, pVel = null, pPowers = [0, 0, 0, 0, 0, 0], pSpeeds = [null, null, null, null, null, null], pAmps = [0, 0, 0, 0, 0, 0];
+          let pBatt = NaN, pFlags = 1 | 8, pTc = [1, 0], pWall = [1, ""], pMode = header.period === "auto" ? "A" : "M";
+          let pG1 = decodeGamepad([0, 0, 0, 0, 0, 0, 0]), pG2 = decodeGamepad([0, 0, 0, 0, 0, 0, 0]);
+          rawSamples.sort((a, b) => (a.ms ?? a.timeMs) - (b.ms ?? b.timeMs));
+          samples = rawSamples.map((r) => {
+            if ("p" in r) pPose = r.p ? { xCm: r.p[0], yCm: r.p[1], headingDeg: r.p[2] } : null;
+            if ("v" in r) pVel = r.v ? { xCmPerSec: r.v[0], yCmPerSec: r.v[1], omegaDegPerSec: r.v[2] } : null;
+            if ("m" in r) pPowers = r.m;
+            if ("s" in r) pSpeeds = r.s;
+            if ("i" in r) pAmps = r.i;
+            if ("b" in r) pBatt = r.b;
+            if ("f" in r) pFlags = r.f;
+            if ("tc" in r) pTc = r.tc;
+            if ("w" in r) pWall = r.w;
+            if ("dm" in r) pMode = r.dm;
+            if ("g1" in r) pG1 = decodeGamepad(r.g1);
+            if ("g2" in r) pG2 = decodeGamepad(r.g2);
+            const odoReliable = (pFlags & 1) !== 0;
+            const tcEnabled = (pFlags & 2) !== 0;
+            const tcSlipping = (pFlags & 4) !== 0;
+            const wallEnabled = (pFlags & 8) !== 0;
+            const wallOverride = (pFlags & 16) !== 0;
+            return {
+              timeMs: r.ms,
+              pose: pPose ? { ...pPose } : null,
+              velocity: pVel ? { ...pVel } : null,
+              odometryReliable: odoReliable,
+              gamepad1: pG1,
+              gamepad2: pG2,
+              motors: motorNames.map((name, idx) => ({
+                name,
+                power: pPowers[idx] ?? 0,
+                speedTicksPerSec: Number.isFinite(pSpeeds[idx]) ? pSpeeds[idx] : NaN,
+                currentAmps: pAmps[idx] ?? NaN
+              })),
+              batteryVoltage: pBatt,
+              traction: { enabled: tcEnabled, slipping: tcSlipping, scale: pTc[0] ?? 1, slipRatio: pTc[1] ?? 0 },
+              wall: { enabled: wallEnabled, override: wallOverride, scale: pWall[0] ?? 1, zone: pWall[1] || "" },
+              driveMode: pMode
+            };
+          });
+          recordedEvents = rawEvents.map((e) => ({
+            timeMs: e.ms,
+            eventType: e.et,
+            action: e.a,
+            name: e.n || "",
+            value: e.v
+          }));
+        } else {
+          samples = rawSamples;
+          recordedEvents = rawEvents;
+        }
+
+        if (samples.some((s) => !Number.isFinite(s.timeMs) || s.timeMs < 0)) {
+          throw new Error("This file contains an invalid sample timestamp.");
+        }
+        samples.sort((a, b) => a.timeMs - b.timeMs);
+
+        const period = inferPeriod(header, samples);
+        const alliance = header.alliance === "blue" || header.alliance === "red"
+          ? header.alliance
+          : (String(header.opMode || "").toLowerCase().includes("red") ? "red"
+            : String(header.opMode || "").toLowerCase().includes("blue") ? "blue" : "unknown");
+        samples.forEach((s) => {
+          if (!s.driveMode) s.driveMode = period === "auto" ? "A" : "M";
+        });
+
+        const startMs = samples[0].timeMs;
+        const endMs = samples[samples.length - 1].timeMs;
+        const durationMs = Math.max(0, endMs - startMs);
+
+        // Compute distance, speeds, currents, battery, reliability, modes, and derived diagnostic events
+        let distanceCm = 0;
+        let maxSpeed = 0;
+        let speedSum = 0;
+        let speedCount = 0;
+        let peakCurrent = 0;
+        let peakCurrentMotor = "";
+        let minBatt = Infinity;
+        let reliableCount = 0;
+        let slipMs = 0;
+        let wallMs = 0;
+        let odoBadMs = 0;
+        let manualMs = 0;
+        let autoMoveMs = 0;
+
+        const speeds = [];
+        const derivedEvents = [];
+        let lastOdoReliable = samples[0].odometryReliable;
+        let odoBadStart = lastOdoReliable ? null : samples[0].timeMs;
+        let lastLowBatt = false;
+        let lastHighAmp = false;
+        let lastBypassCombo = false;
+        let lastResetCombo = false;
+        let lastTractionCombo = false;
+        let lastEstopCombo = false;
+        let lastWallOverride = !!(samples[0].wall && samples[0].wall.override);
+        let lastMode = samples[0].driveMode;
+
+        // Track paired durations for recorded events
+        const openWall = new Map();
+        let openSlip = null;
+        let openMode = null;
+        const unifiedEvents = [];
+
+        recordedEvents.slice().sort((a, b) => a.timeMs - b.timeMs).forEach((ev) => {
+          if (ev.eventType === "drive_mode") {
+            const info = modeInfo(ev.name);
+            if (openMode) openMode.endMs = ev.timeMs;
+            const entry = {
+              timeMs: ev.timeMs,
+              endMs: null,
+              category: "mode",
+              tag: info.short,
+              label: `Mode: ${info.label}${info.isAuto ? " (automatic)" : (ev.name === "M" ? " (driver)" : "")}`,
+              recorded: true
+            };
+            openMode = entry;
+            unifiedEvents.push(entry);
+            return;
+          }
+          const entry = {
+            timeMs: ev.timeMs,
+            endMs: null,
+            category: ev.eventType === "slip" ? "slip" : "wall",
+            tag: ev.eventType === "slip" ? "Slip" : "Wall",
+            action: ev.action,
+            label: (ev.eventType === "slip" ? "Traction slip " : "Virtual wall ") + ev.action
+              + (ev.name && ev.name !== "drive" ? " (" + ev.name + ")" : "")
+              + (Number.isFinite(ev.value) ? (ev.eventType === "slip" ? ` • ratio ${ev.value.toFixed(2)}` : ` • scale ${ev.value.toFixed(2)}`) : ""),
+            recorded: true
+          };
+          if (ev.eventType === "wall_intervention") {
+            if (ev.action === "start") openWall.set(ev.name || "wall", entry);
+            else if (ev.action === "end" && openWall.has(ev.name || "wall")) {
+              const startEv = openWall.get(ev.name || "wall");
+              startEv.endMs = ev.timeMs;
+              openWall.delete(ev.name || "wall");
+            }
+          } else if (ev.eventType === "slip") {
+            if (ev.action === "start") openSlip = entry;
+            else if (ev.action === "end" && openSlip) {
+              openSlip.endMs = ev.timeMs;
+              openSlip = null;
+            }
+          }
+          unifiedEvents.push(entry);
+        });
+        if (openMode) openMode.endMs = endMs;
+        const hasRecordedModeEvents = recordedEvents.some((e) => e.eventType === "drive_mode");
+
+        for (let i = 0; i < samples.length; i++) {
+          const s = samples[i];
+          const sp = sampleSpeed(s);
+          speeds.push(sp);
+          if (sp > maxSpeed) maxSpeed = sp;
+          if (s.velocity) { speedSum += sp; speedCount++; }
+          if (s.odometryReliable) reliableCount++;
+          if (Number.isFinite(s.batteryVoltage) && s.batteryVoltage < minBatt) minBatt = s.batteryVoltage;
+
+          let maxAmpHere = 0;
+          let maxAmpName = "";
+          (s.motors || []).forEach((m) => {
+            if (Number.isFinite(m.currentAmps)) {
+              const a = Math.abs(m.currentAmps);
+              if (a > peakCurrent) { peakCurrent = a; peakCurrentMotor = m.name; }
+              if (a > maxAmpHere) { maxAmpHere = a; maxAmpName = m.name; }
+            }
+          });
+
+          if (i > 0) {
+            const prev = samples[i - 1];
+            const dtMs = Math.max(0, s.timeMs - prev.timeMs);
+            if (prev.pose && s.pose && prev.odometryReliable && s.odometryReliable) {
+              const step = Math.hypot(s.pose.xCm - prev.pose.xCm, s.pose.yCm - prev.pose.yCm);
+              if (step < 50) distanceCm += step;
+            }
+            if (prev.traction && prev.traction.slipping) slipMs += dtMs;
+            if (prev.wall && prev.wall.enabled && !prev.wall.override && prev.wall.scale < 0.999) wallMs += dtMs;
+            if (!prev.odometryReliable) odoBadMs += dtMs;
+            if (modeInfo(prev.driveMode).isAuto) autoMoveMs += dtMs;
+            else if (prev.driveMode === "M") manualMs += dtMs;
+          }
+
+          if (!hasRecordedModeEvents && s.driveMode !== lastMode) {
+            const info = modeInfo(s.driveMode);
+            derivedEvents.push({
+              timeMs: s.timeMs, endMs: null, category: "mode", tag: info.short,
+              label: `Mode: ${info.label}`
+            });
+            lastMode = s.driveMode;
+          }
+
+          // Auto-detected odometry transitions
+          if (s.odometryReliable !== lastOdoReliable) {
+            if (!s.odometryReliable) {
+              odoBadStart = s.timeMs;
+              derivedEvents.push({
+                timeMs: s.timeMs, endMs: null, category: "odo", tag: "Odometry",
+                label: "Odometry became unreliable / faulted"
+              });
+            } else {
+              if (odoBadStart !== null) {
+                for (let k = derivedEvents.length - 1; k >= 0; k--) {
+                  if (derivedEvents[k].category === "odo" && derivedEvents[k].endMs === null && derivedEvents[k].label.includes("unreliable")) {
+                    derivedEvents[k].endMs = s.timeMs;
+                    break;
+                  }
+                }
+                odoBadStart = null;
+              }
+              derivedEvents.push({
+                timeMs: s.timeMs, endMs: null, category: "odo", tag: "Odometry",
+                label: "Odometry recovered / reliable"
+              });
+            }
+            lastOdoReliable = s.odometryReliable;
+          }
+
+          // Low battery dips
+          const lowBatt = Number.isFinite(s.batteryVoltage) && s.batteryVoltage < BATT_WARN_V;
+          if (lowBatt && !lastLowBatt) {
+            derivedEvents.push({
+              timeMs: s.timeMs, endMs: null, category: "diag", tag: "Battery",
+              subtype: "batt",
+              label: `Battery dip below ${BATT_WARN_V.toFixed(1)} V (${s.batteryVoltage.toFixed(2)} V)`
+            });
+          }
+          lastLowBatt = lowBatt;
+
+          // Overcurrent spikes
+          const highAmp = maxAmpHere >= OVERCURRENT_A;
+          if (highAmp && !lastHighAmp) {
+            derivedEvents.push({
+              timeMs: s.timeMs, endMs: null, category: "diag", tag: "Current",
+              subtype: "amp",
+              label: `High current spike on ${MOTOR_LABELS[maxAmpName] || maxAmpName} (${maxAmpHere.toFixed(1)} A)`
+            });
+          }
+          lastHighAmp = highAmp;
+
+          // Gamepad 1 safety combos
+          const g1 = s.gamepad1 || {};
+          const lt = (g1.leftTrigger || 0) > 0.05;
+          const rt = (g1.rightTrigger || 0) > 0.85;
+          const estopCombo = (g1.leftTrigger || 0) > 0.85 && rt;
+          const bypassCombo = lt && !!g1.x && !estopCombo;
+          const resetCombo = lt && !!g1.a && !estopCombo && !g1.x;
+          const tcCombo = lt && !!g1.y && !estopCombo;
+
+          if (estopCombo && !lastEstopCombo) {
+            derivedEvents.push({ timeMs: s.timeMs, endMs: null, category: "pad", tag: "Combo", label: "E-Stop held (LT + RT)" });
+          }
+          if (bypassCombo && !lastBypassCombo) {
+            derivedEvents.push({ timeMs: s.timeMs, endMs: null, category: "pad", tag: "Combo", label: "Odometry bypass pressed (LT + X / L2 + Square)" });
+          }
+          if (resetCombo && !lastResetCombo) {
+            derivedEvents.push({ timeMs: s.timeMs, endMs: null, category: "pad", tag: "Combo", label: "Park-corner pose reset (LT + A / L2 + Cross)" });
+          }
+          if (tcCombo && !lastTractionCombo) {
+            derivedEvents.push({ timeMs: s.timeMs, endMs: null, category: "pad", tag: "Combo", label: "Traction control toggled (LT + Y / L2 + Triangle)" });
+          }
+          lastEstopCombo = estopCombo;
+          lastBypassCombo = bypassCombo;
+          lastResetCombo = resetCombo;
+          lastTractionCombo = tcCombo;
+
+          const overrideNow = !!(s.wall && s.wall.override);
+          if (overrideNow !== lastWallOverride) {
+            derivedEvents.push({
+              timeMs: s.timeMs, endMs: null, category: "wall", tag: "Wall",
+              label: overrideNow ? "Virtual walls bypassed (override ON)" : "Virtual walls re-enabled"
+            });
+            lastWallOverride = overrideNow;
+          }
+        }
+
+        const allEvents = unifiedEvents.concat(derivedEvents).sort((a, b) => a.timeMs - b.timeMs);
+
+        // Compute interval arrays for timeline strip
+        const slipRanges = [];
+        const wallRanges = [];
+        const odoBadRanges = [];
+        const modeRanges = [];
+        const buildRanges = (pred, out) => {
+          let open = null;
+          for (let i = 0; i < samples.length; i++) {
+            const on = pred(samples[i]);
+            if (on && open === null) open = samples[i].timeMs;
+            else if (!on && open !== null) { out.push([open, samples[i].timeMs]); open = null; }
+          }
+          if (open !== null) out.push([open, endMs]);
+        };
+        buildRanges((s) => s.traction && s.traction.slipping, slipRanges);
+        buildRanges((s) => s.wall && s.wall.enabled && !s.wall.override && s.wall.scale < 0.999, wallRanges);
+        buildRanges((s) => !s.odometryReliable, odoBadRanges);
+
+        let mStart = samples[0].timeMs;
+        let mCode = samples[0].driveMode;
+        for (let i = 1; i < samples.length; i++) {
+          if (samples[i].driveMode !== mCode) {
+            modeRanges.push([mStart, samples[i].timeMs, mCode]);
+            mStart = samples[i].timeMs;
+            mCode = samples[i].driveMode;
+          }
+        }
+        modeRanges.push([mStart, endMs, mCode]);
+
+        const summary = {
+          startMs, endMs, durationMs,
+          period, alliance, schemaVersion: isV2 ? 2 : 1,
+          sizeBytes: text.length,
+          manualPct: durationMs > 0 ? (manualMs / durationMs) * 100 : 0,
+          autoPct: durationMs > 0 ? (autoMoveMs / durationMs) * 100 : 0,
+          sampleCount: samples.length,
+          sampleHz: durationMs > 0 ? (samples.length - 1) / (durationMs / 1000) : 0,
+          distanceCm, maxSpeed,
+          avgSpeed: speedCount ? speedSum / speedCount : 0,
+          peakCurrent, peakCurrentMotor,
+          minBatt: Number.isFinite(minBatt) ? minBatt : NaN,
+          reliablePct: (reliableCount / samples.length) * 100,
+          slipMs, wallMs, odoBadMs,
+          slipCount: recordedEvents.filter((e) => e.eventType === "slip" && e.action === "start").length,
+          wallCount: recordedEvents.filter((e) => e.eventType === "wall_intervention" && e.action === "start").length,
+          droppedRecords: ending && Number.isFinite(ending.droppedRecords) ? ending.droppedRecords : 0
+        };
+
+        return { header, samples, events: allEvents, recordedEvents, ending, speeds, summary, slipRanges, wallRanges, odoBadRanges, modeRanges };
+      }
+
+      function findIndexAtTime(timeMs) {
+        const samples = matchData.samples;
+        let lo = 0, hi = samples.length - 1;
+        while (lo < hi) {
+          const mid = (lo + hi + 1) >> 1;
+          if (samples[mid].timeMs <= timeMs) lo = mid;
+          else hi = mid - 1;
+        }
+        return lo;
+      }
+
+      function getInterpolatedSample(timeMs) {
+        const samples = matchData.samples;
+        const i0 = findIndexAtTime(timeMs);
+        const s0 = samples[i0];
+        if (i0 >= samples.length - 1) return s0;
+        const s1 = samples[i0 + 1];
+        const dt = s1.timeMs - s0.timeMs;
+        if (dt <= 0) return s0;
+        const t = clamp((timeMs - s0.timeMs) / dt, 0, 1);
+
+        // Don't interpolate across big pose jumps (resets)
+        let pose = s0.pose;
+        if (s0.pose && s1.pose) {
+          const jump = Math.hypot(s1.pose.xCm - s0.pose.xCm, s1.pose.yCm - s0.pose.yCm);
+          if (jump < 45) {
+            pose = {
+              xCm: lerp(s0.pose.xCm, s1.pose.xCm, t),
+              yCm: lerp(s0.pose.yCm, s1.pose.yCm, t),
+              headingDeg: lerpAngleDeg(s0.pose.headingDeg, s1.pose.headingDeg, t)
+            };
+          }
+        }
+        const velocity = (s0.velocity && s1.velocity) ? {
+          xCmPerSec: lerp(s0.velocity.xCmPerSec, s1.velocity.xCmPerSec, t),
+          yCmPerSec: lerp(s0.velocity.yCmPerSec, s1.velocity.yCmPerSec, t),
+          omegaDegPerSec: lerp(s0.velocity.omegaDegPerSec, s1.velocity.omegaDegPerSec, t)
+        } : s0.velocity;
+
+        const motors = MOTOR_NAMES.map((name) => {
+          const m0 = getMotor(s0, name), m1 = getMotor(s1, name);
+          return {
+            name,
+            power: m0 && m1 ? lerp(m0.power, m1.power, t) : (m0 ? m0.power : 0),
+            speedTicksPerSec: m0 && m1 ? lerp(m0.speedTicksPerSec, m1.speedTicksPerSec, t) : (m0 ? m0.speedTicksPerSec : NaN),
+            currentAmps: m0 && m1 ? lerp(m0.currentAmps, m1.currentAmps, t) : (m0 ? m0.currentAmps : NaN)
+          };
+        });
+
+        return {
+          ...s0,
+          timeMs,
+          pose,
+          velocity,
+          motors,
+          batteryVoltage: lerp(s0.batteryVoltage, s1.batteryVoltage, t),
+          traction: s0.traction ? {
+            ...s0.traction,
+            scale: s1.traction ? lerp(s0.traction.scale, s1.traction.scale, t) : s0.traction.scale,
+            slipRatio: s1.traction ? lerp(s0.traction.slipRatio, s1.traction.slipRatio, t) : s0.traction.slipRatio
+          } : null,
+          wall: s0.wall ? {
+            ...s0.wall,
+            scale: s1.wall ? lerp(s0.wall.scale, s1.wall.scale, t) : s0.wall.scale
+          } : null
+        };
+      }
+
+      function stopPlayback() {
+        if (animationFrame) cancelAnimationFrame(animationFrame);
+        animationFrame = 0;
+        lastFrameTs = 0;
+        $("playButton").textContent = "Play";
+      }
+
+      function togglePlayback() {
+        if (!matchData) return;
+        if (animationFrame) { stopPlayback(); return; }
+        if (currentTimeMs >= matchData.summary.endMs) {
+          setTime(matchData.summary.startMs);
+        }
+        $("playButton").textContent = "Pause";
+        lastFrameTs = 0;
+        animationFrame = requestAnimationFrame(tick);
+      }
+
+      function tick(ts) {
+        if (!matchData) { stopPlayback(); return; }
+        if (lastFrameTs) {
+          const speed = Number($("speedSelect").value) || 1;
+          currentTimeMs += (ts - lastFrameTs) * speed;
+          if (currentTimeMs >= matchData.summary.endMs) {
+            if (looping) {
+              currentTimeMs = matchData.summary.startMs;
+            } else {
+              currentTimeMs = matchData.summary.endMs;
+              currentIndex = matchData.samples.length - 1;
+              renderAll();
+              stopPlayback();
+              return;
+            }
+          }
+          currentIndex = findIndexAtTime(currentTimeMs);
+          renderAll();
+        }
+        lastFrameTs = ts;
+        animationFrame = requestAnimationFrame(tick);
+      }
+
+      function setTime(timeMs) {
+        if (!matchData) return;
+        currentTimeMs = clamp(timeMs, matchData.summary.startMs, matchData.summary.endMs);
+        currentIndex = findIndexAtTime(currentTimeMs);
+        renderAll();
+      }
+
+      function setIndex(index) {
+        if (!matchData) return;
+        currentIndex = clamp(index, 0, matchData.samples.length - 1);
+        currentTimeMs = matchData.samples[currentIndex].timeMs;
+        renderAll();
+      }
+
+      function displayMatch(data) {
+        stopPlayback();
+        matchData = data;
+        currentIndex = 0;
+        currentTimeMs = data.summary.startMs;
+        zoomStartMs = data.summary.startMs;
+        zoomEndMs = data.summary.endMs;
+        hiddenSeries.clear();
+
+        $("emptyOverlay").classList.add("hidden");
+        const hasMultiple = data.samples.length > 1;
+        ["playButton", "restartButton", "stepBackButton", "stepFwdButton", "loopButton", "prevEventButton", "nextEventButton"].forEach((id) => {
+          $(id).disabled = !hasMultiple;
+        });
+        $("downloadButton").disabled = !sourceText;
+        $("csvButton").disabled = false;
+        $("pngButton").disabled = false;
+
+        const startedText = data.header.startedAt ? new Date(data.header.startedAt).toLocaleString() : "";
+        const periodBadge = `<span class="period-pill ${data.summary.period}">${data.summary.period === "auto" ? "AUTO" : "TELEOP"}</span>`;
+        const allianceBadge = (data.summary.alliance === "blue" || data.summary.alliance === "red")
+          ? `<span class="period-pill ${data.summary.alliance}">${data.summary.alliance.toUpperCase()}</span>` : "";
+        const kb = Math.max(1, Math.round(data.summary.sizeBytes / 1024));
+        $("matchSubtitle").innerHTML = `${periodBadge}${allianceBadge}${data.header.opMode || "Unknown OpMode"} &bull; v${data.summary.schemaVersion} (${kb} KB)${startedText ? " &bull; " + startedText : ""}`;
+
+        renderSummary();
+        buildLegends();
+        renderEventList();
+        renderAll();
+      }
+
+      function renderSummary() {
+        const strip = $("summaryStrip");
+        if (!matchData) {
+          strip.replaceChildren();
+          return;
+        }
+        const s = matchData.summary;
+        const modeBreakdown = s.period === "auto"
+          ? "100% Autonomous"
+          : `Manual ${s.manualPct.toFixed(0)}% • Auto ${s.autoPct.toFixed(0)}%`;
+        const kpis = [
+          { k: s.period === "auto" ? "Auto Mode" : "TeleOp Mode", v: matchData.header.opMode || "Unknown", s: modeBreakdown, cls: s.period === "auto" ? "good" : "" },
+          { k: "Duration", v: (s.durationMs / 1000).toFixed(1) + " s", s: `${s.sampleCount} pts • ${Math.max(1, Math.round(s.sizeBytes / 1024))} KB` + (s.droppedRecords ? ` • ${s.droppedRecords} drop` : ""), cls: s.droppedRecords ? "warn" : "good" },
+          { k: "Distance", v: (s.distanceCm / 100).toFixed(2) + " m", s: `${s.distanceCm.toFixed(0)} cm tracked` },
+          { k: "Peak / Avg Speed", v: `${s.maxSpeed.toFixed(0)} cm/s`, s: `Avg ${s.avgSpeed.toFixed(0)} cm/s` },
+          { k: "Peak Current", v: `${s.peakCurrent.toFixed(1)} A`, s: MOTOR_LABELS[s.peakCurrentMotor] || s.peakCurrentMotor || "--", cls: s.peakCurrent >= OVERCURRENT_A ? "bad" : "" },
+          { k: "Min Battery", v: Number.isFinite(s.minBatt) ? `${s.minBatt.toFixed(2)} V` : "--", s: s.minBatt < BATT_LOW_V ? "Critical dip" : s.minBatt < BATT_WARN_V ? "Low dip" : "Healthy", cls: s.minBatt < BATT_LOW_V ? "bad" : s.minBatt < BATT_WARN_V ? "warn" : "good" },
+          { k: "Wall / Slip", v: `${s.wallCount} / ${s.slipCount}`, s: `${(s.wallMs / 1000).toFixed(1)}s wall • ${(s.slipMs / 1000).toFixed(1)}s slip`, cls: (s.wallCount || s.slipCount) ? "warn" : "" },
+          { k: "Odometry OK", v: `${s.reliablePct.toFixed(1)}%`, s: s.odoBadMs > 0 ? `${(s.odoBadMs / 1000).toFixed(1)}s warning` : "No faults", cls: s.reliablePct < 99.5 ? "bad" : "good" }
+        ];
+        strip.replaceChildren(...kpis.map((item) => {
+          const el = document.createElement("div");
+          el.className = "kpi" + (item.cls ? " " + item.cls : "");
+          el.innerHTML = `<div class="k"></div><div class="v"></div><div class="s"></div>`;
+          el.children[0].textContent = item.k;
+          el.children[1].textContent = item.v;
+          el.children[2].textContent = item.s;
+          return el;
+        }));
+      }
+
+      function renderAll() {
+        if (!matchData) return;
+        const sample = getInterpolatedSample(currentTimeMs);
+        $("timeReadout").innerHTML = `${((currentTimeMs - matchData.summary.startMs) / 1000).toFixed(2)} s <span>/ ${(matchData.summary.durationMs / 1000).toFixed(2)} s</span>`;
+        $("sampleReadout").textContent = `Sample ${currentIndex + 1} / ${matchData.samples.length}`;
+        renderTimeline();
+        renderField(sample);
+        renderGamepads(sample);
+        renderLiveInspector(sample);
+        renderGraphs();
+        highlightCurrentEvent();
+      }
+
+      function prepareCanvas(canvas) {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const width = Math.max(1, Math.round(rect.width * dpr));
+        const height = Math.max(1, Math.round(rect.height * dpr));
+        if (canvas.width !== width || canvas.height !== height) {
+          canvas.width = width;
+          canvas.height = height;
+        }
+        return { ctx: canvas.getContext("2d"), width, height, dpr };
+      }
+
+      // ---- Timeline Canvas ----
+      function renderTimeline() {
+        const { ctx, width, height, dpr } = prepareCanvas($("timelineCanvas"));
+        ctx.clearRect(0, 0, width, height);
+        const start = matchData.summary.startMs;
+        const span = Math.max(1, matchData.summary.endMs - start);
+        const tx = (t) => ((t - start) / span) * width;
+
+        // Background track
+        ctx.fillStyle = "#0e151f";
+        ctx.fillRect(0, 0, width, height);
+
+        // Zoom window highlight if zoomed
+        if (zoomStartMs > start || zoomEndMs < matchData.summary.endMs) {
+          ctx.fillStyle = "rgba(78, 192, 255, 0.12)";
+          ctx.fillRect(tx(zoomStartMs), 0, Math.max(2, tx(zoomEndMs) - tx(zoomStartMs)), height);
+          ctx.strokeStyle = "rgba(78, 192, 255, 0.45)";
+          ctx.lineWidth = 1 * dpr;
+          ctx.strokeRect(tx(zoomStartMs), 0.5, Math.max(2, tx(zoomEndMs) - tx(zoomStartMs)), height - 1);
+        }
+
+        // Speed sparkline
+        const samples = matchData.samples;
+        const maxSp = Math.max(10, matchData.summary.maxSpeed);
+        ctx.beginPath();
+        ctx.moveTo(0, height);
+        for (let i = 0; i < samples.length; i++) {
+          const x = tx(samples[i].timeMs);
+          const y = height - 4 * dpr - (matchData.speeds[i] / maxSp) * (height - 14 * dpr);
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(width, height);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(78, 192, 255, 0.16)";
+        ctx.fill();
+        ctx.beginPath();
+        for (let i = 0; i < samples.length; i++) {
+          const x = tx(samples[i].timeMs);
+          const y = height - 4 * dpr - (matchData.speeds[i] / maxSp) * (height - 14 * dpr);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = "rgba(78, 192, 255, 0.55)";
+        ctx.lineWidth = 1.2 * dpr;
+        ctx.stroke();
+
+        // Drive mode color band along bottom of timeline
+        matchData.modeRanges.forEach(([a, b, code]) => {
+          ctx.fillStyle = modeInfo(code).color;
+          ctx.globalAlpha = 0.72;
+          ctx.fillRect(tx(a), height - 5 * dpr, Math.max(1, tx(b) - tx(a)), 5 * dpr);
+        });
+        ctx.globalAlpha = 1;
+
+        // Region bands
+        matchData.odoBadRanges.forEach(([a, b]) => {
+          ctx.fillStyle = "rgba(154, 171, 186, 0.28)";
+          ctx.fillRect(tx(a), 0, Math.max(2, tx(b) - tx(a)), 6 * dpr);
+        });
+        matchData.wallRanges.forEach(([a, b]) => {
+          ctx.fillStyle = "rgba(255, 98, 107, 0.85)";
+          ctx.fillRect(tx(a), 0, Math.max(2, tx(b) - tx(a)), 6 * dpr);
+        });
+        matchData.slipRanges.forEach(([a, b]) => {
+          ctx.fillStyle = "rgba(255, 190, 79, 0.9)";
+          ctx.fillRect(tx(a), 6 * dpr, Math.max(2, tx(b) - tx(a)), 5 * dpr);
+        });
+
+        // Event ticks
+        getFilteredEvents().forEach((ev) => {
+          const x = tx(ev.timeMs);
+          ctx.fillStyle = ev.category === "wall" ? "#ff626b"
+            : ev.category === "slip" ? "#ffbe4f"
+            : ev.category === "odo" ? "#c5d1dc"
+            : ev.category === "pad" ? "#4ec0ff"
+            : ev.category === "mode" ? "#be95ff"
+            : ev.subtype === "amp" ? "#ff9a52" : "#be95ff";
+          ctx.fillRect(x - 1 * dpr, 0, 2 * dpr, height);
+        });
+
+        // Second ticks
+        const secStep = span > 90000 ? 15 : span > 35000 ? 5 : 2;
+        ctx.fillStyle = "rgba(142, 160, 178, 0.7)";
+        ctx.font = `${9 * dpr}px system-ui`;
+        for (let s = 0; s * 1000 <= span; s += secStep) {
+          const x = tx(start + s * 1000);
+          ctx.fillRect(x, height - 4 * dpr, 1 * dpr, 4 * dpr);
+          if (x < width - 24 * dpr) ctx.fillText(s + "s", x + 3 * dpr, height - 5 * dpr);
+        }
+
+        // Playhead
+        const ph = tx(currentTimeMs);
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2 * dpr;
+        ctx.beginPath();
+        ctx.moveTo(ph, 0);
+        ctx.lineTo(ph, height);
+        ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.moveTo(ph - 5 * dpr, 0);
+        ctx.lineTo(ph + 5 * dpr, 0);
+        ctx.lineTo(ph, 7 * dpr);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // ---- Field View ----
+      function renderField(sample) {
+        const { ctx, width, height, dpr } = prepareCanvas($("field"));
+        ctx.clearRect(0, 0, width, height);
+
+        const header = matchData.header;
+        const fieldLength = Number(header.field && header.field.lengthCm) || 365.76;
+        const fieldWidth = Number(header.field && header.field.widthCm) || 365.76;
+        const pad = 28 * dpr;
+
+        let scale, cxWorld = 0, cyWorld = 0;
+        if (options.follow && sample.pose) {
+          scale = Math.min((width - pad * 2) / 180, (height - pad * 2) / 180);
+          cxWorld = sample.pose.xCm;
+          cyWorld = sample.pose.yCm;
+        } else {
+          scale = Math.min((width - pad * 2) / fieldLength, (height - pad * 2) / fieldWidth);
+        }
+        const px = (x) => width / 2 + (x - cxWorld) * scale;
+        const py = (y) => height / 2 - (y - cyWorld) * scale;
+        lastFieldTransform = { px, py, cxWorld, cyWorld, scale, width, height };
+
+        const fx0 = px(-fieldLength / 2), fy0 = py(fieldWidth / 2);
+        const fw = fieldLength * scale, fh = fieldWidth * scale;
+
+        // Subtle dark floor
+        ctx.fillStyle = "#0d141a";
+        ctx.fillRect(0, 0, width, height);
+
+        // Field mat
+        ctx.fillStyle = "#16201c";
+        ctx.fillRect(fx0, fy0, fw, fh);
+
+        // Tile grid (24" = 60.96 cm major, 12" minor)
+        ctx.lineWidth = Math.max(1, 0.8 * dpr);
+        ctx.strokeStyle = "rgba(130, 165, 148, 0.08)";
+        for (let x = -fieldLength / 2; x <= fieldLength / 2 + 0.1; x += 30.48) {
+          ctx.beginPath(); ctx.moveTo(px(x), fy0); ctx.lineTo(px(x), fy0 + fh); ctx.stroke();
+        }
+        for (let y = -fieldWidth / 2; y <= fieldWidth / 2 + 0.1; y += 30.48) {
+          ctx.beginPath(); ctx.moveTo(fx0, py(y)); ctx.lineTo(fx0 + fw, py(y)); ctx.stroke();
+        }
+        ctx.strokeStyle = "rgba(140, 185, 164, 0.22)";
+        for (let x = -fieldLength / 2; x <= fieldLength / 2 + 0.1; x += 60.96) {
+          ctx.beginPath(); ctx.moveTo(px(x), fy0); ctx.lineTo(px(x), fy0 + fh); ctx.stroke();
+        }
+        for (let y = -fieldWidth / 2; y <= fieldWidth / 2 + 0.1; y += 60.96) {
+          ctx.beginPath(); ctx.moveTo(fx0, py(y)); ctx.lineTo(fx0 + fw, py(y)); ctx.stroke();
+        }
+
+        // BIOBUZZ Field Reference overlays
+        if (options.fieldMap) {
+          const inToCm = 2.54;
+          // Center crosshairs
+          ctx.save();
+          ctx.setLineDash([5 * dpr, 5 * dpr]);
+          ctx.strokeStyle = "rgba(200, 220, 210, 0.22)";
+          ctx.lineWidth = 1.2 * dpr;
+          ctx.beginPath(); ctx.moveTo(px(0), fy0); ctx.lineTo(px(0), fy0 + fh); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(fx0, py(0)); ctx.lineTo(fx0 + fw, py(0)); ctx.stroke();
+          ctx.restore();
+
+          // Red Loading Zone (X -72..-61 in, Y 24..48 in)
+          ctx.fillStyle = "rgba(230, 88, 96, 0.18)";
+          ctx.strokeStyle = "rgba(255, 110, 118, 0.55)";
+          ctx.lineWidth = 1.4 * dpr;
+          ctx.fillRect(px(-72 * inToCm), py(48 * inToCm), 11 * inToCm * scale, 24 * inToCm * scale);
+          ctx.strokeRect(px(-72 * inToCm), py(48 * inToCm), 11 * inToCm * scale, 24 * inToCm * scale);
+
+          // Blue Loading Zone (X 61..72 in, Y -48..-24 in)
+          ctx.fillStyle = "rgba(78, 192, 255, 0.18)";
+          ctx.strokeStyle = "rgba(78, 192, 255, 0.55)";
+          ctx.fillRect(px(61 * inToCm), py(-24 * inToCm), 11 * inToCm * scale, 24 * inToCm * scale);
+          ctx.strokeRect(px(61 * inToCm), py(-24 * inToCm), 11 * inToCm * scale, 24 * inToCm * scale);
+
+          // Gardens (approx 23" x 2" tape strips)
+          ctx.fillStyle = "rgba(255, 206, 102, 0.35)";
+          ctx.fillRect(px(48.5 * inToCm), py(72 * inToCm), 23 * inToCm * scale, 2.5 * inToCm * scale);
+          ctx.fillRect(px(-71.5 * inToCm), py(-69.5 * inToCm), 23 * inToCm * scale, 2.5 * inToCm * scale);
+
+          // Cell refs
+          ctx.fillStyle = "#4ec0ff";
+          ctx.beginPath(); ctx.arc(px(12.76 * inToCm), py(-9.4 * inToCm), 4 * dpr, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#ff6b72";
+          ctx.beginPath(); ctx.arc(px(-12.76 * inToCm), py(9.4 * inToCm), 4 * dpr, 0, Math.PI * 2); ctx.fill();
+
+          // Zone labels
+          ctx.font = `600 ${9 * dpr}px system-ui`;
+          ctx.fillStyle = "rgba(255, 160, 166, 0.78)";
+          ctx.fillText("RED LZ", px(-60 * inToCm), py(36 * inToCm));
+          ctx.fillStyle = "rgba(130, 212, 255, 0.8)";
+          ctx.textAlign = "right";
+          ctx.fillText("BLUE LZ", px(60 * inToCm), py(-36 * inToCm));
+          ctx.textAlign = "center";
+          ctx.fillStyle = "rgba(255, 224, 150, 0.7)";
+          ctx.fillText("B-GDN", px(60 * inToCm), py(66 * inToCm));
+          ctx.fillText("R-GDN", px(-60 * inToCm), py(-64 * inToCm));
+          ctx.textAlign = "left";
+        }
+
+        // Field perimeter walls
+        ctx.strokeStyle = "#8aa59a";
+        ctx.lineWidth = Math.max(2, 2.2 * dpr);
+        ctx.strokeRect(fx0, fy0, fw, fh);
+
+        // Axis labels positioned accurately outside field borders
+        ctx.font = `600 ${10 * dpr}px system-ui`;
+        ctx.fillStyle = "rgba(195, 212, 224, 0.78)";
+        ctx.textAlign = "center";
+        ctx.fillText("FAR WALL (+Y)", fx0 + fw / 2, fy0 - 8 * dpr);
+        ctx.fillText("AUDIENCE WALL (-Y)", fx0 + fw / 2, fy0 + fh + 16 * dpr);
+        ctx.textAlign = "left";
+        ctx.fillStyle = "rgba(255, 138, 144, 0.85)";
+        ctx.fillText("RED (-X)", fx0 + 6 * dpr, fy0 + 14 * dpr);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "rgba(112, 204, 255, 0.9)";
+        ctx.fillText("BLUE (+X)", fx0 + fw - 6 * dpr, fy0 + 14 * dpr);
+        ctx.textAlign = "left";
+
+        // Virtual wall zones
+        const activeZone = sample.wall && !sample.wall.override && sample.wall.scale < 0.999 ? sample.wall.zone : "";
+        if (options.zones) {
+          header.zones.forEach((zone) => {
+            if (!Array.isArray(zone.points) || zone.points.length === 0) return;
+            const isActive = activeZone && zone.id === activeZone;
+            ctx.beginPath();
+            ctx.moveTo(px(zone.points[0].x), py(zone.points[0].y));
+            for (let i = 1; i < zone.points.length; i++) {
+              ctx.lineTo(px(zone.points[i].x), py(zone.points[i].y));
+            }
+            if (zone.shape !== "line") {
+              ctx.closePath();
+              ctx.fillStyle = isActive ? "rgba(255, 98, 107, 0.58)" : "rgba(255, 90, 102, 0.24)";
+              ctx.fill();
+            }
+            ctx.strokeStyle = isActive ? "#ffdf6b" : (zone.shape === "line" ? "rgba(255, 142, 114, 0.55)" : "#ff5f6d");
+            ctx.lineWidth = isActive ? 4 * dpr : Math.max(1.5, (zone.shape === "line" ? 1.8 : 1.6) * dpr);
+            ctx.stroke();
+          });
+        }
+
+        const samples = matchData.samples;
+        const trailMode = $("trailMode").value;
+
+        // Full path preview (faint dashed future trajectory)
+        if (options.fullPath && samples.length > 1) {
+          ctx.save();
+          ctx.setLineDash([4 * dpr, 4 * dpr]);
+          ctx.strokeStyle = "rgba(180, 200, 218, 0.22)";
+          ctx.lineWidth = 1.4 * dpr;
+          ctx.beginPath();
+          let started = false;
+          for (let i = currentIndex; i < samples.length; i++) {
+            const p = samples[i].pose;
+            if (!p) { started = false; continue; }
+            if (!started) { ctx.moveTo(px(p.xCm), py(p.yCm)); started = true; }
+            else ctx.lineTo(px(p.xCm), py(p.yCm));
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Driven trail up to current sample
+        const maxSp = Math.max(10, matchData.summary.maxSpeed);
+        ctx.lineCap = "round";
+        ctx.lineWidth = Math.max(2, 2.8 * dpr);
+        for (let i = 1; i <= currentIndex; i++) {
+          const prev = samples[i - 1], curr = samples[i];
+          if (!prev.pose || !curr.pose) continue;
+          const jump = Math.hypot(curr.pose.xCm - prev.pose.xCm, curr.pose.yCm - prev.pose.yCm);
+          if (jump > 45) {
+            // Draw thin dashed jump connector for pose reset
+            ctx.save();
+            ctx.setLineDash([3 * dpr, 4 * dpr]);
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+            ctx.lineWidth = 1.2 * dpr;
+            ctx.beginPath();
+            ctx.moveTo(px(prev.pose.xCm), py(prev.pose.yCm));
+            ctx.lineTo(px(curr.pose.xCm), py(curr.pose.yCm));
+            ctx.stroke();
+            ctx.restore();
+            continue;
+          }
+          if (trailMode === "speed") {
+            ctx.strokeStyle = speedColor(matchData.speeds[i], maxSp);
+          } else if (trailMode === "mode") {
+            ctx.strokeStyle = modeInfo(curr.driveMode).color;
+          } else if (trailMode === "state") {
+            if (!curr.odometryReliable) ctx.strokeStyle = "#8e9fad";
+            else if (curr.traction && curr.traction.slipping) ctx.strokeStyle = "#ffbe4f";
+            else if (curr.wall && curr.wall.enabled && !curr.wall.override && curr.wall.scale < 0.999) ctx.strokeStyle = "#ff626b";
+            else ctx.strokeStyle = "#4ec0ff";
+          } else {
+            ctx.strokeStyle = "rgba(78, 192, 255, 0.85)";
+          }
+          ctx.beginPath();
+          ctx.moveTo(px(prev.pose.xCm), py(prev.pose.yCm));
+          ctx.lineTo(px(curr.pose.xCm), py(curr.pose.yCm));
+          ctx.stroke();
+        }
+
+        // Start marker dot
+        if (samples[0].pose) {
+          ctx.fillStyle = "#3ddc97";
+          ctx.beginPath();
+          ctx.arc(px(samples[0].pose.xCm), py(samples[0].pose.yCm), 4.5 * dpr, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#0b1017";
+          ctx.lineWidth = 1.5 * dpr;
+          ctx.stroke();
+        }
+
+        // Event markers on field
+        matchData.recordedEvents.forEach((ev) => {
+          const idx = findIndexAtTime(ev.timeMs);
+          const p = samples[idx] && samples[idx].pose;
+          if (!p || ev.action !== "start") return;
+          ctx.fillStyle = ev.eventType === "slip" ? "#ffbe4f" : "#ff626b";
+          ctx.beginPath();
+          ctx.arc(px(p.xCm), py(p.yCm), 4 * dpr, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#0b1017";
+          ctx.lineWidth = 1.2 * dpr;
+          ctx.stroke();
+        });
+
+        // Robot chassis
+        if (sample.pose) {
+          const len = Number(header.robot && header.robot.lengthCm) || 42;
+          const wid = Number(header.robot && header.robot.widthCm) || 44;
+          const rx = px(sample.pose.xCm), ry = py(sample.pose.yCm);
+
+          // Clearance circle
+          if (options.clearance) {
+            const rad = (Math.hypot(len / 2, wid / 2) + 10.16) * scale;
+            ctx.save();
+            ctx.setLineDash([4 * dpr, 4 * dpr]);
+            ctx.strokeStyle = "rgba(255, 190, 79, 0.45)";
+            ctx.lineWidth = 1.3 * dpr;
+            ctx.beginPath();
+            ctx.arc(rx, ry, rad, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Slip / wall halo
+          const isSlip = sample.traction && sample.traction.slipping;
+          const isWall = !!activeZone;
+          if (isSlip || isWall) {
+            ctx.save();
+            ctx.fillStyle = isWall ? "rgba(255, 98, 107, 0.28)" : "rgba(255, 190, 79, 0.26)";
+            ctx.beginPath();
+            ctx.arc(rx, ry, Math.hypot(len, wid) * scale * 0.62, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+
+          // Velocity vector (world frame)
+          if (options.vectors && sample.velocity) {
+            const vx = sample.velocity.xCmPerSec || 0;
+            const vy = sample.velocity.yCmPerSec || 0;
+            const spd = Math.hypot(vx, vy);
+            if (spd > 2) {
+              const vScale = scale * 0.45;
+              const x2 = rx + vx * vScale;
+              const y2 = ry - vy * vScale;
+              drawArrow(ctx, rx, ry, x2, y2, "#3ddc97", 2.4 * dpr, 8 * dpr);
+            }
+          }
+
+          // Robot body
+          ctx.save();
+          ctx.translate(rx, ry);
+          ctx.rotate(-sample.pose.headingDeg * Math.PI / 180);
+
+          // Aim ray
+          if (options.vectors) {
+            ctx.save();
+            ctx.setLineDash([4 * dpr, 4 * dpr]);
+            ctx.strokeStyle = "rgba(78, 192, 255, 0.45)";
+            ctx.lineWidth = 1.3 * dpr;
+            ctx.beginPath();
+            ctx.moveTo(len * scale / 2, 0);
+            ctx.lineTo(len * scale / 2 + 55 * scale, 0);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          const hl = len * scale / 2, hw = wid * scale / 2;
+          ctx.fillStyle = !sample.odometryReliable ? "rgba(120, 134, 148, 0.55)"
+            : isWall ? "rgba(255, 98, 107, 0.58)"
+            : isSlip ? "rgba(255, 190, 79, 0.55)"
+            : "rgba(78, 192, 255, 0.48)";
+          ctx.strokeStyle = !sample.odometryReliable ? "#cfd8e0" : isWall ? "#ffb2b6" : isSlip ? "#ffe09a" : "#b8e6ff";
+          ctx.lineWidth = Math.max(1.5, 2 * dpr);
+          if (!sample.odometryReliable) ctx.setLineDash([5 * dpr, 3 * dpr]);
+          ctx.fillRect(-hl, -hw, hl * 2, hw * 2);
+          ctx.strokeRect(-hl, -hw, hl * 2, hw * 2);
+          ctx.setLineDash([]);
+
+          // Front bumper highlight
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(hl - 3 * dpr, -hw * 0.65, 3 * dpr, hw * 1.3);
+
+          // Heading arrow
+          drawArrow(ctx, 0, 0, hl * 0.85, 0, "#ffffff", 2.2 * dpr, 6 * dpr);
+
+          // Live wheel power bars at 4 corners
+          if (options.wheels) {
+            const corners = [
+              ["frontLeft", hl * 0.62, -hw - 3 * dpr],
+              ["frontRight", hl * 0.62, hw + 3 * dpr],
+              ["backLeft", -hl * 0.62, -hw - 3 * dpr],
+              ["backRight", -hl * 0.62, hw + 3 * dpr]
+            ];
+            const barLen = hl * 0.56;
+            const barThick = Math.max(3 * dpr, 3.5 * scale);
+            corners.forEach(([name, cx, cy]) => {
+              const m = getMotor(sample, name);
+              const p = m ? clamp(m.power, -1, 1) : 0;
+              ctx.fillStyle = "rgba(10, 15, 20, 0.8)";
+              ctx.fillRect(cx - barLen / 2, cy - barThick / 2, barLen, barThick);
+              ctx.fillStyle = p >= 0 ? "#3ddc97" : "#ff626b";
+              const w = Math.abs(p) * (barLen / 2);
+              ctx.fillRect(p >= 0 ? cx : cx - w, cy - barThick / 2, w, barThick);
+            });
+          }
+
+          ctx.restore();
+        }
+
+        // Status badges overlay
+        const badges = [];
+        const dmInfo = modeInfo(sample.driveMode);
+        badges.push([`${dmInfo.label}${dmInfo.isAuto ? " (AUTO)" : ""}`, "mode-" + sample.driveMode]);
+        badges.push(sample.odometryReliable
+          ? ["Odometry OK", "ok"]
+          : ["Odometry Warning", "bad"]);
+        if (sample.wall && sample.wall.override) badges.push(["Walls Bypassed", "warn"]);
+        else if (activeZone) badges.push([`Wall: ${activeZone} (${Math.round(sample.wall.scale * 100)}%)`, "bad"]);
+        if (sample.traction && sample.traction.enabled) {
+          badges.push(sample.traction.slipping
+            ? [`Slip (${Math.round(sample.traction.scale * 100)}%)`, "warn"]
+            : ["Traction On", "ok"]);
+        }
+        const fly = getMotor(sample, "flywheel");
+        if (fly && Math.abs(fly.power) > 0.05) badges.push([`Flywheel ${Math.round(fly.power * 100)}%`, "ok"]);
+        $("fieldBadges").replaceChildren(...badges.map(([text, cls]) => {
+          const b = document.createElement("span");
+          b.className = "badge " + cls;
+          b.textContent = text;
+          return b;
+        }));
+      }
+
+      function drawArrow(ctx, x1, y1, x2, y2, color, lw, head) {
+        const ang = Math.atan2(y2 - y1, x2 - x1);
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(x2 - head * Math.cos(ang - 0.5), y2 - head * Math.sin(ang - 0.5));
+        ctx.lineTo(x2 - head * Math.cos(ang + 0.5), y2 - head * Math.sin(ang + 0.5));
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // ---- Gamepad Visualizer ----
+      function renderGamepads(sample) {
+        renderPad($("pad1"), "Gamepad 1 (Driver)", sample.gamepad1 || {});
+        renderPad($("pad2"), "Gamepad 2 (Aux)", sample.gamepad2 || {});
+        const g1 = sample.gamepad1 || {};
+        const lt = (g1.leftTrigger || 0) > 0.05;
+        const rt = (g1.rightTrigger || 0) > 0.85;
+        const combos = [];
+        if ((g1.leftTrigger || 0) > 0.85 && rt) combos.push("LT+RT E-STOP");
+        else {
+          if (lt && g1.x) combos.push("LT+X / L2+Square: Odometry bypass");
+          if (lt && g1.a) combos.push("LT+A / L2+Cross: Park-corner reset");
+          if (lt && g1.y) combos.push("LT+Y / L2+Triangle: Traction toggle");
+        }
+        $("comboHint").textContent = combos.length ? combos.join(" • ") : "Live input reconstruction";
+        $("comboHint").style.color = combos.length ? "#ffbe4f" : "";
+      }
+
+      function renderPad(container, title, g) {
+        const lx = clamp(g.leftStickX || 0, -1, 1);
+        const ly = clamp(g.leftStickY || 0, -1, 1);
+        const rx = clamp(g.rightStickX || 0, -1, 1);
+        const ry = clamp(g.rightStickY || 0, -1, 1);
+        const lt = clamp(g.leftTrigger || 0, 0, 1);
+        const rt = clamp(g.rightTrigger || 0, 0, 1);
+
+        const cap = (label, on, cls) => `<div class="btn-cap ${cls || ""} ${on ? "on" : ""}">${label}</div>`;
+        const activeTags = [];
+        if (g.start) activeTags.push("OPT");
+        if (g.back) activeTags.push("BACK");
+        if (g.guide) activeTags.push("HOME");
+
+        container.innerHTML = `
+          <div class="pad-head">
+            <span>${title}</span>
+            <span class="pad-combo">${activeTags.join(" ")}</span>
+          </div>
+          <div class="pad-body">
+            <div class="stick-box">
+              <div class="stick-ring ${g.leftStickButton ? "clicked" : ""}">
+                <div class="stick-dot" style="left:${50 + lx * 42}%;top:${50 + ly * 42}%"></div>
+              </div>
+              <div class="stick-lbl">L ${lx.toFixed(2)}, ${(-ly).toFixed(2)}</div>
+            </div>
+            <div class="pad-mid">
+              <div class="trig-row">
+                <div class="trig">LT ${(lt * 100).toFixed(0)}%<div class="trig-bar"><div class="trig-fill" style="width:${lt * 100}%"></div></div></div>
+                <div class="trig">RT ${(rt * 100).toFixed(0)}%<div class="trig-bar"><div class="trig-fill" style="width:${rt * 100}%"></div></div></div>
+              </div>
+              <div class="bmp-row">
+                ${cap("LB", g.leftBumper)}
+                ${cap("RB", g.rightBumper)}
+                ${cap("BK", g.back)}
+                ${cap("ST", g.start)}
+              </div>
+              <div class="dpad-face">
+                <div class="mini-grid">
+                  <div></div>${cap("&#9650;", g.dpadUp)}<div></div>
+                  ${cap("&#9664;", g.dpadLeft)}<div></div>${cap("&#9654;", g.dpadRight)}
+                  <div></div>${cap("&#9660;", g.dpadDown)}<div></div>
+                </div>
+                <div class="mini-grid">
+                  <div></div>${cap("Y", g.y, "y")}<div></div>
+                  ${cap("X", g.x, "x")}<div></div>${cap("B", g.b, "b")}
+                  <div></div>${cap("A", g.a, "a")}<div></div>
+                </div>
+              </div>
+            </div>
+            <div class="stick-box">
+              <div class="stick-ring ${g.rightStickButton ? "clicked" : ""}">
+                <div class="stick-dot" style="left:${50 + rx * 42}%;top:${50 + ry * 42}%"></div>
+              </div>
+              <div class="stick-lbl">R ${rx.toFixed(2)}, ${(-ry).toFixed(2)}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      // ---- Live Inspector ----
+      function renderLiveInspector(sample) {
+        const p = sample.pose;
+        const v = sample.velocity;
+        const speed = v ? Math.hypot(v.xCmPerSec || 0, v.yCmPerSec || 0) : NaN;
+        const omega = v ? v.omegaDegPerSec : NaN;
+
+        const dmInfo = modeInfo(sample.driveMode);
+        $("snapshotMode").textContent = `${matchData.summary.period === "auto" ? "AUTONOMOUS" : "TELEOP"} • ${dmInfo.label}${dmInfo.isAuto ? " (automatic)" : ""}`;
+
+        const stats = [
+          ["X / Y (cm)", p ? `${format(p.xCm, 1)}, ${format(p.yCm, 1)}` : "--", ""],
+          ["Heading", p ? `${format(p.headingDeg, 1)}°` : "--", ""],
+          ["Speed", Number.isFinite(speed) ? `${format(speed, 1)} cm/s` : "--", ""],
+          ["Turn Rate", Number.isFinite(omega) ? `${format(omega, 1)}°/s` : "--", ""],
+          ["Battery", `${format(sample.batteryVoltage, 2)} V`, sample.batteryVoltage < BATT_LOW_V ? "bad" : sample.batteryVoltage < BATT_WARN_V ? "warn" : "good"],
+          ["Odometry", sample.odometryReliable ? "Reliable" : "Warning", sample.odometryReliable ? "good" : "bad"],
+          ["Traction", sample.traction && sample.traction.enabled
+            ? `${sample.traction.slipping ? "Slip" : "On"} ${format(sample.traction.scale, 2)} (${format(sample.traction.slipRatio, 2)})`
+            : "Off", sample.traction && sample.traction.slipping ? "warn" : ""],
+          ["Virtual Wall", !sample.wall || !sample.wall.enabled ? "Off"
+            : sample.wall.override ? "Bypassed"
+            : sample.wall.scale < 0.999 ? `${sample.wall.zone} ${format(sample.wall.scale, 2)}`
+            : "Clear",
+            sample.wall && sample.wall.override ? "warn" : (sample.wall && sample.wall.scale < 0.999 ? "bad" : "good")]
+        ];
+        $("liveValues").replaceChildren(...stats.map(([l, vText, cls]) => {
+          const el = document.createElement("div");
+          el.className = "stat";
+          el.innerHTML = `<div class="l"></div><div class="v${cls ? " " + cls : ""}"></div>`;
+          el.children[0].textContent = l;
+          el.children[1].textContent = vText;
+          return el;
+        }));
+
+        $("motorBars").replaceChildren(...MOTOR_NAMES.map((name) => {
+          const m = getMotor(sample, name);
+          const pwr = m && Number.isFinite(m.power) ? clamp(m.power, -1, 1) : 0;
+          const spd = m && Number.isFinite(m.speedTicksPerSec) ? m.speedTicksPerSec : NaN;
+          const amp = m && Number.isFinite(m.currentAmps) ? m.currentAmps : NaN;
+          const row = document.createElement("div");
+          row.className = "motor-row";
+          const fillLeft = pwr >= 0 ? 50 : 50 + pwr * 50;
+          const fillWidth = Math.abs(pwr) * 50;
+          row.innerHTML = `
+            <div class="motor-name"><i style="background:${MOTOR_COLORS[name]}"></i>${MOTOR_LABELS[name]}</div>
+            <div class="bar-track"><div class="bar-center"></div><div class="bar-fill" style="left:${fillLeft}%;width:${fillWidth}%;background:${pwr >= 0 ? MOTOR_COLORS[name] : "#ff626b"}"></div></div>
+            <div class="motor-val">${format(pwr, 2)}</div>
+            <div class="motor-spd" title="Motor velocity (ticks/s)">${Number.isFinite(spd) ? Math.round(spd) + "t/s" : "--"}</div>
+            <div class="motor-amp${Number.isFinite(amp) && amp >= OVERCURRENT_A ? " hot" : ""}">${Number.isFinite(amp) ? format(amp, 1) + "A" : "--"}</div>
+          `;
+          return row;
+        }));
+      }
+
+      // ---- Legends & Graphs ----
+      const GRAPH_DEFS = {
+        speed: [
+          { key: "speed", label: "Speed (cm/s)", color: "#4ec0ff" },
+          { key: "omega", label: "|Turn| (°/s)", color: "#be95ff" }
+        ],
+        power: MOTOR_NAMES.map((n) => ({ key: "pwr_" + n, label: MOTOR_LABELS[n], color: MOTOR_COLORS[n] })),
+        motorSpeed: MOTOR_NAMES.map((n) => ({ key: "spd_" + n, label: MOTOR_LABELS[n], color: MOTOR_COLORS[n] })),
+        current: MOTOR_NAMES.map((n) => ({ key: "amp_" + n, label: MOTOR_LABELS[n], color: MOTOR_COLORS[n] })),
+        safety: [
+          { key: "slipRatio", label: "Slip ratio", color: "#ffbe4f" },
+          { key: "tractionScale", label: "Traction scale", color: "#3ddc97" },
+          { key: "wallScale", label: "Wall scale", color: "#ff626b" }
+        ],
+        pose: [
+          { key: "poseX", label: "X (cm)", color: "#4ec0ff" },
+          { key: "poseY", label: "Y (cm)", color: "#3ddc97" },
+          { key: "poseH", label: "Heading (°)", color: "#ffbe4f" }
+        ],
+        battery: [
+          { key: "batt", label: "Battery (V)", color: "#be95ff" }
+        ]
+      };
+
+      function buildLegends() {
+        Object.entries(GRAPH_DEFS).forEach(([group, series]) => {
+          const el = $("legend-" + group);
+          if (!el) return;
+          el.replaceChildren(...series.map((s) => {
+            const pill = document.createElement("button");
+            pill.type = "button";
+            pill.className = "pill" + (hiddenSeries.has(s.key) ? "" : " active");
+            pill.innerHTML = `<span class="swatch" style="background:${s.color}"></span><span></span>`;
+            pill.children[1].textContent = s.label;
+            pill.addEventListener("click", () => {
+              if (hiddenSeries.has(s.key)) hiddenSeries.delete(s.key);
+              else hiddenSeries.add(s.key);
+              pill.classList.toggle("active", !hiddenSeries.has(s.key));
+              renderGraphs();
+            });
+            return pill;
+          }));
+        });
+      }
+
+      function renderGraphs() {
+        if (!matchData) return;
+        const samples = matchData.samples;
+        const times = samples.map((s) => s.timeMs);
+
+        // Motion
+        drawGraph("speedGraph", times, [
+          { ...GRAPH_DEFS.speed[0], values: matchData.speeds },
+          { ...GRAPH_DEFS.speed[1], values: samples.map((s) => s.velocity ? Math.abs(s.velocity.omegaDegPerSec || 0) : 0) }
+        ], { min: 0 });
+
+        // Power
+        drawGraph("powerGraph", times, MOTOR_NAMES.map((n, i) => ({
+          ...GRAPH_DEFS.power[i],
+          values: samples.map((s) => { const m = getMotor(s, n); return m ? m.power : 0; })
+        })), { min: -1.05, max: 1.05, zeroLine: true });
+
+        // Motor speed (ticks/s)
+        drawGraph("motorSpeedGraph", times, MOTOR_NAMES.map((n, i) => ({
+          ...GRAPH_DEFS.motorSpeed[i],
+          values: samples.map((s) => { const m = getMotor(s, n); return m && Number.isFinite(m.speedTicksPerSec) ? m.speedTicksPerSec : null; })
+        })), { zeroLine: true });
+
+        // Current
+        drawGraph("currentGraph", times, MOTOR_NAMES.map((n, i) => ({
+          ...GRAPH_DEFS.current[i],
+          values: samples.map((s) => { const m = getMotor(s, n); return m && Number.isFinite(m.currentAmps) ? m.currentAmps : null; })
+        })), { min: 0, refs: [{ value: OVERCURRENT_A, color: "rgba(255,98,107,0.65)", label: "8.5A" }] });
+
+        // Safety
+        drawGraph("safetyGraph", times, [
+          { ...GRAPH_DEFS.safety[0], values: samples.map((s) => s.traction ? s.traction.slipRatio : 0) },
+          { ...GRAPH_DEFS.safety[1], values: samples.map((s) => s.traction ? s.traction.scale : 1) },
+          { ...GRAPH_DEFS.safety[2], values: samples.map((s) => s.wall ? s.wall.scale : 1) }
+        ], { min: 0, max: 1.05 });
+
+        // Pose
+        drawGraph("poseGraph", times, [
+          { ...GRAPH_DEFS.pose[0], values: samples.map((s) => s.pose ? s.pose.xCm : null) },
+          { ...GRAPH_DEFS.pose[1], values: samples.map((s) => s.pose ? s.pose.yCm : null) },
+          { ...GRAPH_DEFS.pose[2], values: samples.map((s) => s.pose ? s.pose.headingDeg : null) }
+        ], { min: -190, max: 190, zeroLine: true });
+
+        // Battery
+        drawGraph("batteryGraph", times, [
+          { ...GRAPH_DEFS.battery[0], values: samples.map((s) => s.batteryVoltage) }
+        ], {
+          min: 10.2, max: 13.8,
+          refs: [
+            { value: BATT_WARN_V, color: "rgba(255,190,79,0.6)", label: "11.4V" },
+            { value: BATT_LOW_V, color: "rgba(255,98,107,0.65)", label: "11.0V" }
+          ]
+        });
+      }
+
+      function drawGraph(canvasId, times, seriesList, cfg) {
+        const canvas = $(canvasId);
+        if (!canvas || canvas.offsetParent === null) return; // skip hidden tabs
+        const { ctx, width, height, dpr } = prepareCanvas(canvas);
+        ctx.clearRect(0, 0, width, height);
+
+        const left = 44 * dpr, right = 10 * dpr, top = 12 * dpr, bottom = 18 * dpr;
+        const pw = width - left - right, ph = height - top - bottom;
+        const t0 = zoomStartMs, t1 = Math.max(t0 + 1, zoomEndMs);
+        const visible = seriesList.filter((s) => !hiddenSeries.has(s.key));
+
+        let minV = cfg.min !== undefined ? cfg.min : Infinity;
+        let maxV = cfg.max !== undefined ? cfg.max : -Infinity;
+        if (cfg.min === undefined || cfg.max === undefined) {
+          visible.forEach((s) => {
+            for (let i = 0; i < times.length; i++) {
+              if (times[i] < t0 || times[i] > t1) continue;
+              const v = s.values[i];
+              if (!Number.isFinite(v)) continue;
+              if (cfg.min === undefined && v < minV) minV = v;
+              if (cfg.max === undefined && v > maxV) maxV = v;
+            }
+          });
+          if (!Number.isFinite(minV)) minV = 0;
+          if (!Number.isFinite(maxV)) maxV = 1;
+          if (maxV - minV < 0.05) maxV = minV + 1;
+        }
+        const tx = (t) => left + ((t - t0) / (t1 - t0)) * pw;
+        const ty = (v) => top + ((maxV - v) / (maxV - minV)) * ph;
+
+        // Save mapping for pointer interactions
+        graphState[canvasId] = { left, right, top, bottom, pw, ph, t0, t1, dpr, times, visible, minV, maxV };
+
+        // Grid
+        ctx.strokeStyle = "rgba(62, 82, 102, 0.45)";
+        ctx.fillStyle = "#8ea0b2";
+        ctx.font = `${9.5 * dpr}px system-ui`;
+        ctx.lineWidth = 1 * dpr;
+        for (let i = 0; i <= 4; i++) {
+          const y = top + (ph * i) / 4;
+          const val = maxV - ((maxV - minV) * i) / 4;
+          ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(left + pw, y); ctx.stroke();
+          ctx.fillText(Math.abs(val) >= 100 ? val.toFixed(0) : val.toFixed(1), 4 * dpr, y + 3 * dpr);
+        }
+
+        // Time axis labels
+        for (let i = 0; i <= 4; i++) {
+          const t = t0 + ((t1 - t0) * i) / 4;
+          const x = tx(t);
+          ctx.textAlign = i === 0 ? "left" : i === 4 ? "right" : "center";
+          ctx.fillText(((t - matchData.summary.startMs) / 1000).toFixed(1) + "s", x, height - 4 * dpr);
+        }
+        ctx.textAlign = "left";
+
+        // Zero line
+        if (cfg.zeroLine && minV < 0 && maxV > 0) {
+          ctx.strokeStyle = "rgba(180, 200, 220, 0.35)";
+          ctx.beginPath(); ctx.moveTo(left, ty(0)); ctx.lineTo(left + pw, ty(0)); ctx.stroke();
+        }
+
+        // Reference threshold lines
+        (cfg.refs || []).forEach((r) => {
+          if (r.value < minV || r.value > maxV) return;
+          const y = ty(r.value);
+          ctx.save();
+          ctx.setLineDash([4 * dpr, 4 * dpr]);
+          ctx.strokeStyle = r.color;
+          ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(left + pw, y); ctx.stroke();
+          ctx.fillStyle = r.color;
+          ctx.fillText(r.label, left + 4 * dpr, y - 3 * dpr);
+          ctx.restore();
+        });
+
+        // Clip plot region
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(left, top, pw, ph);
+        ctx.clip();
+
+        // Series lines
+        visible.forEach((s) => {
+          ctx.strokeStyle = s.color;
+          ctx.lineWidth = 1.6 * dpr;
+          ctx.beginPath();
+          let connected = false;
+          for (let i = 0; i < times.length; i++) {
+            const t = times[i];
+            if (t < t0 - 200 || t > t1 + 200) continue;
+            const v = s.values[i];
+            if (!Number.isFinite(v)) { connected = false; continue; }
+            const x = tx(t), y = ty(v);
+            if (!connected) { ctx.moveTo(x, y); connected = true; }
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        });
+
+        // Zoom selection overlay
+        if (activeDrag && activeDrag.mode === "zoom" && activeDrag.canvasId === canvasId) {
+          const xA = tx(activeDrag.startMs), xB = tx(activeDrag.currMs);
+          ctx.fillStyle = "rgba(78, 192, 255, 0.2)";
+          ctx.fillRect(Math.min(xA, xB), top, Math.abs(xB - xA), ph);
+          ctx.strokeStyle = "#4ec0ff";
+          ctx.strokeRect(Math.min(xA, xB), top, Math.abs(xB - xA), ph);
+        }
+
+        // Playhead
+        const cx = tx(currentTimeMs);
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.5 * dpr;
+        ctx.beginPath(); ctx.moveTo(cx, top); ctx.lineTo(cx, top + ph); ctx.stroke();
+        ctx.restore();
+      }
+
+      // ---- Events ----
+      function getFilteredEvents() {
+        if (!matchData) return [];
+        if (activeEventFilter === "all") return matchData.events;
+        return matchData.events.filter((e) => e.category === activeEventFilter);
+      }
+
+      function renderEventList() {
+        const list = $("events");
+        const evs = getFilteredEvents();
+        if (evs.length === 0) {
+          const li = document.createElement("li");
+          li.className = "meta-line";
+          li.style.padding = "8px";
+          li.textContent = "No events match this filter.";
+          list.replaceChildren(li);
+          return;
+        }
+        list.replaceChildren(...evs.map((ev) => {
+          const li = document.createElement("li");
+          li.className = "event-item";
+          li.dataset.timeMs = String(ev.timeMs);
+          const tagCls = ev.subtype === "amp" ? "amp" : ev.subtype === "batt" ? "batt" : ev.category;
+          const durText = ev.endMs !== null ? `${((ev.endMs - ev.timeMs) / 1000).toFixed(2)}s` : "";
+          li.innerHTML = `<span class="event-time"></span><span class="event-tag ${tagCls}"></span><span class="event-lbl"></span><span class="event-dur"></span>`;
+          li.children[0].textContent = ((ev.timeMs - matchData.summary.startMs) / 1000).toFixed(2) + " s";
+          li.children[1].textContent = ev.tag;
+          li.children[2].textContent = ev.label;
+          li.children[3].textContent = durText;
+          li.addEventListener("click", () => setTime(ev.timeMs));
+          return li;
+        }));
+      }
+
+      function highlightCurrentEvent() {
+        const items = $("events").querySelectorAll(".event-item");
+        let closest = null;
+        items.forEach((el) => {
+          el.classList.remove("current");
+          const t = Number(el.dataset.timeMs);
+          if (t <= currentTimeMs + 50) closest = el;
+        });
+        if (closest) closest.classList.add("current");
+      }
+
+      function jumpEvent(dir) {
+        const evs = getFilteredEvents();
+        if (!evs.length) return;
+        if (dir > 0) {
+          const next = evs.find((e) => e.timeMs > currentTimeMs + 40);
+          if (next) setTime(next.timeMs);
+        } else {
+          for (let i = evs.length - 1; i >= 0; i--) {
+            if (evs[i].timeMs < currentTimeMs - 40) { setTime(evs[i].timeMs); return; }
+          }
+          setTime(matchData.summary.startMs);
+        }
+      }
+
+      // ---- Network & File Loading ----
+      async function fetchWithTimeout(url) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 6000);
+        try { return await fetch(url, { signal: controller.signal, mode: "cors" }); }
+        finally { clearTimeout(timer); }
+      }
+
+      async function connectToRobot() {
+        showError("");
+        const value = $("robotAddress").value.trim();
+        if (!value) { showError("Enter the robot address, e.g. 192.168.43.1."); return; }
+        let parsed;
+        try { parsed = new URL(/^https?:\/\//i.test(value) ? value : "http://" + value); }
+        catch { showError("Invalid robot URL or host."); return; }
+        if (parsed.protocol !== "http:") { showError("Robot playback service uses HTTP."); return; }
+        if (!parsed.port) parsed.port = "8001";
+        robotBase = parsed.origin;
+        setStatus("Connecting...", "busy");
+        $("connectButton").disabled = true;
+        try {
+          const health = await fetchWithTimeout(robotBase + "/health");
+          if (!health.ok) throw new Error("HTTP " + health.status);
+          const res = await fetchWithTimeout(robotBase + "/matches");
+          if (!res.ok) throw new Error("Could not list matches (HTTP " + res.status + ")");
+          const result = await res.json();
+          if (!result || !Array.isArray(result.matches)) throw new Error("Invalid match list response");
+          const sel = $("matchSelect");
+          sel.replaceChildren();
+          if (result.matches.length === 0) {
+            sel.add(new Option("No saved matches yet", ""));
+          } else {
+            result.matches.forEach((m) => {
+              const date = new Date(m.lastModified).toLocaleString();
+              const kb = Math.max(1, Math.round(m.sizeBytes / 1024));
+              sel.add(new Option(`${date} - ${m.name} (${kb} KB)`, m.name));
+            });
+          }
+          $("loadButton").disabled = result.matches.length === 0;
+          setStatus(`Connected (${result.matches.length})`, "ok");
+        } catch (err) {
+          robotBase = "";
+          setStatus("Offline");
+          showError(`Could not connect to ${parsed.origin}: ${err.name === "AbortError" ? "timed out" : err.message}. Check robot Wi-Fi, port 8001, and DISABLE_MATCH_PLAYBACK_SERVER.`);
+        } finally {
+          $("connectButton").disabled = false;
+        }
+      }
+
+      async function loadSelectedMatch() {
+        const name = $("matchSelect").value;
+        if (!robotBase || !name) return;
+        showError("");
+        setStatus("Downloading...", "busy");
+        try {
+          const res = await fetchWithTimeout(robotBase + "/matches/" + encodeURIComponent(name));
+          if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+          sourceText = await res.text();
+          currentFileName = name;
+          displayMatch(parseMatch(sourceText));
+          setStatus("Loaded " + name, "ok");
+        } catch (err) {
+          setStatus("Load failed");
+          showError(err.message || "Could not load match.");
+        }
+      }
+
+      function openLocalFile(file) {
+        if (!file) return;
+        showError("");
+        const reader = new FileReader();
+        reader.onerror = () => showError("Could not read file.");
+        reader.onload = () => {
+          try {
+            sourceText = String(reader.result || "");
+            currentFileName = file.name;
+            displayMatch(parseMatch(sourceText));
+            setStatus("Local: " + file.name, "ok");
+          } catch (err) {
+            showError(err.message || "Invalid match file.");
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      function exportCsv() {
+        if (!matchData) return;
+        const cols = ["timeMs", "period", "driveMode", "xCm", "yCm", "headingDeg", "vxCmPerSec", "vyCmPerSec", "omegaDegPerSec", "speedCmPerSec", "odometryReliable", "batteryVoltage", "tractionEnabled", "tractionSlipping", "tractionScale", "slipRatio", "wallEnabled", "wallOverride", "wallScale", "wallZone"];
+        MOTOR_NAMES.forEach((n) => { cols.push(n + "_power", n + "_speedTicksPerSec", n + "_currentAmps"); });
+        const rows = [cols.join(",")];
+        matchData.samples.forEach((s, i) => {
+          const p = s.pose || {}, v = s.velocity || {}, t = s.traction || {}, w = s.wall || {};
+          const vals = [
+            s.timeMs, matchData.summary.period, s.driveMode || "", p.xCm ?? "", p.yCm ?? "", p.headingDeg ?? "",
+            v.xCmPerSec ?? "", v.yCmPerSec ?? "", v.omegaDegPerSec ?? "", matchData.speeds[i].toFixed(3),
+            s.odometryReliable ? 1 : 0, s.batteryVoltage ?? "",
+            t.enabled ? 1 : 0, t.slipping ? 1 : 0, t.scale ?? "", t.slipRatio ?? "",
+            w.enabled ? 1 : 0, w.override ? 1 : 0, w.scale ?? "", JSON.stringify(w.zone || "")
+          ];
+          MOTOR_NAMES.forEach((n) => {
+            const m = getMotor(s, n);
+            vals.push(
+              m ? m.power : "",
+              m && Number.isFinite(m.speedTicksPerSec) ? m.speedTicksPerSec : "",
+              m && Number.isFinite(m.currentAmps) ? m.currentAmps : ""
+            );
+          });
+          rows.push(vals.join(","));
+        });
+        downloadBlob(rows.join("\n"), "text/csv", (currentFileName || "match").replace(/\.jsonl$/i, "") + ".csv");
+      }
+
+      function downloadBlob(content, mime, filename) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = filename;
+        document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      // ---- Pointer Interactions ----
+      function bindTimelineEvents() {
+        const wrap = $("timelineCanvas");
+        const seekFromEvent = (e) => {
+          if (!matchData) return;
+          const rect = wrap.getBoundingClientRect();
+          const frac = clamp((e.clientX - rect.left) / Math.max(1, rect.width), 0, 1);
+          setTime(matchData.summary.startMs + frac * matchData.summary.durationMs);
+        };
+        let scrubbing = false;
+        wrap.addEventListener("pointerdown", (e) => { scrubbing = true; wrap.setPointerCapture(e.pointerId); seekFromEvent(e); });
+        wrap.addEventListener("pointermove", (e) => { if (scrubbing) seekFromEvent(e); });
+        wrap.addEventListener("pointerup", () => { scrubbing = false; });
+        wrap.addEventListener("pointercancel", () => { scrubbing = false; });
+      }
+
+      function bindGraphEvents() {
+        ["speedGraph", "powerGraph", "motorSpeedGraph", "currentGraph", "safetyGraph", "poseGraph", "batteryGraph"].forEach((id) => {
+          const canvas = $(id);
+          const tip = $("tip-" + id);
+          const timeFromEvent = (e) => {
+            const st = graphState[id];
+            if (!st) return null;
+            const rect = canvas.getBoundingClientRect();
+            const x = (e.clientX - rect.left) * st.dpr;
+            const frac = clamp((x - st.left) / Math.max(1, st.pw), 0, 1);
+            return st.t0 + frac * (st.t1 - st.t0);
+          };
+          canvas.addEventListener("pointerdown", (e) => {
+            const t = timeFromEvent(e);
+            if (t === null) return;
+            canvas.setPointerCapture(e.pointerId);
+            if (e.shiftKey) {
+              activeDrag = { mode: "zoom", canvasId: id, startMs: t, currMs: t };
+            } else {
+              activeDrag = { mode: "scrub", canvasId: id };
+              setTime(t);
+            }
+          });
+          canvas.addEventListener("pointermove", (e) => {
+            const st = graphState[id];
+            const t = timeFromEvent(e);
+            if (!st || t === null) return;
+            if (activeDrag && activeDrag.canvasId === id) {
+              if (activeDrag.mode === "scrub") { setTime(t); }
+              else { activeDrag.currMs = t; renderGraphs(); }
+            }
+            const idx = findIndexAtTime(t);
+            const parts = [`${((st.times[idx] - matchData.summary.startMs) / 1000).toFixed(2)}s`];
+            st.visible.slice(0, 6).forEach((s) => {
+              const v = s.values[idx];
+              if (Number.isFinite(v)) parts.push(`${s.label}: ${Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(2)}`);
+            });
+            tip.textContent = parts.join("  |  ");
+            tip.style.display = "block";
+          });
+          canvas.addEventListener("pointerup", () => {
+            if (activeDrag && activeDrag.mode === "zoom") {
+              const a = Math.min(activeDrag.startMs, activeDrag.currMs);
+              const b = Math.max(activeDrag.startMs, activeDrag.currMs);
+              if (b - a > 200) { zoomStartMs = a; zoomEndMs = b; }
+            }
+            activeDrag = null;
+            renderTimeline();
+            renderGraphs();
+          });
+          canvas.addEventListener("pointerleave", () => { tip.style.display = "none"; });
+        });
+      }
+
+      function bindFieldEvents() {
+        const field = $("field");
+        const cursor = $("fieldCursor");
+        field.addEventListener("pointermove", (e) => {
+          if (!lastFieldTransform || !matchData) return;
+          const dpr = window.devicePixelRatio || 1;
+          const rect = field.getBoundingClientRect();
+          const cx = (e.clientX - rect.left) * dpr;
+          const cy = (e.clientY - rect.top) * dpr;
+          const wx = lastFieldTransform.cxWorld + (cx - lastFieldTransform.width / 2) / lastFieldTransform.scale;
+          const wy = lastFieldTransform.cyWorld - (cy - lastFieldTransform.height / 2) / lastFieldTransform.scale;
+          cursor.textContent = `X ${wx.toFixed(1)}, Y ${wy.toFixed(1)} cm`;
+        });
+        field.addEventListener("pointerleave", () => { cursor.textContent = "Click trail to seek"; });
+        field.addEventListener("click", (e) => {
+          if (!lastFieldTransform || !matchData) return;
+          const dpr = window.devicePixelRatio || 1;
+          const rect = field.getBoundingClientRect();
+          const cx = (e.clientX - rect.left) * dpr;
+          const cy = (e.clientY - rect.top) * dpr;
+          const wx = lastFieldTransform.cxWorld + (cx - lastFieldTransform.width / 2) / lastFieldTransform.scale;
+          const wy = lastFieldTransform.cyWorld - (cy - lastFieldTransform.height / 2) / lastFieldTransform.scale;
+          let bestIdx = -1, bestDist = 28;
+          matchData.samples.forEach((s, i) => {
+            if (!s.pose) return;
+            const d = Math.hypot(s.pose.xCm - wx, s.pose.yCm - wy);
+            if (d < bestDist) { bestDist = d; bestIdx = i; }
+          });
+          if (bestIdx >= 0) setIndex(bestIdx);
+        });
+      }
+
+      // ---- Wire up controls ----
+      $("connectButton").addEventListener("click", connectToRobot);
+      $("loadButton").addEventListener("click", loadSelectedMatch);
+      $("matchSelect").addEventListener("change", () => {
+        $("loadButton").disabled = !robotBase || !$("matchSelect").value;
+      });
+      $("openButton").addEventListener("click", () => $("fileInput").click());
+      $("emptyOpenButton").addEventListener("click", () => $("fileInput").click());
+      $("fileInput").addEventListener("change", (e) => openLocalFile(e.target.files[0]));
+      $("downloadButton").addEventListener("click", () => {
+        if (!sourceText || !matchData) return;
+        downloadBlob(sourceText, "application/x-ndjson", currentFileName || "match-replay.jsonl");
+      });
+      $("csvButton").addEventListener("click", exportCsv);
+      $("pngButton").addEventListener("click", () => {
+        if (!matchData) return;
+        $("field").toBlob((blob) => {
+          if (!blob) return;
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url; a.download = (currentFileName || "field").replace(/\.jsonl$/i, "") + "-field.png";
+          document.body.append(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        });
+      });
+
+      $("playButton").addEventListener("click", togglePlayback);
+      $("restartButton").addEventListener("click", () => matchData && setTime(matchData.summary.startMs));
+      $("stepBackButton").addEventListener("click", () => setIndex(currentIndex - 1));
+      $("stepFwdButton").addEventListener("click", () => setIndex(currentIndex + 1));
+      $("prevEventButton").addEventListener("click", () => jumpEvent(-1));
+      $("nextEventButton").addEventListener("click", () => jumpEvent(1));
+      $("loopButton").addEventListener("click", () => {
+        looping = !looping;
+        $("loopButton").classList.toggle("active", looping);
+      });
+      $("trailMode").addEventListener("change", () => matchData && renderAll());
+      $("resetZoomButton").addEventListener("click", () => {
+        if (!matchData) return;
+        zoomStartMs = matchData.summary.startMs;
+        zoomEndMs = matchData.summary.endMs;
+        renderTimeline(); renderGraphs();
+      });
+
+      document.querySelectorAll("[data-opt]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const k = btn.dataset.opt;
+          options[k] = !options[k];
+          btn.classList.toggle("active", options[k]);
+          if (matchData) renderField(getInterpolatedSample(currentTimeMs));
+        });
+      });
+
+      document.querySelectorAll("[data-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const tab = btn.dataset.tab;
+          document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("active", b === btn));
+          document.querySelectorAll("[data-pane]").forEach((p) => p.classList.toggle("active", p.dataset.pane === tab));
+          if (matchData) renderGraphs();
+        });
+      });
+
+      document.querySelectorAll("[data-filter]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeEventFilter = btn.dataset.filter;
+          document.querySelectorAll("[data-filter]").forEach((b) => b.classList.toggle("active", b === btn));
+          if (matchData) { renderEventList(); highlightCurrentEvent(); renderTimeline(); }
+        });
+      });
+
+      // Drag and drop anywhere
+      let dragDepth = 0;
+      window.addEventListener("dragenter", (e) => { e.preventDefault(); dragDepth++; document.body.classList.add("dragging"); });
+      window.addEventListener("dragover", (e) => { e.preventDefault(); });
+      window.addEventListener("dragleave", () => { dragDepth = Math.max(0, dragDepth - 1); if (dragDepth === 0) document.body.classList.remove("dragging"); });
+      window.addEventListener("drop", (e) => {
+        e.preventDefault(); dragDepth = 0; document.body.classList.remove("dragging");
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) openLocalFile(file);
+      });
+
+      // Help modal
+      const helpModal = $("helpModal");
+      $("helpButton").addEventListener("click", () => helpModal.classList.add("open"));
+      $("closeHelpButton").addEventListener("click", () => helpModal.classList.remove("open"));
+      helpModal.addEventListener("click", (e) => { if (e.target === helpModal) helpModal.classList.remove("open"); });
+
+      // Keyboard shortcuts
+      window.addEventListener("keydown", (e) => {
+        if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.target.tagName === "TEXTAREA") return;
+        if (e.key === "Escape") {
+          helpModal.classList.remove("open");
+          if (matchData && (zoomStartMs > matchData.summary.startMs || zoomEndMs < matchData.summary.endMs)) {
+            zoomStartMs = matchData.summary.startMs; zoomEndMs = matchData.summary.endMs;
+            renderTimeline(); renderGraphs();
+          }
+          return;
+        }
+        if (!matchData) return;
+        if (e.code === "Space") { e.preventDefault(); togglePlayback(); }
+        else if (e.key === "ArrowLeft") { e.preventDefault(); e.shiftKey ? setTime(currentTimeMs - 1000) : setIndex(currentIndex - 1); }
+        else if (e.key === "ArrowRight") { e.preventDefault(); e.shiftKey ? setTime(currentTimeMs + 1000) : setIndex(currentIndex + 1); }
+        else if (e.key === "[") jumpEvent(-1);
+        else if (e.key === "]") jumpEvent(1);
+        else if (e.key === "Home") setTime(matchData.summary.startMs);
+        else if (e.key === "End") setTime(matchData.summary.endMs);
+        else if (e.key === "l" || e.key === "L") $("loopButton").click();
+        else if (["1", "2", "3", "4", "5"].includes(e.key)) {
+          $("speedSelect").value = ["0.25", "0.5", "1", "2", "4"][Number(e.key) - 1];
+        }
+      });
+
+      window.addEventListener("resize", () => { if (matchData) renderAll(); });
+
+      bindTimelineEvents();
+      bindGraphEvents();
+      bindFieldEvents();
+    }());
+  </script>
+</body>
+</html>

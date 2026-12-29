@@ -65,6 +65,7 @@ public class NonBlockingWait {
      * @return elapsed time in milliseconds, or 0 if not running
      */
     public double elapsedMilliseconds() {
+        if (!running) return 0.0;
         return (System.nanoTime() - startTimeNanoseconds) / 1_000_000.0;
     }
 

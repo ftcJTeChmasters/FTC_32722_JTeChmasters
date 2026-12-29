@@ -73,10 +73,10 @@
   <circle cx="330" cy="376" r="6" fill="#8a3b3b"/>
   <text x="320" y="370" text-anchor="end" class="tiny redText">Red cell ref</text>
 
-  <circle cx="683" cy="512" r="8" class="flower"/>
-  <text x="671" y="503" text-anchor="end" class="tiny blueText">Blue wall Flower</text>
-  <circle cx="83" cy="318" r="8" class="flower"/>
-  <text x="95" y="332" class="tiny redText">Red wall Flower</text>
+  <circle cx="683" cy="318" r="8" class="flower"/>
+  <text x="671" y="323" text-anchor="end" class="tiny blueText">Blue wall Flower</text>
+  <circle cx="83" cy="512" r="8" class="flower"/>
+  <text x="95" y="517" class="tiny redText">Red wall Flower</text>
   <circle cx="480" cy="715" r="8" class="flower"/>
   <text x="490" y="701" class="tiny">Audience Flower</text>
   <circle cx="286" cy="115" r="8" class="flower"/>

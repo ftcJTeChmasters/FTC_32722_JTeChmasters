@@ -11,7 +11,23 @@ automatically on port `8000`, publish battery voltage, publish runtime, and
 publish full gamepad state from `updateAll()`.
 
 Port `8000` is the default Control Hub telemetry port for this extension. Do
-not use `8080`; it is reserved/disallowed on FTC Control Hubs.
+not treat it as an official FTC-approved port: it is this project's local
+development configuration. `TelemetryServer` includes writable diagnostic
+endpoints, so it is not the read-only match-download service.
+
+The separate `MatchPlaybackServer` listens on configured port `8001`, enables
+CORS for the standalone local viewer, and supports only listing and downloading
+completed recordings. Disable it with `DISABLE_MATCH_PLAYBACK_SERVER` when
+network access is not intended.
+
+The current BIOBUZZ Competition Manual (TU15, updated December 24, 2026), rule
+E301, restricts teams from setting up their own 2.4/5 GHz wireless
+communications at event venues. The manual does not publish an allowed TCP
+port list. Unless the event/FTA explicitly authorizes otherwise, set both
+`DISABLE_TELEMETRY = true` and `DISABLE_MATCH_PLAYBACK_SERVER = true` before
+competition and do not connect a laptop to the robot network. Do not rely on
+any previous statement that a specific port is officially reserved or
+permitted.
 
 ## Minimal RobotHardware Pattern
 
@@ -100,8 +116,9 @@ TelemetryServer.getInstance().setCurrentTask("Driving to scoring position");
 TelemetryServer.getInstance().setNextPathPoint(24.0, 36.0);
 ```
 
-## Wi-Fi Deployment
+## Practice / development Wi-Fi deployment
 
+Use this workflow only where local rules allow team wireless connections:
 1. Turn on the Control Hub Wi-Fi access point.
 2. Join your computer to the robot Wi-Fi network.
 3. In FTC Code Utils, click Upload via Wi-Fi.

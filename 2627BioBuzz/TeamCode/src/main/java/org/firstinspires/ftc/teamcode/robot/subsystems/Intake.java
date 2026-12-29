@@ -72,6 +72,10 @@ public class Intake {
         return lastCommandedPower;
     }
 
+    public double getMotorCurrentAmps() {
+        return faultDetector.getLastCurrentAmps();
+    }
+
     /** Sets the motor power directly (bypasses state machine). */
     public void setSpeed(double speed) {
         lastCommandedPower = speed;

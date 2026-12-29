@@ -29,6 +29,7 @@ public class DriverControlled extends LinearOpMode {
     private boolean headingModeActive;
     private boolean positionHoldActive;
     private boolean fieldCentricDriveActive = RobotConstants.FIELD_CENTRIC_DRIVE_DEFAULT;
+    private boolean odometryBypassed;
     private boolean hiveTipped;
     private boolean autoDriveSpeedSaved;
     private boolean positionHoldInputBlockedLastLoop;
@@ -71,6 +72,24 @@ public class DriverControlled extends LinearOpMode {
             if (!emergencyStopped) {
                 maybeStartTeleopPark();
             }
+            boolean safetyModifier = pad1.isDown(ButtonUtils.Button.LEFT_TRIGGER);
+            boolean squarePressed = pad1.pressed(ButtonUtils.Button.X);
+            boolean crossPressed = pad1.pressed(ButtonUtils.Button.A);
+            if (!emergencyStopped && safetyModifier && squarePressed) {
+                toggleOdometryBypass();
+            }
+            if (!emergencyStopped && safetyModifier && crossPressed) {
+                if (squarePressed) {
+                    monitor.setDriverStationExtra(
+                            "Odometry reset",
+                            "Skipped: press only L2 + Cross / LT + A"
+                    );
+                } else {
+                    resetOdometryToParkingPose();
+                }
+            }
+            robot.driveTrain.setVirtualWallOverrideActive(false);
+            updateSafetyTelemetry();
 
             if (emergencyStopped) {
                 if (launchSequence.isActive()) {
@@ -99,8 +118,16 @@ public class DriverControlled extends LinearOpMode {
 
                 if (pad1.pressed(ButtonUtils.Button.START)) {
                     cancelLaunchSequence("Launch sequence cancelled by drive-frame change");
-                    fieldCentricDriveActive = !fieldCentricDriveActive;
-                    updateDriveFrameTelemetry();
+                    if (odometryBypassed || !robot.driveTrain.isOdometryReliable()) {
+                        fieldCentricDriveActive = false;
+                        monitor.setDriverStationExtra(
+                                "Drive frame",
+                                "Field-relative unavailable: odometry bypassed or unreliable"
+                        );
+                    } else {
+                        fieldCentricDriveActive = !fieldCentricDriveActive;
+                        updateDriveFrameTelemetry();
+                    }
                 }
 
                 if (positionHoldActive && !robot.driveTrain.isPositionHoldActive()) {
@@ -123,6 +150,11 @@ public class DriverControlled extends LinearOpMode {
                         monitor.setDriverStationExtra("Right stick", "Heading mode unavailable without odometry");
                     }
                 }
+                if (headingModeActive && !robot.driveTrain.canControlHeading()) {
+                    headingModeActive = false;
+                    robot.driveTrain.resetHeadingController();
+                    monitor.setDriverStationExtra("Right stick", "Turn (odometry unavailable)");
+                }
 
                 if (pad1.pressed(ButtonUtils.Button.LEFT_STICK_BUTTON)) {
                     cancelLaunchSequence("Launch sequence cancelled by position-hold change");
@@ -130,7 +162,10 @@ public class DriverControlled extends LinearOpMode {
                     positionHoldActive = !positionHoldActive;
                     if (!robot.driveTrain.setPositionHoldEnabled(positionHoldActive)) {
                         positionHoldActive = false;
-                        monitor.setDriverStationExtra("Position hold", "Unavailable: odometry not installed");
+                        monitor.setDriverStationExtra(
+                                "Position hold",
+                                "Unavailable: odometry bypassed or pose unreliable"
+                        );
                     } else {
                         monitor.setDriverStationExtra(
                                 "Position hold",
@@ -167,16 +202,33 @@ public class DriverControlled extends LinearOpMode {
                     startNearestLaunchPosition();
                 }
 
-                if (pad1.pressed(ButtonUtils.Button.A)) {
+                if (crossPressed && !safetyModifier) {
                     requestLaunchSequence();
                 }
 
-                if (pad1.pressed(ButtonUtils.Button.X)) {
+                if (squarePressed && !safetyModifier) {
                     robot.intake.toggle();
                 }
 
                 if (pad1.pressed(ButtonUtils.Button.Y)) {
-                    robot.intake.triggerReverse();
+                    if (safetyModifier) {
+                        boolean enabled = !robot.driveTrain.isTractionControlEnabled();
+                        if (!robot.driveTrain.setTractionControlEnabled(enabled)) {
+                            monitor.setDriverStationExtra(
+                                    "Traction control",
+                                    odometryBypassed
+                                            ? "Unavailable while odometry bypass is active"
+                                            : "Unavailable: drive encoders or odometry missing"
+                            );
+                        } else {
+                            monitor.setDriverStationExtra(
+                                    "Traction control",
+                                    enabled ? "On (76.5 mm nominal wheel diameter)" : "Off"
+                            );
+                        }
+                    } else {
+                        robot.intake.triggerReverse();
+                    }
                 }
 
                 if (pad1.pressed(ButtonUtils.Button.RIGHT_BUMPER)) {
@@ -249,6 +301,14 @@ public class DriverControlled extends LinearOpMode {
                 restoreAutoDriveSpeed();
             }
 
+            String driveMode = (emergencyStopped || robot.driveTrain.isEStopped()) ? "E"
+                    : teleopParkDeadlineActive ? "T"
+                    : launchSequence.isActive() ? "L"
+                    : robot.driveTrain.isAutoDriveActive() ? "D"
+                    : positionHoldActive ? "P"
+                    : headingModeActive ? "H"
+                    : "M";
+            robot.driveTrain.setTelemetryDriveMode(driveMode);
             monitor.update();
             if (robot.driveTrain.isAutoDriveActive()) {
                 monitor.setDriverStationExtra(
@@ -285,6 +345,157 @@ public class DriverControlled extends LinearOpMode {
         );
     }
 
+    private void updateSafetyTelemetry() {
+        boolean odometryReliable = robot.driveTrain.isOdometryReliable();
+        String odometryStatus = robot.driveTrain.getOdometry() == null
+                    ? "unavailable"
+                    : robot.driveTrain.getOdometry().getReliabilityStatus();
+        monitor.setDriverStationExtra(
+                "Odometry",
+                odometryBypassed
+                        ? "BYPASSED by driver (L2 + Square / LT + X)"
+                        : odometryReliable ? "Reliable" : "Unavailable: " + odometryStatus
+        );
+        if (odometryBypassed) {
+            monitor.setDriverStationExtra("Virtual walls", "Bypassed by odometry-functions toggle");
+            monitor.setDriverStationExtra("Traction control", "Off while odometry is bypassed");
+        } else if (!RobotConstants.VIRTUAL_WALLS_ENABLED) {
+            monitor.setDriverStationExtra("Virtual walls", "Disabled by configuration");
+        } else if (!odometryReliable) {
+            monitor.setDriverStationExtra("Virtual walls", "Disabled: odometry " + odometryStatus);
+        } else if (robot.driveTrain.isVirtualWallOverrideActive()) {
+            monitor.setDriverStationExtra("Virtual walls", "Manually bypassed");
+        } else if (robot.driveTrain.getVirtualWallScale() < 0.999) {
+            monitor.setDriverStationExtra(
+                    "Virtual walls",
+                    String.format(
+                        "Slowing near %s (%.0f%%)",
+                        robot.driveTrain.getVirtualWallZone(),
+                        robot.driveTrain.getVirtualWallScale() * 100.0
+                    )
+            );
+        } else {
+            monitor.setDriverStationExtra("Virtual walls", "On");
+        }
+        if (!odometryBypassed && robot.driveTrain.isTractionControlEnabled()) {
+            String tractionStatus = !odometryReliable
+                    ? "Inactive: odometry " + odometryStatus
+                    : !robot.driveTrain.areTractionSensorsValid()
+                    ? "Inactive: encoder data invalid"
+                    : robot.driveTrain.isTractionControlSlipping()
+                    ? String.format(
+                        "Reducing drive power (%.0f%%)",
+                        robot.driveTrain.getTractionPowerScale() * 100.0
+                    )
+                    : "On";
+            monitor.setDriverStationExtra("Traction control", tractionStatus);
+        } else if (!odometryBypassed) {
+            monitor.setDriverStationExtra("Traction control", "Off");
+        }
+    }
+
+    private void toggleOdometryBypass() {
+        odometryBypassed = !odometryBypassed;
+        if (odometryBypassed) {
+            if (teleopParkDeadlineActive) {
+                teleopParkDeadlineActive = false;
+                teleopParkDeadlineAttempted = true;
+                monitor.setDriverStationExtra("Timed park ETA", "Cancelled by odometry bypass");
+            } else {
+                monitor.setDriverStationExtra("Timed park ETA", "Skipped: odometry bypass is on");
+            }
+            cancelAutoDrive("Auto drive cancelled: odometry bypass enabled");
+            robot.driveTrain.setPositionHoldEnabled(false);
+            positionHoldActive = false;
+            headingModeActive = false;
+            positionHoldInputBlockedLastLoop = false;
+            robot.driveTrain.resetHeadingController();
+            fieldCentricDriveActive = false;
+            robot.driveTrain.setOdometryFunctionsEnabled(false);
+            if (launchSequence.isActive()) {
+                launchSequence.setOdometryBypassed(true);
+            }
+            monitor.setDriverStationExtra("Position hold", "Off while odometry is bypassed");
+            monitor.setDriverStationExtra("Right stick", "Turn");
+            monitor.setDriverStationExtra("Auto drive", "Skipped: odometry bypass is on");
+            monitor.setCurrentTask("Odometry-dependent assists bypassed by driver");
+        } else {
+            robot.driveTrain.setOdometryFunctionsEnabled(true);
+            if (!launchSequence.isActive()) {
+                launchSequence.setOdometryBypassed(false);
+            }
+            monitor.setDriverStationExtra(
+                    "Auto drive",
+                    robot.driveTrain.isOdometryReliable()
+                            ? "Ready (configured speed)"
+                            : "Waiting for reliable odometry"
+            );
+            monitor.setCurrentTask("Odometry-dependent assists re-enabled");
+        }
+        updateDriveFrameTelemetry();
+    }
+
+    private void resetOdometryToParkingPose() {
+        if (robot.driveTrain.getOdometry() == null) {
+            monitor.setDriverStationExtra("Odometry reset", "Unavailable: odometry is not installed");
+            return;
+        }
+        if (Math.abs(gamepad1.left_stick_x) >= RobotConstants.GAMEPAD_DEADZONE
+                || Math.abs(gamepad1.left_stick_y) >= RobotConstants.GAMEPAD_DEADZONE
+                || Math.abs(gamepad1.right_stick_x) >= RobotConstants.GAMEPAD_DEADZONE
+                || Math.abs(gamepad1.right_stick_y) >= RobotConstants.GAMEPAD_DEADZONE) {
+            monitor.setDriverStationExtra("Odometry reset", "Skipped: release the sticks first");
+            return;
+        }
+
+        DriveTrain.Waypoint parkCornerPose = DriveTrain.Waypoint.fromArray(
+                RobotConstants.TEAM_COLOR_BLUE
+                        ? RobotConstants.BLUE_PARK_CORNER_RESET_POSE
+                        : RobotConstants.RED_PARK_CORNER_RESET_POSE,
+                "TeleOpParkCornerPoseReset"
+        );
+        if (parkCornerPose == null) {
+            monitor.setDriverStationExtra("Odometry reset", "Unavailable: alliance park-corner pose is invalid");
+            return;
+        }
+
+        cancelLaunchSequence("Launch sequence cancelled for odometry reset");
+        cancelAutoDrive("Auto drive cancelled for odometry reset");
+        robot.driveTrain.setPositionHoldEnabled(false);
+        positionHoldActive = false;
+        headingModeActive = false;
+        robot.driveTrain.resetHeadingController();
+        if (teleopParkDeadlineActive) {
+            teleopParkDeadlineActive = false;
+            teleopParkDeadlineAttempted = true;
+        }
+        robot.driveTrain.stopImmediately();
+        boolean poseSet = robot.driveTrain.setOdometryPose(
+                parkCornerPose.x,
+                parkCornerPose.y,
+                parkCornerPose.heading
+        );
+        robot.driveTrain.setOdometryFunctionsEnabled(!odometryBypassed);
+        if (!poseSet) {
+            monitor.setDriverStationExtra("Odometry reset", "Failed: pose could not be set");
+            return;
+        }
+
+        String alliance = RobotConstants.TEAM_COLOR_BLUE ? "Blue" : "Red";
+        monitor.setDriverStationExtra(
+                "Odometry reset",
+                String.format(
+                        "%s park-corner pose set (%.1f, %.1f cm, %.0f°)%s",
+                        alliance,
+                        parkCornerPose.x,
+                        parkCornerPose.y,
+                        parkCornerPose.heading,
+                        odometryBypassed ? "; bypass still ON" : ""
+                )
+        );
+        monitor.setCurrentTask(alliance + " park-corner odometry pose reset");
+    }
+
     private List<DriveTrain.Waypoint> getAutoParkWaypoints() {
         boolean blue = RobotConstants.TEAM_COLOR_BLUE;
         DriveTrain.Waypoint parkTarget = DriveTrain.Waypoint.fromArray(
@@ -319,6 +530,18 @@ public class DriverControlled extends LinearOpMode {
                 || teleopParkDeadlineActive
                 || teleopParkDeadlineAttempted
                 || !autoDriveReady) {
+            return;
+        }
+        if (odometryBypassed || !robot.driveTrain.isOdometryReliable()) {
+            if (getRuntime() >= RobotConstants.TELEOP_PARK_DEADLINE_SECONDS) {
+                teleopParkDeadlineAttempted = true;
+                monitor.setDriverStationExtra(
+                        "Timed park ETA",
+                        odometryBypassed
+                                ? "Skipped: odometry bypass is on"
+                                : "Unavailable: odometry is unreliable"
+                );
+            }
             return;
         }
 
@@ -471,10 +694,18 @@ public class DriverControlled extends LinearOpMode {
     }
 
     private boolean requireAutoDrive() {
-        if (autoDriveReady) {
+        if (odometryBypassed) {
+            reportAutoDriveUnavailable("Automatic drive skipped: odometry bypass is on");
+            return false;
+        }
+        if (autoDriveReady && robot.driveTrain.isOdometryReliable()) {
             return true;
         }
-        reportAutoDriveUnavailable("Automatic drive unavailable: odometry/controllers not ready");
+        reportAutoDriveUnavailable(
+                autoDriveReady
+                        ? "Automatic drive unavailable: odometry is unreliable"
+                        : "Automatic drive unavailable: odometry/controllers not ready"
+        );
         return false;
     }
 
@@ -551,6 +782,7 @@ public class DriverControlled extends LinearOpMode {
         if (launchSequence.isActive()) {
             return;
         }
+        robot.driveTrain.setVirtualWallOverrideActive(false);
         if (robot.flyWheel.isEStopped()) {
             robot.flyWheel.toggle();
             monitor.setDriverStationExtra(
@@ -573,9 +805,15 @@ public class DriverControlled extends LinearOpMode {
             monitor.setDriverStationExtra("Right stick", "Turn");
         }
         positionHoldInputBlockedLastLoop = false;
-        monitor.setDriverStationExtra("Launch sequence", "Starting");
-        applyAutoDriveSpeed();
-        if (!launchSequence.start(hiveTipped, autoDriveReady)) {
+        monitor.setDriverStationExtra(
+                "Launch sequence",
+                odometryBypassed ? "Starting; automatic launch positioning skipped" : "Starting"
+        );
+        if (!odometryBypassed) {
+            applyAutoDriveSpeed();
+        }
+        if (!launchSequence.start(hiveTipped, autoDriveReady, odometryBypassed)) {
+            restoreAutoDriveSpeed();
             monitor.setDriverStationExtra("Launch sequence", launchSequence.getErrorMessage());
         }
     }

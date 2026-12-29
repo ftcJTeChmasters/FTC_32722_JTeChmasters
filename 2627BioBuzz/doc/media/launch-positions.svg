@@ -1,0 +1,172 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1130" role="img" aria-labelledby="title description">
+  <title id="title">Configured BIOBUZZ launch poses and aiming directions</title>
+  <desc id="description">Blue and Red field views show the four configured robot-center launch poses for each alliance, with chassis footprints, heading arrows, and dashed aim-direction rays extending to the field boundary.</desc>
+  <defs>
+    <marker id="blueArrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M0 0 L12 6 L0 12 Z" fill="#175b78"/>
+    </marker>
+    <marker id="redArrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M0 0 L12 6 L0 12 Z" fill="#8a3b3b"/>
+    </marker>
+    <style>
+      text { font-family: Arial, Helvetica, sans-serif; fill: #17212b; }
+      .title { font-size: 34px; font-weight: 700; }
+      .subtitle { font-size: 18px; fill: #4b5a68; }
+      .head { font-size: 24px; font-weight: 700; }
+      .label { font-size: 18px; font-weight: 700; paint-order: stroke; stroke: #fff; stroke-width: 5px; stroke-linejoin: round; }
+      .body { font-size: 17px; }
+      .small { font-size: 15px; fill: #4b5a68; }
+      .blue { fill: #175b78; }
+      .red { fill: #8a3b3b; }
+      .card { fill: #f7f9fa; stroke: #bdc8d0; stroke-width: 2; }
+      .field { fill: #fbfcfd; stroke: #354553; stroke-width: 3; }
+      .grid { stroke: #d7dfe5; stroke-width: 1.5; }
+      .axis { stroke: #71808c; stroke-width: 2; stroke-dasharray: 6 5; }
+      .blueRobot { fill: #dcecf2; fill-opacity: .62; stroke: #175b78; stroke-width: 3; }
+      .redRobot { fill: #f5dede; fill-opacity: .62; stroke: #8a3b3b; stroke-width: 3; }
+      .blueCenter { fill: #fff; stroke: #175b78; stroke-width: 4; }
+      .redCenter { fill: #fff; stroke: #8a3b3b; stroke-width: 4; }
+      .aimBlue { stroke: #175b78; stroke-width: 2.5; stroke-dasharray: 9 7; opacity: .58; }
+      .aimRed { stroke: #8a3b3b; stroke-width: 2.5; stroke-dasharray: 9 7; opacity: .58; }
+      .warn { fill: #fff3e0; stroke: #c77700; stroke-width: 2; }
+    </style>
+  </defs>
+  <rect x="1" y="1" width="1598" height="1128" rx="18" fill="#fff" stroke="#aab5bf" stroke-width="2"/>
+  <text x="800" y="47" text-anchor="middle" class="title">CONFIGURED LAUNCH POSES ON THE FIELD</text>
+  <text x="800" y="78" text-anchor="middle" class="subtitle">Dashed lines extend each configured launch heading to the field edge; they show robot direction, not ball trajectory.</text>
+
+  <text x="380" y="119" text-anchor="middle" class="head blue">BLUE ALLIANCE</text>
+  <text x="1180" y="119" text-anchor="middle" class="head red">RED ALLIANCE</text>
+
+  <g aria-label="Blue alliance field and launch poses">
+    <rect x="80" y="160" width="600" height="600" class="field"/>
+    <line x1="178" y1="160" x2="178" y2="760" class="grid"/>
+    <line x1="282" y1="160" x2="282" y2="760" class="grid"/>
+    <line x1="380" y1="160" x2="380" y2="760" class="axis"/>
+    <line x1="478" y1="160" x2="478" y2="760" class="grid"/>
+    <line x1="582" y1="160" x2="582" y2="760" class="grid"/>
+    <line x1="80" y1="258" x2="680" y2="258" class="grid"/>
+    <line x1="80" y1="362" x2="680" y2="362" class="grid"/>
+    <line x1="80" y1="460" x2="680" y2="460" class="axis"/>
+    <line x1="80" y1="558" x2="680" y2="558" class="grid"/>
+    <line x1="80" y1="662" x2="680" y2="662" class="grid"/>
+    <rect x="320" y="387" width="9" height="146" rx="4" fill="#aeb8bf" stroke="#46515a" stroke-width="2"/>
+    <rect x="431" y="387" width="9" height="146" rx="4" fill="#aeb8bf" stroke="#46515a" stroke-width="2"/>
+    <g aria-label="Configured launch heading rays">
+      <line x1="625.9" y1="232.6" x2="80" y2="654.6" class="aimBlue"/>
+      <line x1="232.5" y1="232.6" x2="680" y2="578.5" class="aimBlue"/>
+      <line x1="625.9" y1="687.4" x2="80" y2="265.4" class="aimBlue"/>
+      <line x1="232.5" y1="687.4" x2="680" y2="341.5" class="aimBlue"/>
+    </g>
+    <text x="380" y="151" text-anchor="middle" class="small">FAR WALL (+Y)</text>
+    <text x="380" y="783" text-anchor="middle" class="small">AUDIENCE WALL (-Y)</text>
+    <text x="78" y="783" text-anchor="start" class="small">RED WALL (-X)</text>
+    <text x="682" y="783" text-anchor="end" class="small">BLUE WALL (+X)</text>
+    <text x="393" y="178" class="small">+Y</text>
+    <text x="632" y="448" class="small">+X</text>
+    <text x="389" y="485" class="small">FIELD CENTER</text>
+
+    <g transform="translate(626 233) rotate(142.3)">
+      <rect x="-34.5" y="-36.1" width="68.9" height="72.2" rx="4" class="blueRobot"/>
+      <line x1="0" y1="0" x2="43" y2="0" stroke="#175b78" stroke-width="4" marker-end="url(#blueArrow)"/>
+    </g>
+    <circle cx="626" cy="233" r="7" class="blueCenter"/>
+    <text x="584" y="202" class="label blue">B0</text>
+
+    <g transform="translate(232.5 233) rotate(37.7)">
+      <rect x="-34.5" y="-36.1" width="68.9" height="72.2" rx="4" class="blueRobot"/>
+      <line x1="0" y1="0" x2="43" y2="0" stroke="#175b78" stroke-width="4" marker-end="url(#blueArrow)"/>
+    </g>
+    <circle cx="232.5" cy="233" r="7" class="blueCenter"/>
+    <text x="190" y="202" class="label blue">B1</text>
+
+    <g transform="translate(626 687) rotate(-142.3)">
+      <rect x="-34.5" y="-36.1" width="68.9" height="72.2" rx="4" class="blueRobot"/>
+      <line x1="0" y1="0" x2="43" y2="0" stroke="#175b78" stroke-width="4" marker-end="url(#blueArrow)"/>
+    </g>
+    <circle cx="626" cy="687" r="7" class="blueCenter"/>
+    <text x="584" y="735" class="label blue">B2</text>
+
+    <g transform="translate(232.5 687) rotate(-37.7)">
+      <rect x="-34.5" y="-36.1" width="68.9" height="72.2" rx="4" class="blueRobot"/>
+      <line x1="0" y1="0" x2="43" y2="0" stroke="#175b78" stroke-width="4" marker-end="url(#blueArrow)"/>
+    </g>
+    <circle cx="232.5" cy="687" r="7" class="blueCenter"/>
+    <text x="190" y="735" class="label blue">B3</text>
+  </g>
+
+  <g aria-label="Red alliance field and launch poses">
+    <rect x="880" y="160" width="600" height="600" class="field"/>
+    <line x1="978" y1="160" x2="978" y2="760" class="grid"/>
+    <line x1="1082" y1="160" x2="1082" y2="760" class="grid"/>
+    <line x1="1180" y1="160" x2="1180" y2="760" class="axis"/>
+    <line x1="1278" y1="160" x2="1278" y2="760" class="grid"/>
+    <line x1="1382" y1="160" x2="1382" y2="760" class="grid"/>
+    <line x1="880" y1="258" x2="1480" y2="258" class="grid"/>
+    <line x1="880" y1="362" x2="1480" y2="362" class="grid"/>
+    <line x1="880" y1="460" x2="1480" y2="460" class="axis"/>
+    <line x1="880" y1="558" x2="1480" y2="558" class="grid"/>
+    <line x1="880" y1="662" x2="1480" y2="662" class="grid"/>
+    <rect x="1120" y="387" width="9" height="146" rx="4" fill="#aeb8bf" stroke="#46515a" stroke-width="2"/>
+    <rect x="1231" y="387" width="9" height="146" rx="4" fill="#aeb8bf" stroke="#46515a" stroke-width="2"/>
+    <g aria-label="Configured launch heading rays">
+      <line x1="934.1" y1="687.4" x2="1480" y2="265.4" class="aimRed"/>
+      <line x1="1327.5" y1="687.4" x2="880" y2="341.5" class="aimRed"/>
+      <line x1="934.1" y1="232.6" x2="1480" y2="654.6" class="aimRed"/>
+      <line x1="1327.5" y1="232.6" x2="880" y2="578.5" class="aimRed"/>
+    </g>
+    <text x="1180" y="151" text-anchor="middle" class="small">FAR WALL (+Y)</text>
+    <text x="1180" y="783" text-anchor="middle" class="small">AUDIENCE WALL (-Y)</text>
+    <text x="878" y="783" text-anchor="start" class="small">RED WALL (-X)</text>
+    <text x="1482" y="783" text-anchor="end" class="small">BLUE WALL (+X)</text>
+    <text x="1193" y="178" class="small">+Y</text>
+    <text x="1432" y="448" class="small">+X</text>
+    <text x="1189" y="485" class="small">FIELD CENTER</text>
+
+    <g transform="translate(934 687) rotate(-37.7)">
+      <rect x="-34.5" y="-36.1" width="68.9" height="72.2" rx="4" class="redRobot"/>
+      <line x1="0" y1="0" x2="43" y2="0" stroke="#8a3b3b" stroke-width="4" marker-end="url(#redArrow)"/>
+    </g>
+    <circle cx="934" cy="687" r="7" class="redCenter"/>
+    <text x="892" y="735" class="label red">R0</text>
+
+    <g transform="translate(1327.5 687) rotate(-142.3)">
+      <rect x="-34.5" y="-36.1" width="68.9" height="72.2" rx="4" class="redRobot"/>
+      <line x1="0" y1="0" x2="43" y2="0" stroke="#8a3b3b" stroke-width="4" marker-end="url(#redArrow)"/>
+    </g>
+    <circle cx="1327.5" cy="687" r="7" class="redCenter"/>
+    <text x="1287" y="735" class="label red">R1</text>
+
+    <g transform="translate(934 233) rotate(37.7)">
+      <rect x="-34.5" y="-36.1" width="68.9" height="72.2" rx="4" class="redRobot"/>
+      <line x1="0" y1="0" x2="43" y2="0" stroke="#8a3b3b" stroke-width="4" marker-end="url(#redArrow)"/>
+    </g>
+    <circle cx="934" cy="233" r="7" class="redCenter"/>
+    <text x="892" y="202" class="label red">R2</text>
+
+    <g transform="translate(1327.5 233) rotate(142.3)">
+      <rect x="-34.5" y="-36.1" width="68.9" height="72.2" rx="4" class="redRobot"/>
+      <line x1="0" y1="0" x2="43" y2="0" stroke="#8a3b3b" stroke-width="4" marker-end="url(#redArrow)"/>
+    </g>
+    <circle cx="1327.5" cy="233" r="7" class="redCenter"/>
+    <text x="1287" y="202" class="label red">R3</text>
+  </g>
+
+  <rect x="50" y="805" width="700" height="218" rx="12" class="card"/>
+  <text x="78" y="842" class="head blue">BLUE POSES</text>
+  <text x="78" y="880" class="body">B0  Initial HIVE: (149.9, 138.6, -142.3 deg)</text>
+  <text x="78" y="918" class="body">B1  Initial HIVE: (-89.9, 138.6, -37.7 deg)</text>
+  <text x="78" y="956" class="body">B2  After one tip: (149.9, -138.6, 142.3 deg)</text>
+  <text x="78" y="994" class="body">B3  After one tip: (-89.9, -138.6, 37.7 deg)</text>
+
+  <rect x="850" y="805" width="700" height="218" rx="12" class="card"/>
+  <text x="878" y="842" class="head red">RED POSES</text>
+  <text x="878" y="880" class="body">R0  Initial HIVE: (-149.9, -138.6, 37.7 deg)</text>
+  <text x="878" y="918" class="body">R1  Initial HIVE: (89.9, -138.6, 142.3 deg)</text>
+  <text x="878" y="956" class="body">R2  After one tip: (-149.9, 138.6, -37.7 deg)</text>
+  <text x="878" y="994" class="body">R3  After one tip: (89.9, 138.6, -142.3 deg)</text>
+
+  <rect x="50" y="1040" width="1500" height="68" rx="10" class="warn"/>
+  <text x="75" y="1067" class="body" font-weight="700">CAUTION: These are current code targets. Verify pose and route clearance on the real field before using automated movement;</text>
+  <text x="75" y="1093" class="body">the drawn 42 x 44 cm chassis footprint does not include the intake, launcher, or other protruding mechanisms.</text>
+</svg>

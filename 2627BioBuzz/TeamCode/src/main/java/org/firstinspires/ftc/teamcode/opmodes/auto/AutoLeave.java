@@ -33,6 +33,7 @@ public class AutoLeave extends LinearOpMode {
         wait.start(RobotConstants.AUTO_LEAVE_WAIT_MILLISECONDS);
         while (!wait.isDone() && opModeIsActive()) {
             monitor.update();
+            idle();
         }
 
         if (opModeIsActive()) {
@@ -41,6 +42,7 @@ public class AutoLeave extends LinearOpMode {
             wait.start(RobotConstants.AUTO_LEAVE_WAIT_MILLISECONDS);
             while (!wait.isDone() && opModeIsActive()) {
                 monitor.update();
+                idle();
             }
         }
 

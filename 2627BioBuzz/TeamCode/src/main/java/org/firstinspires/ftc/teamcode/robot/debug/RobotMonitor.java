@@ -62,23 +62,35 @@ public class RobotMonitor {
                 robot.intake,
                 robot.aimer
         );
+        driverStationTelemetry.setExtra(
+                "Match service",
+                MatchPlaybackServer.getInstance().start(opMode.hardwareMap.appContext)
+        );
+        driverStationTelemetry.setExtra(
+                "Telemetry service",
+                TelemetryServer.getInstance().getServerStatus()
+        );
     }
 
     /** Marks the OpMode as started in both TelemetryServer and DriverStationTelemetry. */
     public void start() {
         TelemetryServer.getInstance().setStarted(true);
+        MatchRecorder.getInstance().start(opMode, robot);
         if (driverStationTelemetry != null) {
             driverStationTelemetry.setRobotState("RUNNING");
+            driverStationTelemetry.setExtra("Match recording", MatchRecorder.getInstance().getStatus());
         }
     }
 
     /** Marks the OpMode as stopped and renders one final Driver Station frame. */
     public void stop() {
+        MatchRecorder.getInstance().stop();
         TelemetryServer.getInstance().setStarted(false);
         TelemetryServer.getInstance().setCurrentTask("Stopped");
         if (driverStationTelemetry != null) {
             driverStationTelemetry.setRobotState("STOPPED");
             driverStationTelemetry.setCurrentTask("Stopped");
+            driverStationTelemetry.setExtra("Match recording", MatchRecorder.getInstance().getStatus());
             driverStationTelemetry.render(
                     opMode.getRuntime(),
                     lastBatteryVoltage,
@@ -156,6 +168,7 @@ public class RobotMonitor {
         if (voltageSensor != null) {
             lastBatteryVoltage = voltageSensor.getVoltage();
         }
+        MatchRecorder.getInstance().record(opMode, robot, lastBatteryVoltage);
 
         double runtime = opMode.getRuntime();
         EmergencyStop emergencyStop = EmergencyStop.getInstance();
@@ -168,6 +181,7 @@ public class RobotMonitor {
         );
 
         if (driverStationTelemetry != null) {
+            driverStationTelemetry.setExtra("Match recording", MatchRecorder.getInstance().getStatus());
             driverStationTelemetry.render(
                     runtime,
                     lastBatteryVoltage,

@@ -17,7 +17,7 @@ pre { background:#f2f6f8; border:1px solid #d5dfe5; padding:10px; white-space:pr
 code { font-family:Consolas,monospace; }
 figure.diagram { margin:8px 0 14px; text-align:center; page-break-inside:avoid; break-inside:avoid; }
 figure.diagram img { display:block; width:100%; max-height:172mm; object-fit:contain; margin:0 auto; }
-.cover { height:267mm; position:relative; page-break-after:always; break-after:page; padding:6mm 4mm; color:#173d59; }
+.cover { height:264mm; position:relative; page-break-after:always; break-after:page; padding:6mm 4mm; color:#173d59; }
 .cover-brand { font-size:12pt; font-weight:bold; letter-spacing:1px; border-bottom:2px solid #24b8aa; padding-bottom:8px; }
 .cover-brand span { float:right; color:#526575; font-size:9pt; }
 .logo { display:block; width:33mm; height:33mm; object-fit:contain; margin:27mm auto 12mm; }
@@ -37,18 +37,42 @@ p > img { display:block; margin:0 auto; }
   <p class="subtitle">Competition operation, controls, automation and safety</p>
   <div class="warning"><strong>SAFETY NOTICE</strong><br>
     Stay ready to stop the robot. Automated driving and position hold require supervision and do not replace the emergency stop.<br><br>
-    Before scoring with Cross/A: configure measured launch poses. Test the low-speed opponent-ball ejection on the secured robot before match use.
+    Verify launch poses and route clearance on the actual field before using automated movement. Test opponent-ball ejection at low speed on the secured robot before match use.
   </div>
   <p class="cover-footer">JTECHMASTERS BIOBUZZ &nbsp;|&nbsp; 2026 / 2027</p>
-</section><h2>Contents</h2>
+</section><h1 id="biobuzz-driver-and-robot-operator-guide">BIOBUZZ Driver and Robot Operator Guide</h1>
+<p>This is the operating guide for the team's current FTC BIOBUZZ TeleOp code. It
+covers the driver controls, operator-visible automation, safety behavior,
+field-coordinate assumptions, and the places that must be configured before
+using the robot on a competition field.</p>
+<p><strong>Printable edition:</strong> <a href="driverinfo.pdf">Download the A4 PDF</a>. The five figures
+in this guide are newly redrawn vector diagrams; they are also included in the
+PDF for printing.</p>
+<blockquote>
+<p><strong>Before driving:</strong> verify launch-pose coordinates and headings against the
+actual robot and field. Auto-launch and D-pad Up can drive to these targets;
+check route clearance and odometry before using them.
+A recognized opponent ball can be rejected without a launch pose. Its low
+eject speed is an initial estimate and must be tuned on the secured robot.
+Scoring launches normally use odometry for automatic launch-pose correction.
+With the odometry bypass on, a launch still runs but skips that movement;
+drivers must position and aim manually. Auto-drive, field-relative/heading
+assists, position hold, virtual walls, and traction control need reliable
+odometry and are unavailable while bypassed.</p>
+</blockquote>
+<h2 id="contents">Contents</h2>
 <ul>
 <li><a href="#quick-start">Quick start</a></li>
 <li><a href="#controller-diagrams">Controller diagrams</a></li>
 <li><a href="#controller-mapping">Controller mapping</a></li>
 <li><a href="#driving-modes">Driving modes</a></li>
+<li><a href="#virtual-walls-and-traction-control">Virtual walls and traction control</a></li>
+<li><a href="#odometry-bypass-and-reset">Odometry bypass and reset</a></li>
 <li><a href="#d-pad-automation">D-pad automation</a></li>
 <li><a href="#intake-aimer-and-launch-sequence">Intake, aimer, and launch sequence</a></li>
 <li><a href="#emergency-stop-and-fault-recovery">Emergency stop and fault recovery</a></li>
+<li><a href="#match-playback-viewer">Match playback viewer</a></li>
+<li><a href="#competition-wireless-and-network-guidance">Competition wireless and network guidance</a></li>
 <li><a href="#odometry-alliance-and-starting-position">Odometry, alliance, and starting position</a></li>
 <li><a href="#biobuzz-field-reference">BIOBUZZ field reference</a></li>
 <li><a href="#configuration-eight-launch-poses">Configuration: eight launch poses</a></li>
@@ -88,6 +112,25 @@ three drive behaviors differ.</p>
 <p>The field image is a visual reference, not a sensor map or a guarantee that an
 automated route is clear. Actual field setup, tape, robots, and game elements
 must be checked by the drive team.</p>
+<h3 id="launch-position-field-view">Launch-position field view</h3>
+<p><img alt="Configured Blue and Red launch poses, heading rays, and chassis footprints" src="doc/media/launch-positions.svg" /></p>
+<p>This view plots the current <code>BLUE_LAUNCH_POSITIONS</code> and
+<code>RED_LAUNCH_POSITIONS</code> values from <code>RobotConstants.java</code>. The coordinates are
+robot-center poses in centimeters; heading is counter-clockwise from +X. The
+footprints use the configured 42 x 44 cm chassis dimensions. These are code
+targets; the diagram does not confirm actual field placement or clearance.</p>
+<p>Red poses are reflected over the field Y-axis: X changes sign, Y stays the
+same, and heading becomes <code>180 degrees - Blue heading</code> (normalized to the
+heading range). Red's HIVE-state ordering maps R0/R1 to Blue B2/B3 and R2/R3
+to Blue B0/B1. Thus R1 and R3 use <code>X = +89.9 cm</code>, mirroring Blue's
+<code>X = -89.9 cm</code>.</p>
+<p>The dashed aim lines extend each configured robot heading from the chassis
+center to the field edge. They show facing direction only; the code does not
+calculate a ball trajectory or impact point.</p>
+<p>Check the drawn poses against the robot's actual starting locations and
+mechanism clearance before relying on auto-launch or D-pad Up pre-positioning.
+The rectangular footprint does not include the intake, launcher, or other
+protruding mechanisms.</p>
 <h2 id="controller-mapping">Controller mapping</h2>
 <p>Unless stated otherwise, driving and mechanism controls use <strong>Gamepad 1</strong>.
 The global emergency-stop and reset gestures work on either gamepad. There is
@@ -163,6 +206,24 @@ no separate Gamepad 2 mechanism-control layout in this OpMode.</p>
 <td>Run a short intake-reverse pulse.</td>
 </tr>
 <tr>
+<td>Tap L2/LT + Square/X</td>
+<td>L2 + Square</td>
+<td>LT + X</td>
+<td>Toggle the odometry-functions bypass; see <a href="#odometry-bypass-and-reset">Odometry bypass</a>.</td>
+</tr>
+<tr>
+<td>Tap L2/LT + Cross/A</td>
+<td>L2 + Cross</td>
+<td>LT + A</td>
+<td>Reset the pose estimate to the alliance park-corner pose; see <a href="#odometry-bypass-and-reset">Odometry bypass</a>.</td>
+</tr>
+<tr>
+<td>Tap L2/LT + Triangle/Y</td>
+<td>L2 + Triangle</td>
+<td>LT + Y</td>
+<td>Toggle traction control on/off.</td>
+</tr>
+<tr>
 <td>Circle</td>
 <td>Circle</td>
 <td>B</td>
@@ -227,7 +288,8 @@ no separate Gamepad 2 mechanism-control layout in this OpMode.</p>
 <li><strong>Cross / A runs the launch sequence.</strong> The robot selects the nearest
   configured launch pose for the current HIVE orientation, aims, spins up,
   and feeds up to four balls. Circle / B, manual stick movement, a D-pad
-  action, R3/L3 mode changes, or an emergency stop cancels the sequence.</li>
+  action, R3/L3 mode changes, or an emergency stop cancels the sequence. With
+  the L2/LT modifier, Cross/A resets the odometry pose instead.</li>
 <li><strong>D-pad Up is only a positioning action.</strong> It drives to a launch pose but
   does not aim, feed, or fire.</li>
 <li><strong>D-pad controls are actions, not team or position selectors.</strong> Alliance
@@ -236,6 +298,9 @@ no separate Gamepad 2 mechanism-control layout in this OpMode.</p>
 <li>Button actions are edge-triggered: pressing and releasing is one action;
   holding a button generally does not repeat it. For D-pad Down, press once
   for each real, driver-coach-confirmed HIVE tip.</li>
+<li>The L2/LT modifier changes the action for Square/X, Cross/A, and
+  Triangle/Y. Without the modifier, Square/X toggles the intake, Cross/A
+  starts the launch sequence, and Triangle/Y runs the short reverse pulse.</li>
 </ul>
 <h2 id="driving-modes">Driving modes</h2>
 <h3 id="translation-frame-absolute-or-relative">Translation frame: absolute or relative</h3>
@@ -291,6 +356,64 @@ pose.</p>
 <li>Test it on a clear field at low speed. Disable it immediately if the robot
   moves unexpectedly or the odometry estimate is unreliable.</li>
 </ul>
+<h2 id="virtual-walls-and-traction-control">Virtual walls and traction control</h2>
+<h3 id="virtual-walls">Virtual walls</h3>
+<p>Virtual walls use the field-coordinate zones in
+<a href="TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/VirtualWallConfig.java"><code>VirtualWallConfig.java</code></a>:
+the field perimeter, the two modeled HIVE support bases, and the four
+configured FLOWER obstacles. They are enabled by default and can be disabled
+with <code>VIRTUAL_WALLS_ENABLED</code> in <code>RobotConstants.java</code>. The chassis footprint is
+treated as an oriented 42 by 44 cm rectangle, so its clearance changes with
+robot heading. The code
+slows the requested motion smoothly using estimated stopping distance and
+speed, and removes only the part of translation aimed into a zone. Rotation
+that would swing the chassis into a boundary is also limited. Sliding along a
+zone and driving away remain available. This is software protection, not a
+contact sensor or a guarantee against collision.</p>
+<p>The feature operates only while odometry is reporting valid, recent samples.
+An implausible sample latches an odometry warning for the OpMode; virtual walls
+and traction calculations become inactive and the Driver Station reports why.
+The pose can still drift from a wrong starting placement, wheel slip, or
+calibration error without triggering a numeric reliability warning.</p>
+<h3 id="odometry-bypass-and-reset">Odometry bypass and reset</h3>
+<p>Tap <strong>L2 + Square</strong> (PlayStation) or <strong>LT + X</strong> (Xbox) to toggle the global
+odometry-functions bypass. The Driver Station's <strong>Odometry</strong> status shows
+when it is active. This disables field-relative drive, heading mode, position
+hold, virtual walls, traction control, auto-drive routes, and timed parking.
+Robot-relative manual driving and the intake/flywheel/mechanisms remain
+available. A launch sequence can still run, but it skips automatic movement
+to a launch pose; drivers must position and aim the robot themselves. The
+bypass disables odometry-based control use, not sensor sampling for health
+status and pose reset; it does not repair odometry. Tap the same combination
+again to make the assists available once odometry reports reliable samples.
+Field-relative drive, heading mode, and position hold remain deselected and
+must be intentionally selected again with Options/Menu, R3, and L3.
+Traction control stays off and must be explicitly re-enabled.</p>
+<p>Tap <strong>L2 + Cross</strong> (PlayStation) or <strong>LT + A</strong> (Xbox) to set the pose estimate
+to the configured alliance park-corner reset pose (tucked into the corner next
+to the LOADING ZONE, facing the opponent's side). The current values are Blue
+<code>(161.88, -160.88, 180°)</code> (Blue/audience corner) and Red
+<code>(-161.88, 160.88, 0°)</code> (Red/far corner), distinct from the auto-park target.
+This changes only the estimate; it does not move the robot or determine its
+physical position. Use it only with the robot stopped, sticks released, and
+chassis center physically at that exact park-corner location and heading. The
+action cancels active assisted driving and any launch sequence. If odometry
+hardware is unavailable, the reset is rejected and manual robot-relative
+driving remains available.</p>
+<h3 id="traction-control">Traction control</h3>
+<p>Traction control starts <strong>off</strong>. Tap <strong>L2 + Triangle</strong> (PlayStation) or
+<strong>LT + Y</strong> (Xbox) to toggle it. It
+compares the four drive encoder speeds with translation from the odometry pods
+and rotation from the IMU. When sustained slip is detected, it smoothly scales
+all four wheel powers together, preserving the mecanum strafe and turn ratios.
+It becomes inactive if odometry or encoder data is invalid.</p>
+<p>The starting calibration is 529.2 encoder ticks per driven-wheel revolution,
+wheel-center spacing 288 mm front-to-rear and 346.99097 mm left-to-right, and
+a <strong>nominal 76.5 mm effective wheel diameter</strong>. Mecanum roller motion changes
+effective diameter; this starting value and the thresholds in
+<code>RobotConstants.java</code> need verification on the assembled robot. Keep traction
+control off until the encoder direction and slip response have been tested
+safely with the robot lifted.</p>
 <h2 id="d-pad-automation">D-pad automation</h2>
 <p>These are preconfigured drive tasks. They require a valid alliance,
 the expected odometry hardware, a useful pose estimate, and a field path that
@@ -540,6 +663,44 @@ problems, not to repair broken hardware.</p>
 <li>Clear a latch only after the cause has been addressed. If it returns, stop
    testing and have a team member inspect the hardware/code.</li>
 </ol>
+<h2 id="match-playback-viewer">Match playback viewer</h2>
+<p>Each active OpMode run creates a separate match-recording file in private
+Control Hub app storage. The background writer records time, pose and velocity,
+both gamepads, motor powers and supported motor currents, battery voltage,
+traction state, wall state, and slip/wall event transitions. The Driver
+Station's <strong>Match recording</strong> status reports save errors or dropped records.
+Autonomous and TeleOp OpModes are recorded as separate runs rather than merged.
+A normal early OpMode stop still asks the writer to drain and finalize its
+queue. A Control Hub power loss or Robot Controller process crash can interrupt
+the file and is not guaranteed to produce a usable recording.</p>
+<p>The read-only HTTP service runs on port <code>8001</code> for practice playback. To view
+matches:</p>
+<ol>
+<li>Copy <a href="match-viewer.html"><code>match-viewer.html</code></a> to a laptop; it is a single
+   offline-capable file and needs no install.</li>
+<li>During practice, connect the laptop to the robot network only when local
+   rules permit. Open the HTML file in a modern browser.</li>
+<li>Keep the default robot address <code>192.168.43.1</code>, press <strong>Connect</strong>, choose a
+   saved match, and press <strong>Load</strong>.</li>
+<li>Use <strong>Play/Pause</strong>, the timeline, and speed selector. Event markers and the
+   live values/graphs follow the selected time.</li>
+<li><strong>Download</strong> saves the selected match as a <code>.jsonl</code> file. <strong>Open file</strong> can
+   load that file later without the robot or network.</li>
+</ol>
+<p>The viewer reports connection, address, service, and file-format errors. A
+failed network connection does not affect robot control or local recording.
+The service sends CORS headers for the local HTML viewer and supports only
+listing and downloading completed files.</p>
+<h2 id="competition-wireless-and-network-guidance">Competition wireless and network guidance</h2>
+<p>The current <a href="https://ftc-resources.firstinspires.org/ftc/game">BIOBUZZ Competition Manual</a>
+(TU15, updated December 24, 2026), rule E301, prohibits teams from setting up
+their own 2.4/5 GHz wireless communications at event venues. The manual does
+not publish a TCP-port allowlist, so do not assume ports <code>8000</code> or <code>8001</code> are
+approved. Unless the event/FTA explicitly authorizes otherwise, before
+competition set <code>DISABLE_TELEMETRY = true</code> and
+<code>DISABLE_MATCH_PLAYBACK_SERVER = true</code>, deploy that configuration, and do not
+connect a laptop to the robot network. Internal match recording can remain
+enabled because it writes to local app storage without a wireless transfer.</p>
 <h2 id="odometry-alliance-and-starting-position">Odometry, alliance, and starting position</h2>
 <h3 id="alliance-and-start-opmodes">Alliance and start OpModes</h3>
 <p>Choose the competition launcher that matches both alliance and physical start
@@ -609,9 +770,9 @@ placed. Verify the starting position and heading yourself.</p>
 Odometry tracks movement from sensors; it is not field vision and does not
 automatically correct an incorrect starting placement. Wheel slip, collisions,
 encoder faults, or incorrect calibration can make the estimate drift.</p>
-<p>Circle / B is no longer an odometry reset. No pose-reset control is exposed in
-normal TeleOp, to prevent accidental loss of localization. Use a deliberate
-team-approved localization procedure if the pose estimate must be corrected.</p>
+<p>Circle / B remains the cancel control. The deliberate reset is L2 + Cross
+(PlayStation) or LT + A (Xbox); see <a href="#odometry-bypass-and-reset">Odometry bypass and reset</a>
+for the required physical location and stationary-robot warning.</p>
 <h3 id="configured-start-poses">Configured start poses</h3>
 <p>The manual does not define three numbered robot start spots: G304 requires
 the ROBOT to be fully on its own ALLIANCE side, touching a FIELD perimeter
@@ -707,11 +868,11 @@ are approximate feature centers, not robot driving targets.</p>
 </tr>
 <tr>
 <td>Blue side-wall FLOWER</td>
-<td><code>(182.88, -58.93)</code> cm</td>
+<td><code>(182.88, 58.93)</code> cm</td>
 </tr>
 <tr>
 <td>Red side-wall FLOWER</td>
-<td><code>(-182.88, 58.93)</code> cm</td>
+<td><code>(-182.88, -58.93)</code> cm</td>
 </tr>
 <tr>
 <td>Audience-wall FLOWER</td>
@@ -744,9 +905,12 @@ clearance on the actual field before using auto-drive.</p>
 approximations, see <a href="doc/field-reference.md"><code>field-reference.md</code></a>.</p>
 <h2 id="configuration-eight-launch-poses">Configuration: eight launch poses</h2>
 <p>There are <strong>eight robot launch poses total</strong>: four for Blue and four for Red.
-Enter measured values in
+The current targets are stored in
 <a href="TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/RobotConstants.java"><code>RobotConstants.java</code></a>,
-in the <code>BLUE_LAUNCH_POSITIONS</code> and <code>RED_LAUNCH_POSITIONS</code> arrays.</p>
+in the <code>BLUE_LAUNCH_POSITIONS</code> and <code>RED_LAUNCH_POSITIONS</code> arrays.
+See the <a href="#launch-position-field-view">launch-position field view</a>. Measure the
+robot's chassis center and heading at each desired launch spot, and update
+these values if the robot setup or field placement changes.</p>
 <p>Each entry is:</p>
 <pre><code class="language-java">{ xCm, yCm, headingDegrees }
 </code></pre>
@@ -761,11 +925,11 @@ Index 1: initial HIVE orientation, launch option 2
 Index 2: after one confirmed HIVE tip, launch option 1
 Index 3: after one confirmed HIVE tip, launch option 2
 </code></pre>
-<p>Blue and Red require separately measured alliance poses. Until all desired
-entries are valid finite coordinates, the corresponding D-pad Up selection
-may be unavailable. Invalid/unconfigured entries are skipped; if neither pose
-for the current HIVE state is usable, the robot reports the issue instead of
-starting the drive.</p>
+<p>Blue and Red require separately measured alliance poses. All eight current
+entries are finite, so the code treats them as usable targets even though they
+have not been field-verified. A <code>NaN</code> entry is treated as unconfigured and is
+skipped; if neither pose for the current HIVE state is usable, the robot
+reports the issue instead of starting the drive.</p>
 <p>When D-pad Up is pressed, the code chooses the nearer configured pose in the
 active pair based on estimated position. Invalid entries are skipped; if only
 one pose in the pair is configured, that one is used. Heading is not used to
@@ -795,6 +959,44 @@ field setup changes.</p>
   D-pad Up. Stop if motion and telemetry disagree; do not retry an unexplained
   blocked or failed path.</li>
 </ul>
+<h3 id="virtual-wall-and-traction-checks">Virtual-wall and traction checks</h3>
+<ol>
+<li>Put the robot securely on blocks, keep hands and loose items clear, and
+   leave traction control <strong>off</strong>. Verify each drive motor's direction and
+   encoder speed at very low power. Confirm the Driver Station odometry status
+   is reliable and matches the robot's actual starting pose before testing
+   virtual walls.</li>
+<li>With the robot still on blocks and a spotter at the Driver Station, use
+   brief low-power commands toward a modeled field edge. Confirm the wall
+   status reports slowing/intervention and that commands tangent to the edge
+   or away from it remain available. Tap L2 + Square / LT + X and confirm the
+   Driver Station reports bypass, field-relative and assisted controls are
+   unavailable, and robot-relative manual control still works. Tap again to
+   restore; do not rely on this check to prove field calibration or collision
+   protection.</li>
+<li>Do not test the park-corner pose reset on blocks or at an arbitrary location.
+   At a practice field, place the stationary robot at the exact configured
+   alliance park-corner reset pose and heading, release all sticks, then tap
+   L2 + Cross / LT + A. Verify the reported pose before trying any
+   field-relative assist.</li>
+<li>Keep traction control off while the robot is lifted; free-spinning wheels
+   without matching pod motion resemble slip. Lower the robot onto a clear,
+   level practice area. At reduced speed, test straight driving, strafing, and
+   turning with traction control off, then toggle it on with L2 + Triangle /
+   LT + Y.
+   Confirm it does not cut power during normal motion and that any reduction
+   recovers smoothly. Do not deliberately induce wheel slip.</li>
+<li>If odometry warnings appear, wheel directions are wrong, walls intervene
+   in an unexpected direction, or traction cuts power during ordinary driving,
+   stop, switch traction off, and inspect calibration before trying again.
+   Keep an operator ready to stop the OpMode and use the physical power
+   disconnect if needed.</li>
+<li>In a rules-permitted practice network, stop the OpMode and confirm its
+   recording reports <strong>Saved</strong>. Open the downloaded <code>.jsonl</code> with the viewer's
+   <strong>Open file</strong> control while offline, then separately test <strong>Connect</strong> and
+   download on the robot network. Do not enable either HTTP service at an
+   event unless the event/FTA explicitly permits it.</li>
+</ol>
 <h2 id="further-reading">Further reading</h2>
 <ul>
 <li><a href="doc/field-reference.md"><code>field-reference.md</code></a> records field coordinates

@@ -93,6 +93,7 @@ then Start. Always verify that the displayed OpMode is the intended one.
 │       ├── config/        Hardware names and tunable robot constants
 │       ├── opmodes/       Registered TeleOp and Autonomous entry points
 │       ├── robot/         Hardware aggregate, subsystems, odometry, debug UI
+│       │   └── control/   Stateless drivetrain safety helpers
 │       └── util/          Shared safety, timing, PID, motor, button helpers
 ├── doc/                   Team documentation and media
 ├── gradle/                Gradle wrapper files
@@ -104,7 +105,8 @@ then Start. Always verify that the displayed OpMode is the intended one.
 | Area | Responsibility |
 | --- | --- |
 | [`HardwareNames.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/HardwareNames.java) | Exact Robot Configuration device names and device roles. |
-| [`RobotConstants.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/RobotConstants.java) | Drive and odometry tuning, robot dimensions, field poses, fault thresholds, color thresholds, and E-stop options. |
+| [`RobotConstants.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/RobotConstants.java) | Drive and odometry tuning, traction calibration, feature flags, robot dimensions, field poses, fault thresholds, and E-stop options. |
+| [`VirtualWallConfig.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/VirtualWallConfig.java) | Field-coordinate lines and polygons used by virtual walls and playback. |
 | [`RobotHardware.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/RobotHardware.java) | Creates subsystems and calls each subsystem's update once per cycle. |
 | [`DriveTrain.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/subsystems/DriveTrain.java) | Mecanum motor control, ramping, fault reporting, and waypoint drive logic. |
 | [`Intake.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/subsystems/Intake.java) | Intake state machine, jam recovery, and fault reporting. |
@@ -114,6 +116,9 @@ then Start. Always verify that the displayed OpMode is the intended one.
 | [`TwoWheelOdometry.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/odometry/TwoWheelOdometry.java) | Pose estimate from two encoder pods and the Control Hub IMU. |
 | [`RobotMonitor.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/debug/RobotMonitor.java) | Shared OpMode initialization, E-stop polling, and Driver Station telemetry. |
 | [`TelemetryServer.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/debug/TelemetryServer.java) | Optional live JSON telemetry server used by development tools. |
+| [`MatchRecorder.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/debug/MatchRecorder.java) | Bounded, asynchronous per-OpMode JSONL match recording. |
+| [`MatchPlaybackServer.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/robot/debug/MatchPlaybackServer.java) | Read-only CORS-enabled listing and download service for completed recordings. |
+| [`match-viewer.html`](../match-viewer.html) | Standalone offline-capable match viewer. |
 
 ## 4. Hardware configuration
 
@@ -155,9 +160,9 @@ configured and physically checked. Mecanum is the only supported drivetrain.
 
 The mecanum motor direction booleans and IMU mounting orientation are also in
 `RobotConstants`. Direction flags must be verified on the assembled robot.
-When motor encoders are not wired, keep
-`MECANUM_MOTORS_HAVE_ENCODERS` false; odometry still uses the two separate
-tracking pods.
+`MECANUM_MOTORS_HAVE_ENCODERS` is true because the four drive encoders are
+connected; verify all four on blocks before enabling traction control. The two
+tracking pods remain separate from the drive-motor encoders.
 
 Use [`HardwareNames.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/HardwareNames.java)
 and [`RobotConstants.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/RobotConstants.java)
@@ -173,9 +178,12 @@ Configuration.
 3. Set and test the servo endpoints without binding the mechanism.
 4. Compare color sensor readings under actual lighting; tune hue,
    saturation, and value thresholds if needed.
-5. For odometry, set wheel diameter, ticks per revolution, direction signs,
+5. For odometry, set pod wheel diameter, ticks per revolution, direction signs,
    pod offsets, and IMU orientation from measured hardware.
-6. Enable odometry only after its hardware and direction/scale are validated.
+6. Calibrate the effective mecanum wheel diameter, drive ticks per output
+   revolution, and wheel-center spacing before relying on traction-control
+   thresholds. The current 7.65 cm diameter is a nominal starting value.
+7. Enable odometry only after its hardware and direction/scale are validated.
 
 ## 5. Runtime architecture
 
@@ -214,6 +222,7 @@ DriverControlled loop
        │    ├─ FlyWheel.update()
        │    └─ Intake.update()
        ├─ publish motor errors and E-stop state
+       ├─ enqueue one match sample without disk I/O on the OpMode thread
        └─ render Driver Station telemetry
 ```
 
@@ -223,9 +232,12 @@ Use the existing non-blocking wait helper for timed autonomous intervals.
 
 ### Subsystem responsibilities
 
-- **DriveTrain:** receives target motor powers; applies speed scaling,
-  acceleration/deceleration ramping, braking, and fault detection. In mecanum
-  mode it also updates odometry and can execute waypoint commands.
+- **DriveTrain:** receives target motor powers; applies the field-coordinate
+  virtual-wall limiter, speed scaling, acceleration/deceleration ramping,
+  traction scaling, braking, and fault detection. The wall limiter preserves
+  tangent/away translation; traction control uniformly scales all wheel
+  powers. In mecanum mode it also updates odometry and can execute waypoint
+  commands.
 - **Intake:** transitions among `STOPPED`, `IDLE`, `NORMAL`, `SUPER`, and
   `REVERSE`. It detects stalls/jams, tries automatic recovery, and may latch
   an E-stop if recovery or motor checks fail.
@@ -284,29 +296,30 @@ class rather than copying the complete control loop.
   the shared driver logic.
 - **Testing:** a separate test OpMode; read it before enabling or using it.
 
-Standard TeleOp always uses the four-wheel mecanum drive. Circle resets the
-odometry estimate when odometry is installed.
+Standard TeleOp always uses the four-wheel mecanum drive. Circle/B cancels the
+active launch sequence or drive assist; it does not reset odometry. There is
+no normal TeleOp pose-reset control.
 
 ### Autonomous modes
 
 - **Auto - Blue/Red Start Pos 1/2/3/Unk:** launchers extending
-  `AutoLauncher`. The base routine sets the configured robot-center pose and
-  follows the safe alliance-side staging route.
+  `AutoLauncher`. The base routine sets the configured robot-center pose,
+  attempts the launch sequence, then drives to the alliance park target. It
+  does not visit the hive and flower staging poses.
 - **Auto Leave:** a simple timed routine that drives forward at configured
   low power, waits, then reverses for the same duration. It does not use
   odometry to stop at a field coordinate.
 - **Vision Op Mode:** initializes an AprilTag processor and reports the
   detection count; it is a vision demonstration, not a field-driving routine.
 
-**Readiness note:** the `AutoLauncher` staging route requires
-`ODOMETRY_INSTALLED = true` with valid two-wheel odometry and IMU calibration.
-It moves inward from the selected starting wall, then visits safe hive and
-flower staging poses. It reports and stops at the first failed move.
-`Auto Leave` uses timed mecanum commands and does not use odometry.
-
-The sample route only navigates to staging poses; it does not perform scoring.
-Waypoint coordinates, obstacle estimates, and PID values still require
-validation on the actual field.
+**Readiness note:** `AutoLauncher` requires
+`ODOMETRY_INSTALLED = true`, valid two-wheel odometry/IMU calibration, and a
+safe route to the configured alliance park target. It attempts the nonblocking
+launch sequence first and continues to park after a launch-sequence failure;
+the launch positions themselves must be configured before scoring can occur.
+`Auto Leave` uses timed mecanum commands and does not use odometry. Targets,
+obstacle estimates, and PID values still require validation on the actual
+field.
 
 ## 7. Drive, odometry, and field coordinates
 
@@ -328,6 +341,72 @@ yaw. It converts encoder deltas to centimeters, compensates for configured pod
 mount offsets during turns, and integrates displacement into the field pose.
 `resetPose()` resets the estimate to `(0, 0, 0°)`; it does not physically move
 the robot or establish its field starting location.
+
+`TwoWheelOdometry` exposes field velocity and latches its reliability warning
+after a non-finite or implausible sample. Virtual walls and traction
+calculations are inactive while odometry is unreliable; the Driver Station
+shows the status. This sample check cannot detect a consistently wrong start
+pose or slow calibration drift.
+
+### Virtual walls and traction control
+
+`VirtualWallConfig` is the single source for the field perimeter lines, HIVE
+support rectangles, and polygonal FLOWER approximations. The wall limiter
+accounts for the oriented 42 by 44 cm chassis footprint and configured
+clearance. Its braking envelope uses speed, reaction time, turn-rate, and
+deceleration constants in `RobotConstants`. Keep-out checks constrain only
+motion toward a zone; tangential motion and motion away remain available.
+
+In shared TeleOp, tap L2 + Square (PlayStation) or LT + X (Xbox) to toggle the
+global odometry-functions bypass. It disables field-relative drive, heading
+mode, position hold, virtual walls, traction control, auto-drive, and timed
+parking while leaving robot-relative manual driving and the mechanisms
+available. Launch sequences remain usable but skip automatic launch-position
+correction. Tap again to restore the assists after odometry is reliable.
+Bypass suppresses odometry-based control use, not sensor sampling for health
+status and pose reset. Field-relative drive, heading mode, and position hold
+remain deselected until intentionally reselected. Traction control remains off
+and must be explicitly re-enabled with L2 + Triangle / LT + Y. Its four-wheel
+encoder comparison uses pod/IMU movement,
+the 529.2 ticks/revolution starting calibration, 28.8 cm wheelbase,
+34.699097 cm track width, and nominal 7.65 cm effective wheel diameter.
+Thresholds and ramp rates are configurable in `RobotConstants`; test it on
+blocks first.
+
+Tap L2 + Cross (PlayStation) or LT + A (Xbox) to set the pose estimate to the
+selected alliance's configured park-corner reset pose
+(`BLUE_PARK_CORNER_RESET_POSE`: `(161.88, -160.88, 180°)` /
+`RED_PARK_CORNER_RESET_POSE`: `(-161.88, 160.88, 0°)`), tucked into the corner
+next to the LOADING ZONE facing the opponent's side. This does not move or
+localize the robot. Only use it when the chassis is stationary and physically at
+that exact location and heading; it cancels assisted driving and an active
+launch sequence.
+
+### Match recording and playback
+
+`RobotMonitor` starts one recorder for each active OpMode run. The OpMode
+thread captures a compact immutable snapshot and offers it to a bounded queue;
+a daemon writer serializes JSON and writes to the app-private
+`match-recordings` directory. When an OpMode stops normally, the writer drains
+the queue and finalizes a `.jsonl` file. If the queue fills, dropped-record
+counts are included in the file and reported to Driver Station. The current
+implementation does not merge autonomous and TeleOp runs into one combined
+match file. A Robot Controller crash or Control Hub power loss can interrupt
+the writer and leave an incomplete temporary file.
+
+`MatchPlaybackServer` is a separate read-only HTTP service on port 8001 with
+CORS enabled for the local viewer. It lists and sends completed files only;
+the existing `TelemetryServer` on port 8000 also has writable diagnostic
+endpoints and is not the read-only playback service. Use
+[`match-viewer.html`](../match-viewer.html) to connect, load, play, graph,
+download, or open a local recording.
+
+For competition, the official BIOBUZZ manual rule E301 restricts team-set-up
+2.4/5 GHz wireless communications. It does not publish an allowed TCP-port
+list. Unless the event/FTA authorizes use, set
+`DISABLE_TELEMETRY = true` and `DISABLE_MATCH_PLAYBACK_SERVER = true` and
+do not connect a laptop to the robot network. See the [driver guide](../driverinfo.md)
+for the manual reference and viewer instructions.
 
 Field convention used by `RobotConstants`:
 
@@ -497,10 +576,12 @@ physical correctness or autonomous readiness.
 | Error during OpMode initialization | Match each required `HardwareNames` string and expected device type to the active Robot Configuration. Check the mode-specific hardware list. |
 | Robot moves backward or turns unexpectedly | Lift the robot, verify motor directions, gamepad axis signs, and `MECANUM_REVERSE_*` flags. |
 | Mecanum TeleOp or waypoint auto cannot initialize/run | Confirm the four drive motor names; waypoint auto also requires both pod names, IMU orientation, encoder directions, and `ODOMETRY_INSTALLED = true`. |
+| Odometry warning disables virtual walls/traction | Read the Driver Station warning; inspect pod/IMU samples and start-pose assumptions. A numeric sample failure stays latched for the OpMode. |
 | Odometry drifts or moves on the wrong axis | Verify pod mounting/alignment, wheel diameter, ticks/revolution, sign constants, pod offsets, IMU mounting direction, and pose reset/start assumptions. |
 | Mechanism stays off after an error | Read Driver Station fault/E-stop telemetry. Hold SHARE/BACK to reset all latches, then use the mechanism toggle as described in [`driverinfo.md`](../driverinfo.md). |
 | PID target is not reached | Check encoder readings, motor direction, power limits, target units (ticks/second for flywheel), PID gains, and battery voltage. Test safely before tuning. |
 | Development dashboard unavailable | Confirm Control Hub network connectivity, port 8000, `DISABLE_TELEMETRY`, and whether another service occupies the port. Robot control should still be tested independently. |
+| Match viewer cannot connect | Confirm the practice network, `DISABLE_MATCH_PLAYBACK_SERVER`, port 8001, and that the server reports ready; use **Open file** for offline recordings. |
 | AprilTag OpMode has no detections | Check camera availability/configuration, visibility, lighting, and the Driver Station telemetry count. This OpMode reports detections but does not navigate. |
 
 ## 11. Reference links

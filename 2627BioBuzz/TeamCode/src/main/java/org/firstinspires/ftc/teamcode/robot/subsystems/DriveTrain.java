@@ -9,6 +9,8 @@ import org.firstinspires.ftc.teamcode.config.HardwareNames;
 import org.firstinspires.ftc.teamcode.config.RobotConstants;
 import org.firstinspires.ftc.teamcode.robot.debug.TelemetryServer;
 import org.firstinspires.ftc.teamcode.robot.odometry.TwoWheelOdometry;
+import org.firstinspires.ftc.teamcode.robot.control.TractionControl;
+import org.firstinspires.ftc.teamcode.robot.control.VirtualWallController;
 import org.firstinspires.ftc.teamcode.util.EmergencyStop;
 import org.firstinspires.ftc.teamcode.util.MotorErrorTracker;
 import org.firstinspires.ftc.teamcode.util.MotorFaultDetector;
@@ -45,6 +47,7 @@ public class DriveTrain {
     private final MotorFaultDetector backLeftFaultDetector;
     private final MotorFaultDetector backRightFaultDetector;
     private final TwoWheelOdometry odometry;
+    private final TractionControl tractionControl = new TractionControl();
 
     /** Scale factor for precision driving (0.0 to 1.0). */
     public double speedMultiplier = 1.0;
@@ -60,6 +63,15 @@ public class DriveTrain {
     private double currentFrontRightPower = 0.0;
     private double currentBackLeftPower = 0.0;
     private double currentBackRightPower = 0.0;
+    private double frontLeftSpeedTicksPerSec = 0.0;
+    private double frontRightSpeedTicksPerSec = 0.0;
+    private double backLeftSpeedTicksPerSec = 0.0;
+    private double backRightSpeedTicksPerSec = 0.0;
+    private boolean odometryFunctionsEnabled = true;
+    private boolean virtualWallOverrideActive;
+    private double virtualWallScale = 1.0;
+    private String virtualWallZone = "";
+    private volatile String telemetryDriveMode = "";
 
     public DriveTrain(HardwareMap hardwareMap) {
         frontLeftMotor = configureMecanumMotor(
@@ -126,6 +138,86 @@ public class DriveTrain {
         return speedMultiplier;
     }
 
+    public void setVirtualWallOverrideActive(boolean active) {
+        virtualWallOverrideActive = !odometryFunctionsEnabled || active;
+    }
+
+    public boolean isVirtualWallOverrideActive() {
+        return virtualWallOverrideActive;
+    }
+
+    public void setOdometryFunctionsEnabled(boolean enabled) {
+        odometryFunctionsEnabled = enabled;
+        if (!enabled) {
+            stopAutoDrive();
+            setPositionHoldEnabled(false);
+            tractionControl.setEnabled(false);
+        }
+        virtualWallOverrideActive = !enabled;
+        virtualWallScale = 1.0;
+        virtualWallZone = "";
+    }
+
+    public boolean areOdometryFunctionsEnabled() {
+        return odometryFunctionsEnabled;
+    }
+
+    public double getVirtualWallScale() {
+        return virtualWallScale;
+    }
+
+    public String getVirtualWallZone() {
+        return virtualWallZone;
+    }
+
+    /**
+     * Records the active control mode code for match replay:
+     * M=manual, A=auto opmode, D=auto-drive, T=timed park,
+     * L=launch sequence, P=position hold, H=heading hold, E=e-stop.
+     */
+    public void setTelemetryDriveMode(String modeCode) {
+        telemetryDriveMode = modeCode == null ? "" : modeCode;
+    }
+
+    public String getTelemetryDriveMode() {
+        return telemetryDriveMode;
+    }
+
+    public boolean isOdometryReliable() {
+        return odometry != null && odometry.isReliable();
+    }
+
+    public boolean setTractionControlEnabled(boolean enabled) {
+        if (enabled && (!odometryFunctionsEnabled
+                || !RobotConstants.TRACTION_CONTROL_AVAILABLE
+                || !RobotConstants.MECANUM_MOTORS_HAVE_ENCODERS
+                || odometry == null)) {
+            return false;
+        }
+        tractionControl.setEnabled(enabled);
+        return true;
+    }
+
+    public boolean isTractionControlEnabled() {
+        return tractionControl.isEnabled();
+    }
+
+    public boolean isTractionControlSlipping() {
+        return tractionControl.isSlipping();
+    }
+
+    public double getTractionPowerScale() {
+        return tractionControl.getPowerScale();
+    }
+
+    public double getTractionSlipRatio() {
+        return tractionControl.getSlipRatio();
+    }
+
+    public boolean areTractionSensorsValid() {
+        return tractionControl.isSensorDataValid();
+    }
+
     /**
      * Sets robot-centric mecanum target powers.
      *
@@ -134,6 +226,32 @@ public class DriveTrain {
      * @param turn    rotation velocity (-1.0 to 1.0, positive = clockwise/right)
      */
     public void setMecanumPowers(double forward, double strafe, double turn) {
+        if (odometryFunctionsEnabled && odometry != null && RobotConstants.VIRTUAL_WALLS_ENABLED
+                && !virtualWallOverrideActive && odometry.isReliable()) {
+            double headingRadians = odometry.getHeadingRadians();
+            double fieldX = forward * Math.cos(headingRadians) + strafe * Math.sin(headingRadians);
+            double fieldY = forward * Math.sin(headingRadians) - strafe * Math.cos(headingRadians);
+            VirtualWallController.Result result = VirtualWallController.constrain(
+                    fieldX,
+                    fieldY,
+                    odometry.getXPositionCentimeters(),
+                    odometry.getYPositionCentimeters(),
+                    headingRadians,
+                    odometry.getVelocityXCentimetersPerSecond(),
+                    odometry.getVelocityYCentimetersPerSecond(),
+                    turn,
+                    Math.min(1.0, speedMultiplier)
+            );
+            virtualWallScale = result.scale;
+            virtualWallZone = result.zoneId;
+            forward = result.fieldX * Math.cos(headingRadians) + result.fieldY * Math.sin(headingRadians);
+            strafe = result.fieldX * Math.sin(headingRadians) - result.fieldY * Math.cos(headingRadians);
+            turn = result.turn;
+        } else {
+            virtualWallScale = 1.0;
+            virtualWallZone = "";
+        }
+
         double frontLeftPower = forward + strafe + turn;
         double frontRightPower = forward - strafe - turn;
         double backLeftPower = forward - strafe + turn;
@@ -156,10 +274,10 @@ public class DriveTrain {
     /**
      * Sets field-relative translation powers while keeping turn robot-relative.
      *
-     * @return false when odometry is unavailable
+     * @return false when odometry functions are bypassed or odometry is unreliable
      */
     public boolean setFieldCentricPowers(double fieldX, double fieldY, double turn) {
-        if (odometry == null) {
+        if (!odometryFunctionsEnabled || !isOdometryReliable()) {
             return false;
         }
 
@@ -184,6 +302,9 @@ public class DriveTrain {
         autoDriveActive = false;
         currentPath.clear();
         positionHoldActive = false;
+        virtualWallOverrideActive = !odometryFunctionsEnabled;
+        virtualWallScale = 1.0;
+        virtualWallZone = "";
         currentFrontLeftPower = 0.0;
         currentFrontRightPower = 0.0;
         currentBackLeftPower = 0.0;
@@ -206,6 +327,18 @@ public class DriveTrain {
         }
     }
 
+    public boolean setOdometryPose(double xPositionCentimeters, double yPositionCentimeters, double headingDegrees) {
+        if (odometry == null
+                || !Double.isFinite(xPositionCentimeters)
+                || !Double.isFinite(yPositionCentimeters)
+                || !Double.isFinite(headingDegrees)) {
+            return false;
+        }
+        odometry.setPose(xPositionCentimeters, yPositionCentimeters, headingDegrees);
+        resetHeadingController();
+        return true;
+    }
+
     public double getPoseX() {
         return odometry != null ? odometry.getXPositionCentimeters() : 0.0;
     }
@@ -220,7 +353,7 @@ public class DriveTrain {
 
     /** Returns whether odometry and the heading controller are ready for heading mode. */
     public boolean canControlHeading() {
-        return odometry != null && headingController != null;
+        return odometryFunctionsEnabled && isOdometryReliable() && headingController != null;
     }
 
     /** Calculates a bounded turn correction toward a field-relative heading target. */
@@ -247,10 +380,11 @@ public class DriveTrain {
             positionHoldActive = false;
             return true;
         }
-        if (odometry == null) {
+        if (!odometryFunctionsEnabled || !isOdometryReliable()) {
             return false;
         }
 
+        virtualWallOverrideActive = false;
         positionHoldTargetX = odometry.getXPositionCentimeters();
         positionHoldTargetY = odometry.getYPositionCentimeters();
         positionHoldTargetHeading = odometry.getHeadingDegrees();
@@ -271,7 +405,9 @@ public class DriveTrain {
      * The position reference stays fixed until hold is disabled.
      */
     public boolean updatePositionHold() {
-        if (!positionHoldActive || odometry == null) {
+        if (!positionHoldActive || !odometryFunctionsEnabled || !isOdometryReliable()) {
+            positionHoldActive = false;
+            stop();
             return false;
         }
 
@@ -348,6 +484,28 @@ public class DriveTrain {
         return currentBackRightPower;
     }
 
+    public double[] getDriveMotorCurrentsAmps() {
+        return new double[]{
+                frontLeftFaultDetector.getLastCurrentAmps(),
+                frontRightFaultDetector.getLastCurrentAmps(),
+                backLeftFaultDetector.getLastCurrentAmps(),
+                backRightFaultDetector.getLastCurrentAmps()
+        };
+    }
+
+    /** Returns the most recently sampled drive motor speeds in encoder ticks per second. */
+    public double[] getDriveMotorSpeedsTicksPerSec() {
+        if (!RobotConstants.MECANUM_MOTORS_HAVE_ENCODERS) {
+            return new double[]{Double.NaN, Double.NaN, Double.NaN, Double.NaN};
+        }
+        return new double[]{
+                frontLeftSpeedTicksPerSec,
+                frontRightSpeedTicksPerSec,
+                backLeftSpeedTicksPerSec,
+                backRightSpeedTicksPerSec
+        };
+    }
+
     public boolean isLeftStallDetected() {
         return frontLeftFaultDetector.isStallDetected() || backLeftFaultDetector.isStallDetected();
     }
@@ -398,10 +556,11 @@ public class DriveTrain {
             return;
         }
 
-        currentFrontLeftPower = ramp(currentFrontLeftPower, targetFrontLeftPower, dt);
-        currentFrontRightPower = ramp(currentFrontRightPower, targetFrontRightPower, dt);
-        currentBackLeftPower = ramp(currentBackLeftPower, targetBackLeftPower, dt);
-        currentBackRightPower = ramp(currentBackRightPower, targetBackRightPower, dt);
+        double tractionScale = odometryFunctionsEnabled ? tractionControl.getPowerScale() : 1.0;
+        currentFrontLeftPower = ramp(currentFrontLeftPower, targetFrontLeftPower * tractionScale, dt);
+        currentFrontRightPower = ramp(currentFrontRightPower, targetFrontRightPower * tractionScale, dt);
+        currentBackLeftPower = ramp(currentBackLeftPower, targetBackLeftPower * tractionScale, dt);
+        currentBackRightPower = ramp(currentBackRightPower, targetBackRightPower * tractionScale, dt);
 
         frontLeftMotor.setPower(currentFrontLeftPower);
         frontRightMotor.setPower(currentFrontRightPower);
@@ -416,6 +575,10 @@ public class DriveTrain {
                 ? MotorUtils.getMotorVelocityTicksPerSec(backLeftMotor) : 0.0;
         double backRightSpeed = RobotConstants.MECANUM_MOTORS_HAVE_ENCODERS
                 ? MotorUtils.getMotorVelocityTicksPerSec(backRightMotor) : 0.0;
+        frontLeftSpeedTicksPerSec = frontLeftSpeed;
+        frontRightSpeedTicksPerSec = frontRightSpeed;
+        backLeftSpeedTicksPerSec = backLeftSpeed;
+        backRightSpeedTicksPerSec = backRightSpeed;
 
         frontLeftFaultDetector.update(currentFrontLeftPower, frontLeftMotor.getCurrentPosition(), frontLeftSpeed);
         frontRightFaultDetector.update(currentFrontRightPower, frontRightMotor.getCurrentPosition(), frontRightSpeed);
@@ -427,9 +590,57 @@ public class DriveTrain {
 
         if (odometry != null) {
             odometry.update();
+            updateTractionControl(
+                    frontLeftSpeed,
+                    frontRightSpeed,
+                    backLeftSpeed,
+                    backRightSpeed,
+                    dt
+            );
         }
 
         reportTelemetry();
+    }
+
+    private void updateTractionControl(
+            double frontLeftSpeed,
+            double frontRightSpeed,
+            double backLeftSpeed,
+            double backRightSpeed,
+            double deltaTimeSeconds
+    ) {
+        double headingRadians = odometry.getHeadingRadians();
+        double velocityX = odometry.getVelocityXCentimetersPerSecond();
+        double velocityY = odometry.getVelocityYCentimetersPerSecond();
+        double forwardVelocity = velocityX * Math.cos(headingRadians)
+                + velocityY * Math.sin(headingRadians);
+        double leftVelocity = -velocityX * Math.sin(headingRadians)
+                + velocityY * Math.cos(headingRadians);
+        double turnVelocity = odometry.getAngularVelocityRadiansPerSecond()
+                * (RobotConstants.DRIVE_WHEELBASE_CM + RobotConstants.DRIVE_TRACK_WIDTH_CM) / 2.0;
+        double ticksPerCentimeter = RobotConstants.DRIVE_WHEEL_TICKS_PER_REVOLUTION
+                / (Math.PI * RobotConstants.DRIVE_WHEEL_DIAMETER_CM);
+        double[] expectedWheelSpeeds = {
+                (forwardVelocity - leftVelocity - turnVelocity) * ticksPerCentimeter,
+                (forwardVelocity + leftVelocity + turnVelocity) * ticksPerCentimeter,
+                (forwardVelocity + leftVelocity - turnVelocity) * ticksPerCentimeter,
+                (forwardVelocity - leftVelocity + turnVelocity) * ticksPerCentimeter
+        };
+        double[] measuredWheelSpeeds = {
+                frontLeftSpeed, frontRightSpeed, backLeftSpeed, backRightSpeed
+        };
+        double commandedPower = Math.max(
+                Math.max(Math.abs(targetFrontLeftPower), Math.abs(targetFrontRightPower)),
+                Math.max(Math.abs(targetBackLeftPower), Math.abs(targetBackRightPower))
+        );
+        tractionControl.update(
+                measuredWheelSpeeds,
+                expectedWheelSpeeds,
+                commandedPower,
+                odometry.isReliable() && RobotConstants.MECANUM_MOTORS_HAVE_ENCODERS,
+                deltaTimeSeconds,
+                System.nanoTime() / 1_000_000L
+        );
     }
 
     private void checkDriveAutoEStop(EmergencyStop emergencyStop, MotorFaultDetector... detectors) {
@@ -482,6 +693,13 @@ public class DriveTrain {
         server.setSubsystemTelemetry("driveTrain", "rightEncoderFault", isRightEncoderFault());
         server.setSubsystemTelemetry("driveTrain", "emergencyStopped", isEStopped());
         server.setSubsystemTelemetry("driveTrain", "positionHoldActive", positionHoldActive);
+        server.setSubsystemTelemetry("driveTrain", "virtualWallScale", virtualWallScale);
+        server.setSubsystemTelemetry("driveTrain", "virtualWallZone", virtualWallZone);
+        server.setSubsystemTelemetry("driveTrain", "wallOverride", virtualWallOverrideActive);
+        server.setSubsystemTelemetry("driveTrain", "tractionEnabled", tractionControl.isEnabled());
+        server.setSubsystemTelemetry("driveTrain", "tractionSlipping", tractionControl.isSlipping());
+        server.setSubsystemTelemetry("driveTrain", "tractionScale", tractionControl.getPowerScale());
+        server.setSubsystemTelemetry("driveTrain", "tractionSensorsValid", tractionControl.isSensorDataValid());
     }
 
     private static double limit(double value, double maximumMagnitude) {
@@ -655,6 +873,11 @@ public class DriveTrain {
             lastErrorMessage = "Waypoint is missing or contains invalid coordinates";
             return false;
         }
+        if (!odometryFunctionsEnabled || !isOdometryReliable()) {
+            lastResult = AutoDriveResult.ODOMETRY_FAULT;
+            lastErrorMessage = "Odometry functions are bypassed or odometry is unreliable";
+            return false;
+        }
         if (odometry == null || xPositionController == null
                 || yPositionController == null || headingController == null) {
             lastResult = AutoDriveResult.WAYPOINT_UNREACHABLE;
@@ -688,6 +911,11 @@ public class DriveTrain {
      * @return true if auto-drive started, false if not available
      */
     public boolean driveThrough(List<Waypoint> waypoints) {
+        if (!odometryFunctionsEnabled || !isOdometryReliable()) {
+            lastResult = AutoDriveResult.ODOMETRY_FAULT;
+            lastErrorMessage = "Odometry functions are bypassed or odometry is unreliable";
+            return false;
+        }
         if (odometry == null || xPositionController == null
                 || yPositionController == null || headingController == null) {
             lastResult = AutoDriveResult.WAYPOINT_UNREACHABLE;
@@ -748,7 +976,8 @@ public class DriveTrain {
 
     /** Estimates a multi-waypoint route using the same obstacle planner as {@link #driveThrough(List)}. */
     public double estimateDriveThroughTimeSeconds(List<Waypoint> waypoints) {
-        if (waypoints == null || waypoints.isEmpty() || odometry == null
+        if (!odometryFunctionsEnabled || !isOdometryReliable()
+                || waypoints == null || waypoints.isEmpty() || odometry == null
                 || xPositionController == null || yPositionController == null || headingController == null) {
             return Double.POSITIVE_INFINITY;
         }
@@ -830,6 +1059,7 @@ public class DriveTrain {
     }
 
     private boolean startAutoDrive(List<Waypoint> path) {
+        virtualWallOverrideActive = false;
         currentPath = new ArrayList<>(path);
         currentWaypointIndex = 0;
         waypointStartTime = System.currentTimeMillis();
@@ -1073,7 +1303,13 @@ public class DriveTrain {
      * @return true if auto-drive is still active, false if completed or failed
      */
     public boolean updateAutoDrive() {
-        if (!autoDriveActive || odometry == null) {
+        if (!autoDriveActive) {
+            return false;
+        }
+        if (!odometryFunctionsEnabled || !isOdometryReliable()) {
+            lastResult = AutoDriveResult.ODOMETRY_FAULT;
+            lastErrorMessage = "Odometry became unreliable; auto-drive stopped";
+            stopAutoDrive();
             return false;
         }
 

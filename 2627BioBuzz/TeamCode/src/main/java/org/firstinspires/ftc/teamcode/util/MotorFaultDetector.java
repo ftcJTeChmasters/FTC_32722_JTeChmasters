@@ -467,6 +467,10 @@ public class MotorFaultDetector implements MotorError.FaultSource {
         return overcurrentDetected;
     }
 
+    public double getLastCurrentAmps() {
+        return motor instanceof DcMotorEx ? lastCurrentAmps : Double.NaN;
+    }
+
     /** Returns true if the encoder appears reversed relative to motor power. */
     public boolean isReversedEncoderDetected() {
         return reversedEncoderDetected;

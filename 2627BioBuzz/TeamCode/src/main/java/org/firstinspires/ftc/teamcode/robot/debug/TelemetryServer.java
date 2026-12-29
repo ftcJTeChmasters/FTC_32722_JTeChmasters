@@ -85,6 +85,7 @@ public class TelemetryServer {
     private volatile ServerSocket serverSocket;
     private volatile Thread serverThread;
     private volatile boolean running = false;
+    private volatile String lastServerError = "";
 
     // ---- Live state, updated by robot code, read by the HTTP handler ----
     private volatile String opModeName = "";
@@ -148,20 +149,41 @@ public class TelemetryServer {
 
     /** Starts the server on the given port. Safe to call again to restart on a new port. */
     public synchronized void start(int port) {
-        if (DISABLE_TELEMETRY) return; // disabled: never open a socket
+        if (DISABLE_TELEMETRY) {
+            lastServerError = "";
+            return;
+        }
         stop();
         startTimeMillis = System.currentTimeMillis();
         try {
             serverSocket = new ServerSocket();
             serverSocket.setReuseAddress(true);
             serverSocket.bind(new InetSocketAddress(port));
-        } catch (Throwable bindFailure) {
-            return; // port busy or unavailable -- fail silently, this is a debug tool
+        } catch (IOException bindFailure) {
+            serverSocket = null;
+            running = false;
+            lastServerError = "Could not start telemetry server on port " + port
+                    + ": " + bindFailure.getMessage();
+            return;
         }
         running = true;
+        lastServerError = "";
         serverThread = new Thread(this::acceptLoop, "TelemetryServer");
         serverThread.setDaemon(true);
         serverThread.start();
+    }
+
+    public String getServerStatus() {
+        if (DISABLE_TELEMETRY) {
+            return "Disabled by configuration";
+        }
+        if (!lastServerError.isEmpty()) {
+            return "Error: " + lastServerError;
+        }
+        ServerSocket currentSocket = serverSocket;
+        return running && currentSocket != null
+                ? "Listening on port " + currentSocket.getLocalPort()
+                : "Stopped";
     }
 
     /** Stops the server, if running. */
@@ -170,7 +192,8 @@ public class TelemetryServer {
         if (serverSocket != null) {
             try {
                 serverSocket.close();
-            } catch (Throwable ignored) {
+            } catch (IOException closeFailure) {
+                lastServerError = "Could not close telemetry server: " + closeFailure.getMessage();
             }
             serverSocket = null;
         }

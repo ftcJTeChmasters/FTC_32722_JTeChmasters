@@ -79,8 +79,8 @@ GARDEN is a tape-defined zone (not a single physical object):
 | --- | --- |
 | Blue hive cell | `(32.41, -23.88)` |
 | Red hive cell | `(-32.41, 23.88)` |
-| Blue flower | `(182.88, -58.93)` |
-| Red flower | `(-182.88, 58.93)` |
+| Blue flower | `(182.88, 58.93)` |
+| Red flower | `(-182.88, -58.93)` |
 | Audience-wall flower | `(58.93, -182.88)` |
 | Far-wall flower | `(-58.93, 182.88)` |
 | Blue garden reference | `(152.4, 182.88)` |
@@ -96,7 +96,7 @@ They are staging points, not scoring/contact poses.
 | Staging point | Blue/field pose `(X, Y, heading)` cm/degrees | Mirrored pose |
 | --- | --- | --- |
 | Blue/Red hive | `(113.3, -83.4, 143.6°)` | `(-113.3, 83.4, 323.6°)` |
-| Blue/Red flower | `(122.88, -58.93, 0°)` | `(-122.88, 58.93, 180°)` |
+| Blue/Red flower | `(122.88, 58.93, 0°)` | `(-122.88, -58.93, 180°)` |
 | Blue/Red garden | `(152.4, 152.4, 90°)` | `(-152.4, -152.4, 270°)` |
 | Audience-wall flower | `(58.93, -122.88, 270°)` | — |
 | Far-wall flower | `(-58.93, 122.88, 90°)` | — |
@@ -150,6 +150,40 @@ not guarantee clearance; check the actual field layout and robot mechanism
 envelope.
 `RobotConstants.java` is the source of truth for code coordinates and
 dimensions.
+
+## Virtual-wall zones
+
+The separate virtual-wall model is configured in
+[`VirtualWallConfig.java`](../TeamCode/src/main/java/org/firstinspires/ftc/teamcode/config/VirtualWallConfig.java).
+It includes four field-boundary lines, rectangular approximations of the two
+HIVE support bases, and polygonal approximations of the four FLOWERS. The
+playback file stores this same zone list so the viewer draws the geometry that
+was active during the run.
+
+Unlike the autonomous route checker's circumscribed-radius approximation, the
+virtual-wall limiter calculates the support of the oriented 42 by 44 cm robot
+rectangle against each zone. Its speed-scaled stopping envelope slows the
+command as clearance decreases, then removes only the inward component of
+translation. Tangential motion and motion away from an obstacle are retained.
+The configured clearance currently matches the 10.16 cm path-planner margin.
+
+The limiter is active only with recent, plausible odometry samples. A detected
+invalid sample disables the limiter for the remainder of that OpMode and
+reports a Driver Station warning; it cannot detect every gradual calibration
+or starting-pose error. In shared TeleOp, tap L2 + Square (PlayStation) or
+LT + X (Xbox) to toggle the odometry-functions bypass. It disables the wall
+limiter and other odometry-dependent assists while leaving robot-relative
+manual driving available. Tap again to restore assists once odometry reports
+reliable samples. The bypass suppresses odometry-based control use, not sensor
+sampling for health status and pose reset. Field-relative drive, heading mode,
+and position hold remain deselected until intentionally reselected.
+
+LT + A / L2 + Cross resets the estimated pose to the configured alliance
+park-corner reset pose (Blue `(161.88, -160.88, 180°)` at the Blue/audience
+corner, Red `(-161.88, 160.88, 0°)` at the Red/far corner, facing toward the
+opponent's side); it does not physically localize the robot. The chassis must
+be stationary at the exact configured location and heading before using it.
+The reset cancels assisted driving and an active launch sequence.
 
 The shared autonomous OpModes start the launch sequence, then route to the
 alliance park target even if a non-critical launch step fails, targeting

@@ -40,6 +40,12 @@ public class TwoWheelOdometry {
     private double xPositionCentimeters = 0.0;
     private double yPositionCentimeters = 0.0;
     private double headingRadians = 0.0;
+    private double velocityXCentimetersPerSecond = 0.0;
+    private double velocityYCentimetersPerSecond = 0.0;
+    private double angularVelocityRadiansPerSecond = 0.0;
+    private long lastUpdateNanos;
+    private boolean hasValidUpdate;
+    private boolean reliabilityFaultLatched;
 
     private int currentForwardTicks = 0;
     private int currentStrafeTicks = 0;
@@ -61,23 +67,32 @@ public class TwoWheelOdometry {
         lastForwardTicks = currentForwardTicks;
         lastStrafeTicks = currentStrafeTicks;
         lastRawHeadingRadians = readRawImuYawRadians();
+        lastUpdateNanos = System.nanoTime();
     }
 
     /**
      * Updates the estimated field position and heading. Call once per loop.
      */
     public void update() {
+        long nowNanos = System.nanoTime();
         currentForwardTicks = forwardPod.getCurrentPosition();
         currentStrafeTicks = strafePod.getCurrentPosition();
         double rawHeadingRadians = readRawImuYawRadians();
 
         int deltaForwardTicks = currentForwardTicks - lastForwardTicks;
         int deltaStrafeTicks = currentStrafeTicks - lastStrafeTicks;
-        double deltaTheta = wrapRadians(rawHeadingRadians - lastRawHeadingRadians);
+        double deltaTimeSeconds = (nowNanos - lastUpdateNanos) / 1_000_000_000.0;
+        boolean validHeading = Double.isFinite(rawHeadingRadians);
+        double deltaTheta = validHeading
+                ? wrapRadians(rawHeadingRadians - lastRawHeadingRadians)
+                : Double.NaN;
 
         lastForwardTicks = currentForwardTicks;
         lastStrafeTicks = currentStrafeTicks;
-        lastRawHeadingRadians = rawHeadingRadians;
+        if (validHeading) {
+            lastRawHeadingRadians = rawHeadingRadians;
+        }
+        lastUpdateNanos = nowNanos;
 
         double deltaForwardPodCm = deltaForwardTicks
                 * RobotConstants.ODOMETRY_FORWARD_CM_PER_TICK
@@ -94,6 +109,29 @@ public class TwoWheelOdometry {
                 + RobotConstants.ODOMETRY_FORWARD_POD_Y_CM * deltaTheta;
         double deltaStrafeRobot = deltaStrafePodCm
                 - RobotConstants.ODOMETRY_STRAFE_POD_X_CM * deltaTheta;
+
+        boolean validSample = validHeading
+                && Double.isFinite(deltaTimeSeconds)
+                && deltaTimeSeconds > 0.0
+                && deltaTimeSeconds <= RobotConstants.ODOMETRY_MAX_SAMPLE_INTERVAL_SECONDS
+                && Double.isFinite(deltaForwardRobot)
+                && Double.isFinite(deltaStrafeRobot)
+                && Math.hypot(deltaForwardRobot, deltaStrafeRobot)
+                <= RobotConstants.ODOMETRY_MAX_SAMPLE_TRANSLATION_CM
+                && Math.abs(Math.toDegrees(deltaTheta))
+                <= RobotConstants.ODOMETRY_MAX_SAMPLE_HEADING_DEGREES;
+        if (!validSample) {
+            reliabilityFaultLatched = true;
+            hasValidUpdate = false;
+            velocityXCentimetersPerSecond = 0.0;
+            velocityYCentimetersPerSecond = 0.0;
+            angularVelocityRadiansPerSecond = 0.0;
+            reportTelemetry();
+            return;
+        }
+
+        double previousX = xPositionCentimeters;
+        double previousY = yPositionCentimeters;
 
         // Exact pose-exponential integration in the robot frame
         double sineTerm;
@@ -115,6 +153,10 @@ public class TwoWheelOdometry {
         xPositionCentimeters += deltaXRobot * cosHeading - deltaYRobot * sinHeading;
         yPositionCentimeters += deltaXRobot * sinHeading + deltaYRobot * cosHeading;
         headingRadians = wrapRadians(headingRadians + deltaTheta);
+        velocityXCentimetersPerSecond = (xPositionCentimeters - previousX) / deltaTimeSeconds;
+        velocityYCentimetersPerSecond = (yPositionCentimeters - previousY) / deltaTimeSeconds;
+        angularVelocityRadiansPerSecond = deltaTheta / deltaTimeSeconds;
+        hasValidUpdate = true;
 
         reportTelemetry();
     }
@@ -135,12 +177,18 @@ public class TwoWheelOdometry {
         this.xPositionCentimeters = xPositionCentimeters;
         this.yPositionCentimeters = yPositionCentimeters;
         this.headingRadians = wrapRadians(Math.toRadians(headingDegrees));
+        velocityXCentimetersPerSecond = 0.0;
+        velocityYCentimetersPerSecond = 0.0;
+        angularVelocityRadiansPerSecond = 0.0;
+        hasValidUpdate = false;
+        reliabilityFaultLatched = false;
 
         currentForwardTicks = forwardPod.getCurrentPosition();
         currentStrafeTicks = strafePod.getCurrentPosition();
         lastForwardTicks = currentForwardTicks;
         lastStrafeTicks = currentStrafeTicks;
         lastRawHeadingRadians = readRawImuYawRadians();
+        lastUpdateNanos = System.nanoTime();
     }
 
     public double getXPositionCentimeters() {
@@ -157,6 +205,31 @@ public class TwoWheelOdometry {
 
     public double getHeadingDegrees() {
         return Math.toDegrees(headingRadians);
+    }
+
+    public double getVelocityXCentimetersPerSecond() {
+        return velocityXCentimetersPerSecond;
+    }
+
+    public double getVelocityYCentimetersPerSecond() {
+        return velocityYCentimetersPerSecond;
+    }
+
+    public double getAngularVelocityRadiansPerSecond() {
+        return angularVelocityRadiansPerSecond;
+    }
+
+    public boolean isReliable() {
+        return hasValidUpdate
+                && !reliabilityFaultLatched
+                && System.nanoTime() - lastUpdateNanos <= RobotConstants.ODOMETRY_STALE_TIMEOUT_NANOS;
+    }
+
+    public String getReliabilityStatus() {
+        if (reliabilityFaultLatched) {
+            return "invalid sample; reset pose to re-arm";
+        }
+        return isReliable() ? "reliable" : "waiting for valid sample";
     }
 
     public int getForwardTicks() {
@@ -189,5 +262,8 @@ public class TwoWheelOdometry {
         server.setSubsystemTelemetry("odometry", "headingDegrees", headingDeg);
         server.setSubsystemTelemetry("odometry", "forwardTicks", currentForwardTicks);
         server.setSubsystemTelemetry("odometry", "strafeTicks", currentStrafeTicks);
+        server.setSubsystemTelemetry("odometry", "velocityXCmPerSec", velocityXCentimetersPerSecond);
+        server.setSubsystemTelemetry("odometry", "velocityYCmPerSec", velocityYCentimetersPerSecond);
+        server.setSubsystemTelemetry("odometry", "reliable", isReliable());
     }
 }

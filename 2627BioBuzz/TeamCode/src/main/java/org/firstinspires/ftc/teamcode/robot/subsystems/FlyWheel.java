@@ -254,6 +254,10 @@ public class FlyWheel {
         return lastPower;
     }
 
+    public double getMotorCurrentAmps() {
+        return faultDetector.getLastCurrentAmps();
+    }
+
     public boolean isRunning() {
         return running;
     }
