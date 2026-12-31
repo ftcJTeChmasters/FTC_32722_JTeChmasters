@@ -124,14 +124,16 @@ an approximation of the supports, not a model of their full 3D shape or the
 crossbar. FLOWERS are also physical obstacles in the path checker's simplified
 model.
 G417 prohibits ROBOTS from manipulating the HIVE; a HIVE TIP must result from
-launching scoring elements into an upward-facing CELL. D-pad Down is therefore
+launching scoring elements into an upward-facing CELL.
+![D-pad down](media/button-dpad-down.svg) is therefore
 only a driver-coach-confirmed state update, never a command to contact the
 HIVE.
 
 The manual does not specify robot-specific shooting poses. The four launch
 poses per alliance remain unconfigured in `RobotConstants.java`: two for the
 initial HIVE orientation and two for the orientation after a confirmed tip.
-Measure and enter those poses on the actual field before using D-pad Up.
+Measure and enter those poses on the actual field before using
+![D-pad up](media/button-dpad-up.svg).
 
 ## Obstacle estimates
 
@@ -167,23 +169,35 @@ command as clearance decreases, then removes only the inward component of
 translation. Tangential motion and motion away from an obstacle are retained.
 The configured clearance currently matches the 10.16 cm path-planner margin.
 
-The limiter is active only with recent, plausible odometry samples. A detected
-invalid sample disables the limiter for the remainder of that OpMode and
-reports a Driver Station warning; it cannot detect every gradual calibration
-or starting-pose error. In shared TeleOp, tap L2 + Square (PlayStation) or
-LT + X (Xbox) to toggle the odometry-functions bypass. It disables the wall
-limiter and other odometry-dependent assists while leaving robot-relative
-manual driving available. Tap again to restore assists once odometry reports
-reliable samples. The bypass suppresses odometry-based control use, not sensor
-sampling for health status and pose reset. Field-relative drive, heading mode,
-and position hold remain deselected until intentionally reselected.
+The limiter is active only when odometry state is `OK` (sensors reliable and
+absolute pose valid). A translation jump or frozen-pod detection marks
+`POSE_INVALID (REL)` and disables virtual walls, position hold, and auto-drive
+while keeping IMU heading and field-relative drive active. Transient sensor or
+IMU glitches auto-recover into `POSE_INVALID (REL)` after `5` good samples. In
+shared TeleOp, hold ![Hold Square button](media/button-square-hold.svg) for
+`GAMEPAD_SECOND_FUNCTION_HOLD_MS` (default 1000 ms) to toggle the
+odometry-functions bypass; this leaves `POSE_INVALID` untouched. Hold
+![Hold Triangle button](media/button-triangle-hold.svg) for the same duration
+to toggle traction control.
 
-LT + A / L2 + Cross resets the estimated pose to the configured alliance
-park-corner reset pose (Blue `(161.88, -160.88, 180°)` at the Blue/audience
-corner, Red `(-161.88, 160.88, 0°)` at the Red/far corner, facing toward the
-opponent's side); it does not physically localize the robot. The chassis must
-be stationary at the exact configured location and heading before using it.
-The reset cancels assisted driving and an active launch sequence.
+`TeleOp - Blue Start Pos Unk` and `TeleOp - Red Start Pos Unk` start in
+`POSE_INVALID (REL)` until verified by a clean corner check.
+
+Hold ![Hold Cross button](media/button-cross-hold.svg) for the configured
+`GAMEPAD_SECOND_FUNCTION_HOLD_MS` duration
+(default 1000 ms; with sticks released, no E-stop, bypass off, and no active
+launch or auto-drive) to run a bounded two-axis low-power corner check outside
+virtual walls and traction control, then sets the pose to the alliance park
+corner (Blue `(161.88, -160.88, 180°)` at the Blue/audience corner, Red
+`(-161.88, 160.88, 0°)` at the Red/far corner). Only a clean check clears
+`POSE_INVALID`; otherwise status stays `POSE_INVALID (REL)`.
+![Circle button](media/button-circle.svg), stick
+input, or E-stop cancels the check without overwriting the pose.
+
+Hold ![Hold Circle button](media/button-circle-hold.svg) for the same duration
+to mark the current absolute pose `POSE_INVALID (REL)`; absolute navigation
+remains blocked until a clean ![Hold Cross button](media/button-cross-hold.svg)
+corner check verifies and resets the pose.
 
 The shared autonomous OpModes start the launch sequence, then route to the
 alliance park target even if a non-critical launch step fails, targeting

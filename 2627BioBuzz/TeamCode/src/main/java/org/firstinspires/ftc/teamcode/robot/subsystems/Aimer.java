@@ -44,6 +44,10 @@ public class Aimer {
 
     /** Whether the aimer is currently moving to a new position. */
     private boolean isMoving = false;
+    private boolean colorSensorFault = false;
+    private boolean colorGlareDetected = false;
+    private int consecutiveGoodColorSamples = 0;
+    private long glareStartedMs = -1L;
 
     public static final String SUBSYSTEM_KEY = "aimer";
 
@@ -133,6 +137,14 @@ public class Aimer {
         return hsvValues.clone();
     }
 
+    public boolean hasColorSensorFault() {
+        return colorSensorFault;
+    }
+
+    public boolean isColorGlareDetected() {
+        return colorGlareDetected;
+    }
+
     /** Returns true if the aimer servo is currently at the large ball position. */
     public boolean isAtLargeBallPosition() {
         return Math.abs(targetPosition - RobotConstants.AIMER_POSITION_LARGE_BALLS)
@@ -150,17 +162,65 @@ public class Aimer {
      * Call this once per loop from the OpMode.
      */
     public void update() {
-        // Read color sensor (RGB to HSV conversion)
-        int red = colorSensor.red();
-        int green = colorSensor.green();
-        int blue = colorSensor.blue();
+        int red;
+        int green;
+        int blue;
+        try {
+            red = colorSensor.red();
+            green = colorSensor.green();
+            blue = colorSensor.blue();
+        } catch (RuntimeException e) {
+            colorSensorFault = true;
+            colorGlareDetected = false;
+            consecutiveGoodColorSamples = 0;
+            glareStartedMs = -1L;
+            lastDetectedBallType = BallType.UNKNOWN;
+            TelemetryServer.getInstance().setSubsystemTelemetry("aimer", "sensorFault", true);
+            TelemetryServer.getInstance().setSubsystemTelemetry("aimer", "glare", false);
+            TelemetryServer.getInstance().setSubsystemTelemetry("aimer", "ballType", BallType.UNKNOWN.name());
+            return;
+        }
+
+        if (red < 0 || green < 0 || blue < 0) {
+            colorSensorFault = true;
+            colorGlareDetected = false;
+            consecutiveGoodColorSamples = 0;
+            glareStartedMs = -1L;
+            lastDetectedBallType = BallType.UNKNOWN;
+            TelemetryServer.getInstance().setSubsystemTelemetry("aimer", "sensorFault", true);
+            TelemetryServer.getInstance().setSubsystemTelemetry("aimer", "glare", false);
+            TelemetryServer.getInstance().setSubsystemTelemetry("aimer", "ballType", BallType.UNKNOWN.name());
+            return;
+        }
+
+        if (colorSensorFault) {
+            consecutiveGoodColorSamples++;
+            if (consecutiveGoodColorSamples >= RobotConstants.COLOR_SENSOR_RECOVERY_GOOD_SAMPLES) {
+                colorSensorFault = false;
+                consecutiveGoodColorSamples = 0;
+            }
+        }
+
+        long nowMs = System.currentTimeMillis();
+        int glareThresh = RobotConstants.COLOR_SENSOR_GLARE_CHANNEL_THRESHOLD;
+        if (red >= glareThresh && green >= glareThresh && blue >= glareThresh) {
+            if (glareStartedMs < 0L) {
+                glareStartedMs = nowMs;
+            }
+            colorGlareDetected = (nowMs - glareStartedMs) >= RobotConstants.COLOR_SENSOR_GLARE_TIMEOUT_MS;
+        } else {
+            glareStartedMs = -1L;
+            colorGlareDetected = false;
+        }
 
         // Convert RGB to HSV (0-360, 0-1, 0-1)
         float[] hsv = rgbToHsv(red, green, blue);
         hsvValues = hsv;
 
-        // Detect ball type based on HSV hue
-        BallType detectedType = detectBallType(hsv[0], hsv[1], hsv[2]);
+        // Detect ball type based on HSV hue (skip during active sensor fault/glare)
+        BallType detectedType = (colorSensorFault || colorGlareDetected)
+                ? BallType.UNKNOWN
+                : detectBallType(hsv[0], hsv[1], hsv[2]);
         lastDetectedBallType = detectedType;
 
         // Auto-adjust aimer position based on detected ball type
@@ -189,6 +249,8 @@ public class Aimer {
         TelemetryServer.getInstance().setSubsystemTelemetry("aimer", "saturation", hsv[1]);
         TelemetryServer.getInstance().setSubsystemTelemetry("aimer", "value", hsv[2]);
         TelemetryServer.getInstance().setSubsystemTelemetry("aimer", "teamColorBlue", RobotConstants.TEAM_COLOR_BLUE);
+        TelemetryServer.getInstance().setSubsystemTelemetry("aimer", "sensorFault", colorSensorFault);
+        TelemetryServer.getInstance().setSubsystemTelemetry("aimer", "glare", colorGlareDetected);
     }
 
     /**

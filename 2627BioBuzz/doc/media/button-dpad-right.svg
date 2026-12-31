@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" role="img" aria-labelledby="title">
+  <title id="title">D-pad right button</title>
+  <path d="M9 1.5h6V9h7.5v6H15v7.5H9V15H1.5V9H9z" fill="#d9e0e6" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M15 9h7.5v6H15z" fill="#687783"/>
+  <path d="M21 12 17.8 13.6v-3.2z" fill="#fff"/>
+  <path d="M9 9h6v6H9z" fill="#aeb8c1" stroke="#111" stroke-width="1"/>
+</svg>

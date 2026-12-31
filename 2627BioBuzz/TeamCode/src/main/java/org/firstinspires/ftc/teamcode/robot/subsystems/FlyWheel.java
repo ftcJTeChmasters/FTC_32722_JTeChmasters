@@ -34,8 +34,17 @@ public class FlyWheel {
 
     private boolean pidSaturated = false;
     private boolean speedErrorExceeded = false;
+    private boolean voltageFault = false;
     private double lastCurrentSpeed = 0.0;
     private double lastPower = 0.0;
+
+    // Stall auto-recovery: 0=normal, 1=reverse pulse, 2=coast
+    private int stallRecoveryPhase = 0;
+    private int stallRecoveryAttempts = 0;
+    private long stallRecoveryPhaseStartMs = 0L;
+    private long lastHealthyRunMs = 0L;
+    private long pidSaturatedSinceMs = -1L;
+    private long lastPidResetMs = 0L;
 
     public static final String SUBSYSTEM_KEY = "flyWheel";
 
@@ -71,6 +80,9 @@ public class FlyWheel {
         }
         running = true;
         this.targetSpeed = targetSpeed;
+        stallRecoveryPhase = 0;
+        pidSaturatedSinceMs = -1L;
+        lastHealthyRunMs = System.currentTimeMillis();
         pid.reset();
     }
 
@@ -87,6 +99,8 @@ public class FlyWheel {
     /** Stops the flywheel. */
     public void stop() {
         running = false;
+        stallRecoveryPhase = 0;
+        pidSaturatedSinceMs = -1L;
         lastPower = 0.0;
         flyWheelMotor.setPower(0.0);
     }
@@ -116,6 +130,9 @@ public class FlyWheel {
         EmergencyStop.getInstance().clearSubsystem(SUBSYSTEM_KEY);
         faultDetector.reset();
         running = false;
+        stallRecoveryPhase = 0;
+        stallRecoveryAttempts = 0;
+        pidSaturatedSinceMs = -1L;
         pidSaturated = false;
         speedErrorExceeded = false;
         pid.reset();
@@ -152,33 +169,97 @@ public class FlyWheel {
         }
 
         if (running) {
-            updateVoltageCompensatedFeedforward();
-            double power = pid.calculate(currentTarget, currentSpeed);
-            lastPower = power;
-            flyWheelMotor.setPower(power);
-
-            faultDetector.update(power, flyWheelMotor.getCurrentPosition(), currentSpeed);
-
-            pidSaturated = pid.isSaturated();
-            double allowedError = Math.abs(currentTarget) * RobotConstants.FLYWHEEL_SPEED_ERROR_THRESHOLD_FRACTION;
-            double speedError = Math.abs(currentTarget - currentSpeed);
-            speedErrorExceeded = speedError > allowedError;
-
-            faultDetector.updatePidStatus(true, pidSaturated, currentTarget, currentSpeed, allowedError);
-            faultDetector.updateOverspeedStatus(true, currentTarget, currentSpeed,
-                    RobotConstants.FLYWHEEL_OVERSPEED_THRESHOLD_FRACTION,
-                    RobotConstants.FLYWHEEL_OVERSPEED_TIMEOUT_MS);
-
-            if (shouldTriggerAutoEStop()) {
-                String reason = faultDetector.getPrimaryError().getShortLabel()
-                        + ": " + faultDetector.getErrorMessage();
-                emergencyStop.triggerSubsystem(SUBSYSTEM_KEY, reason);
-                running = false;
+            long nowMs = System.currentTimeMillis();
+            if (stallRecoveryPhase == 1) {
+                lastPower = RobotConstants.FLYWHEEL_STALL_PULSE_POWER;
+                flyWheelMotor.setPower(lastPower);
+                faultDetector.update(lastPower, flyWheelMotor.getCurrentPosition(), currentSpeed);
+                if (nowMs - stallRecoveryPhaseStartMs >= RobotConstants.FLYWHEEL_STALL_PULSE_MS) {
+                    stallRecoveryPhase = 2;
+                    stallRecoveryPhaseStartMs = nowMs;
+                    flyWheelMotor.setPower(0.0);
+                    lastPower = 0.0;
+                }
+            } else if (stallRecoveryPhase == 2) {
                 lastPower = 0.0;
                 flyWheelMotor.setPower(0.0);
-                pidSaturated = false;
-                speedErrorExceeded = false;
-                pid.reset();
+                faultDetector.update(0.0, flyWheelMotor.getCurrentPosition(), currentSpeed);
+                if (nowMs - stallRecoveryPhaseStartMs >= RobotConstants.FLYWHEEL_STALL_COAST_MS) {
+                    stallRecoveryPhase = 0;
+                    faultDetector.reset();
+                    pid.reset();
+                    pidSaturatedSinceMs = -1L;
+                    lastHealthyRunMs = nowMs;
+                }
+            } else {
+                updateVoltageCompensatedFeedforward();
+                double power = pid.calculate(currentTarget, currentSpeed);
+                lastPower = power;
+                flyWheelMotor.setPower(power);
+
+                faultDetector.update(power, flyWheelMotor.getCurrentPosition(), currentSpeed);
+
+                pidSaturated = pid.isSaturated();
+                double allowedError = Math.abs(currentTarget) * RobotConstants.FLYWHEEL_SPEED_ERROR_THRESHOLD_FRACTION;
+                double speedError = Math.abs(currentTarget - currentSpeed);
+                speedErrorExceeded = speedError > allowedError;
+
+                // Clear accumulated PID windup once if saturation persists.
+                if (pidSaturated) {
+                    if (pidSaturatedSinceMs < 0L) {
+                        pidSaturatedSinceMs = nowMs;
+                    } else if (nowMs - pidSaturatedSinceMs >= RobotConstants.FLYWHEEL_PID_RECOVERY_MS
+                            && nowMs - lastPidResetMs >= RobotConstants.FLYWHEEL_PID_RECOVERY_COOLDOWN_MS) {
+                        pid.reset();
+                        pidSaturatedSinceMs = -1L;
+                        lastPidResetMs = nowMs;
+                    }
+                } else {
+                    pidSaturatedSinceMs = -1L;
+                }
+
+                faultDetector.updatePidStatus(true, pidSaturated, currentTarget, currentSpeed, allowedError);
+                faultDetector.updateOverspeedStatus(true, currentTarget, currentSpeed,
+                        RobotConstants.FLYWHEEL_OVERSPEED_THRESHOLD_FRACTION,
+                        RobotConstants.FLYWHEEL_OVERSPEED_TIMEOUT_MS);
+
+                if (!faultDetector.isStallDetected() && !speedErrorExceeded) {
+                    if (nowMs - lastHealthyRunMs >= RobotConstants.FLYWHEEL_RECOVERY_RESET_MS) {
+                        stallRecoveryAttempts = 0;
+                    }
+                } else {
+                    lastHealthyRunMs = nowMs;
+                }
+
+                // Attempt a bounded reverse pulse before latching stall auto E-stop.
+                boolean hardFault = (RobotConstants.AUTO_ESTOP_FLYWHEEL_ON_OVERSPEED && faultDetector.isOverspeedDetected())
+                        || (RobotConstants.AUTO_ESTOP_FLYWHEEL_ON_ENCODER_FAULT && faultDetector.isEncoderFault())
+                        || (RobotConstants.AUTO_ESTOP_FLYWHEEL_ON_OVERCURRENT && faultDetector.isOvercurrentDetected());
+                if (!hardFault
+                        && faultDetector.isStallDetected()
+                        && stallRecoveryAttempts < RobotConstants.FLYWHEEL_MAX_AUTO_RECOVERIES) {
+                    stallRecoveryAttempts++;
+                    stallRecoveryPhase = 1;
+                    stallRecoveryPhaseStartMs = nowMs;
+                    pidSaturated = false;
+                    speedErrorExceeded = false;
+                    pidSaturatedSinceMs = -1L;
+                    pid.reset();
+                    lastPower = RobotConstants.FLYWHEEL_STALL_PULSE_POWER;
+                    flyWheelMotor.setPower(lastPower);
+                } else if (shouldTriggerAutoEStop()) {
+                    String reason = faultDetector.getPrimaryError().getShortLabel()
+                            + ": " + faultDetector.getErrorMessage();
+                    emergencyStop.triggerSubsystem(SUBSYSTEM_KEY, reason);
+                    running = false;
+                    stallRecoveryPhase = 0;
+                    lastPower = 0.0;
+                    flyWheelMotor.setPower(0.0);
+                    pidSaturated = false;
+                    speedErrorExceeded = false;
+                    pidSaturatedSinceMs = -1L;
+                    pid.reset();
+                }
             }
         } else {
             lastPower = 0.0;
@@ -208,6 +289,7 @@ public class FlyWheel {
     private void updateVoltageCompensatedFeedforward() {
         double measuredVoltage = voltageSensor == null ? Double.NaN : voltageSensor.getVoltage();
         boolean voltageValid = measuredVoltage > 0.0 && Double.isFinite(measuredVoltage);
+        voltageFault = !voltageValid || measuredVoltage < RobotConstants.LOW_BATTERY_VOLTAGE_THRESHOLD;
         double voltage = voltageValid ? measuredVoltage : RobotConstants.FLYWHEEL_F_REFERENCE_VOLTAGE;
         double feedforward = configuredFeedforward
                 * RobotConstants.FLYWHEEL_F_REFERENCE_VOLTAGE / voltage;
@@ -239,7 +321,21 @@ public class FlyWheel {
         server.setSubsystemTelemetry(SUBSYSTEM_KEY, "overspeedDetected", faultDetector.isOverspeedDetected());
         server.setSubsystemTelemetry(SUBSYSTEM_KEY, "error", faultDetector.getPrimaryError().name());
         server.setSubsystemTelemetry(SUBSYSTEM_KEY, "eStopped", isEStopped());
+        server.setSubsystemTelemetry(SUBSYSTEM_KEY, "autoRecovering", isAutoRecovering());
+        server.setSubsystemTelemetry(SUBSYSTEM_KEY, "voltageFault", voltageFault);
         server.setPidGraph(currentTarget, currentSpeed);
+    }
+
+    public boolean isAutoRecovering() {
+        return stallRecoveryPhase != 0;
+    }
+
+    public int getStallRecoveryAttempts() {
+        return stallRecoveryAttempts;
+    }
+
+    public boolean hasVoltageFault() {
+        return voltageFault;
     }
 
     public double getCurrentSpeed() {

@@ -60,6 +60,7 @@ public class BallLaunchSequence {
     private boolean hiveTipped;
     private boolean autoDriveReady;
     private boolean odometryBypassed;
+    private boolean poseInvalid;
     private boolean rejectingOpponentBall;
 
     public BallLaunchSequence(
@@ -84,6 +85,15 @@ public class BallLaunchSequence {
     }
 
     public boolean start(boolean hiveTipped, boolean autoDriveReady, boolean odometryBypassed) {
+        return start(hiveTipped, autoDriveReady, odometryBypassed, false);
+    }
+
+    public boolean start(
+            boolean hiveTipped,
+            boolean autoDriveReady,
+            boolean odometryBypassed,
+            boolean poseInvalid
+    ) {
         if (isActive()) {
             return false;
         }
@@ -105,6 +115,7 @@ public class BallLaunchSequence {
         this.hiveTipped = hiveTipped;
         this.autoDriveReady = autoDriveReady;
         this.odometryBypassed = odometryBypassed;
+        this.poseInvalid = poseInvalid;
         rejectingOpponentBall = false;
         if (driveTrain.isAutoDriveActive()) {
             driveTrain.stopAutoDrive();
@@ -119,6 +130,14 @@ public class BallLaunchSequence {
 
     public void setOdometryBypassed(boolean odometryBypassed) {
         this.odometryBypassed = odometryBypassed;
+    }
+
+    public void setPoseInvalid(boolean poseInvalid) {
+        this.poseInvalid = poseInvalid;
+    }
+
+    private boolean shouldSkipAutoNavigation() {
+        return odometryBypassed || poseInvalid;
     }
 
     /** Advances the sequence by one control-loop iteration. */
@@ -319,14 +338,14 @@ public class BallLaunchSequence {
     }
 
     private void checkLaunchPosition() {
-        if (odometryBypassed) {
+        if (shouldSkipAutoNavigation()) {
             driveTrain.stopImmediately();
             enterState(State.STAGE_PUSHER);
             return;
         }
 
         if (driveTrain.getOdometry() == null) {
-            fail("Launch-position correction requires configured odometry.");
+            fail("Nav: BLOCKED (ODO_FAULT)");
             return;
         }
 
@@ -346,7 +365,7 @@ public class BallLaunchSequence {
         }
 
         if (!driveTrain.driveTo(targetWaypoint)) {
-            fail("Could not start launch-position correction: " + driveTrain.getLastAutoDriveError());
+            fail(driveTrain.getLastAutoDriveError());
             return;
         }
         enterState(State.DRIVE_TO_LAUNCH_POSITION);
@@ -360,6 +379,10 @@ public class BallLaunchSequence {
         if (odometryBypassed) {
             driveTrain.stopImmediately();
             enterState(State.STAGE_PUSHER);
+            return;
+        }
+        if (poseInvalid || driveTrain.getOdometryState() == DriveTrain.OdometryState.POSE_INVALID) {
+            fail("Nav: BLOCKED (POSE_INVALID)");
             return;
         }
 
@@ -424,10 +447,12 @@ public class BallLaunchSequence {
 
         rejectingOpponentBall = isOpponentBall(ballType);
         if (!rejectingOpponentBall) {
-            if (odometryBypassed) {
+            if (shouldSkipAutoNavigation()) {
                 targetWaypoint = null;
             } else if (!autoDriveReady || !driveTrain.isOdometryReliable()) {
-                fail("Scoring launch requires working odometry/controllers.");
+                fail(driveTrain.getNavBlockReason().isEmpty()
+                        ? "Nav: BLOCKED (ODO_FAULT)"
+                        : driveTrain.getNavBlockReason());
                 return;
             } else {
                 targetWaypoint = findNearestLaunchWaypoint();

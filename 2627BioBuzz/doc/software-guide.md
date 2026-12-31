@@ -296,7 +296,8 @@ class rather than copying the complete control loop.
   the shared driver logic.
 - **Testing:** a separate test OpMode; read it before enabling or using it.
 
-Standard TeleOp always uses the four-wheel mecanum drive. Circle/B cancels the
+Standard TeleOp always uses the four-wheel mecanum drive.
+![Circle button](media/button-circle.svg) cancels the
 active launch sequence or drive assist; it does not reset odometry. There is
 no normal TeleOp pose-reset control.
 
@@ -357,30 +358,61 @@ clearance. Its braking envelope uses speed, reaction time, turn-rate, and
 deceleration constants in `RobotConstants`. Keep-out checks constrain only
 motion toward a zone; tangential motion and motion away remain available.
 
-In shared TeleOp, tap L2 + Square (PlayStation) or LT + X (Xbox) to toggle the
-global odometry-functions bypass. It disables field-relative drive, heading
-mode, position hold, virtual walls, traction control, auto-drive, and timed
-parking while leaving robot-relative manual driving and the mechanisms
-available. Launch sequences remain usable but skip automatic launch-position
-correction. Tap again to restore the assists after odometry is reliable.
-Bypass suppresses odometry-based control use, not sensor sampling for health
-status and pose reset. Field-relative drive, heading mode, and position hold
-remain deselected until intentionally reselected. Traction control remains off
-and must be explicitly re-enabled with L2 + Triangle / LT + Y. Its four-wheel
-encoder comparison uses pod/IMU movement,
-the 529.2 ticks/revolution starting calibration, 28.8 cm wheelbase,
-34.699097 cm track width, and nominal 7.65 cm effective wheel diameter.
-Thresholds and ramp rates are configurable in `RobotConstants`; test it on
-blocks first.
+Odometry status has three states exposed via `DriveTrain.getOdometryState()`:
 
-Tap L2 + Cross (PlayStation) or LT + A (Xbox) to set the pose estimate to the
-selected alliance's configured park-corner reset pose
+- `OK`: sensors and absolute `(X, Y)` pose are valid.
+- `POSE_INVALID` (`REL_ONLY`): IMU and pods report valid data, but `(X, Y)` is
+  uncertain (translation jump, frozen pods, inconclusive corner check, or
+  `StartPosition.UNKNOWN` in `TeleOpLauncher`). Auto-drive, auto-park, Garden
+  approach, launch-pose navigation, virtual walls, and
+  ![L3 stick button](media/button-l3.svg) position hold are blocked
+  (`Nav: BLOCKED (POSE_INVALID)`). Field-relative drive,
+  ![R3 stick button](media/button-r3.svg) heading
+  mode, traction control, manual driving, intake, flywheel/aimer, and
+  stationary launches stay available.
+- `ODO_FAULT`: sensor/IMU data is missing or invalid, or hardware bypass is on.
+
+Heading reliability (`TwoWheelOdometry.isHeadingReliable()`) is tracked
+separately from absolute `(X, Y)` validity, normalized to `[0, 360)` degrees
+(`0° = +X Blue`, `90° = +Y far`, `180° = -X Red`, `270° = -Y audience`, CCW+).
+Transient IMU/pod/timing faults auto-recover after `5` consecutive valid samples
+into `POSE_INVALID (REL)`. `DriveTrain` also detects frozen pods (`600 ms` of
+wheel/IMU motion with unchanged pod ticks), applies brownout scaling (`< 10.5 V`
+→ `70%`, recovers at `>= 11.2 V`), soft current throttling (`>= 6.5 A` → `75%`),
+and disables traction control on drive-encoder faults. `FlyWheel` runs one
+bounded reverse pulse before stall auto E-stop and resets PID windup on
+sustained saturation. `Intake` runs up to `2` reverse/super recovery cycles with
+a pre-stall current trigger (`>= 6.5 A`). `Aimer` guards color-sensor reads and
+flags glare (`R,G,B >= 254`, `400 ms`).
+
+In shared TeleOp, hold ![Hold Square button](media/button-square-hold.svg) for
+`GAMEPAD_SECOND_FUNCTION_HOLD_MS` (default 1000 ms) to toggle the global
+odometry-functions bypass. Bypass leaves `POSE_INVALID` untouched so a drifted
+pose is not reported as faulty hardware. Hold again to restore assists;
+field-relative drive, heading mode, position hold, and traction control remain
+deselected until re-enabled. Holding
+![Hold Triangle button](media/button-triangle-hold.svg) for the same duration
+toggles traction control. Traction control uses pod/IMU velocities
+(`areSensorsReliable()`), so it stays usable in `POSE_INVALID`. Its four-wheel
+encoder comparison uses 529.2 ticks/revolution, 28.8 cm wheelbase, 34.699097 cm
+track width, and nominal 7.65 cm effective wheel diameter.
+
+Hold ![Hold Cross button](media/button-cross-hold.svg) for the configured
+`GAMEPAD_SECOND_FUNCTION_HOLD_MS` duration (default 1000 ms), with sticks released,
+no E-stop, bypass off, and no active launch or auto-drive, to run a bounded
+two-axis corner check (low power, current/stall/delta/drift/timeout stops,
+outside virtual walls and traction control) and reset the pose to the alliance park corner
 (`BLUE_PARK_CORNER_RESET_POSE`: `(161.88, -160.88, 180°)` /
-`RED_PARK_CORNER_RESET_POSE`: `(-161.88, 160.88, 0°)`), tucked into the corner
-next to the LOADING ZONE facing the opponent's side. This does not move or
-localize the robot. Only use it when the chassis is stationary and physically at
-that exact location and heading; it cancels assisted driving and an active
-launch sequence.
+`RED_PARK_CORNER_RESET_POSE`: `(-161.88, 160.88, 0°)`). `POSE_INVALID` is
+cleared only when both axes pass cleanly; otherwise status stays
+`POSE_INVALID (REL)`. ![Circle button](media/button-circle.svg), stick input,
+or E-stop cancels without
+overwriting the pose.
+
+Holding ![Hold Circle button](media/button-circle-hold.svg) for the same configured duration
+marks the current absolute pose `POSE_INVALID (REL)`, blocking absolute
+navigation until a clean ![Hold Cross button](media/button-cross-hold.svg)
+corner check verifies and resets it.
 
 ### Match recording and playback
 
@@ -447,31 +479,45 @@ real field at safe speed.
 ### TeleOp assisted controls
 
 The shared driver OpMode starts in the translation frame configured by
-`FIELD_CENTRIC_DRIVE_DEFAULT` in `RobotConstants`. Options/Menu toggles between
+`FIELD_CENTRIC_DRIVE_DEFAULT` in `RobotConstants`.
+![Options button](media/button-options.svg) toggles between
 absolute (field-relative) translation and relative (robot-relative)
 translation; absolute mode uses the alliance-specific field X direction and
 odometry heading, with a robot-relative fallback if odometry is unavailable.
-R3 toggles between direct right-stick turning and field-relative heading
-selection. L3 captures the current odometry pose
+![R3 stick button](media/button-r3.svg) toggles between direct
+![Right stick](media/stick-right.svg) turning and alliance-relative
+point-to-heading mode (`0° = +X Blue`, `90° = +Y far`, `180° = -X Red`,
+`270° = -Y audience`, CCW+): Red maps stick right to `270°`, Blue maps stick
+right to `90°`, keeping the last target when the stick returns to center.
+![R3 stick button](media/button-r3.svg) and
+field-relative translation rely only on IMU heading, so they stay available in
+`POSE_INVALID (REL)`. ![L3 stick button](media/button-l3.svg) captures the current odometry pose
 and enables bounded translation/heading PD corrections; those corrections
-respond to measured displacement, not a direct force sensor. Press L3 again to
-release the hold. D-pad Left selects the alliance LOADING ZONE park target,
-Right selects the alliance GARDEN staging target, Up selects the nearest of
-the two configured launch poses for the current HIVE orientation, and Down
-records a HIVE TIP confirmed by the driver coach. Stick input cancels an active
-auto-drive task. See the [driver controls reference](../driverinfo.md) for the
+respond to measured displacement, not a direct force sensor. Press
+![L3 stick button](media/button-l3.svg) again to release the hold.
+![D-pad left](media/button-dpad-left.svg) selects the alliance LOADING ZONE park
+target, ![D-pad right](media/button-dpad-right.svg) selects the alliance GARDEN
+staging target, ![D-pad up](media/button-dpad-up.svg) selects the nearest of
+the two configured launch poses for the current HIVE orientation, and
+![D-pad down](media/button-dpad-down.svg) records a HIVE TIP confirmed by the
+driver coach.
+![Left stick](media/stick-left.svg) input cancels an active auto-drive task.
+See the [driver controls reference](../driverinfo.md) for the
 bindings and [field reference](field-reference.md) for geometry and
 calibration limits.
 
-Cross/A starts `BallLaunchSequence`, which moves to the nearest configured
+![Cross button](media/button-cross.svg) starts `BallLaunchSequence`, which moves to the nearest configured
 pose for the current alliance and HIVE orientation, aims, spins up, and feeds
 up to four balls. A recognized opponent ball uses a low-speed timed ejection
 instead of a scoring shot, without moving to a launch pose. This ejection
 speed/time must be tuned on the secured robot and is not sensor-confirmed.
-D-pad Up only pre-positions and does not fire. Scoring shots require odometry
-and measured launch poses; Cross/A clears a latched flywheel fault on its first
-press without launching. Circle/B, manual stick movement, D-pad actions,
-R3/L3 changes, or an E-stop cancel the active sequence.
+![D-pad up](media/button-dpad-up.svg) only pre-positions and does not fire. Scoring shots require odometry
+and measured launch poses; the first tap of
+![Cross button](media/button-cross.svg) clears a latched flywheel fault without
+launching. ![Circle button](media/button-circle.svg), manual stick movement,
+D-pad actions, ![R3 stick button](media/button-r3.svg) /
+![L3 stick button](media/button-l3.svg) changes, or an E-stop cancel the active
+sequence.
 Launch-pose coordinates are deliberately left unconfigured until measured
 for the physical robot. The game manual specifies scoring zones and rules, not
 safe robot-specific shooter poses. Feeder servo values in `RobotConstants` are

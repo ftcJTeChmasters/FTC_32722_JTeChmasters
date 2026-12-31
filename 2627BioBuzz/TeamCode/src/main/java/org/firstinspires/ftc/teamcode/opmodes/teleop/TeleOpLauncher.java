@@ -74,6 +74,11 @@ public abstract class TeleOpLauncher extends DriverControlled {
     }
 
     @Override
+    protected boolean isStartPoseValid() {
+        return startPosition != StartPosition.UNKNOWN;
+    }
+
+    @Override
     public void runOpMode() {
         // Set the team color before initialization
         RobotConstants.TEAM_COLOR_BLUE = (allianceColor == AllianceColor.BLUE);
@@ -81,7 +86,8 @@ public abstract class TeleOpLauncher extends DriverControlled {
         // Log the configuration for debugging
         telemetry.addLine(String.format("=== TeleOp Launcher ==="));
         telemetry.addLine(String.format("Alliance: %s", allianceColor));
-        telemetry.addLine(String.format("Start Position: %s", startPosition));
+        telemetry.addLine(String.format("Start Position: %s%s", startPosition,
+                isStartPoseValid() ? "" : " (REL_ONLY)"));
         telemetry.addLine(String.format("Team Color BLUE: %s", RobotConstants.TEAM_COLOR_BLUE));
         telemetry.update();
 

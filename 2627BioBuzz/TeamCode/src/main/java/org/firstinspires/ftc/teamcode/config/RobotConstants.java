@@ -86,6 +86,12 @@ public class RobotConstants {
     /** Duration of controller rumble feedback when movement is blocked by position hold. */
     public static final int BLOCKED_INPUT_RUMBLE_DURATION_MS = 120;
 
+    /** Power level for driver rumble confirming an important action. */
+    public static final double ACTION_CONFIRMATION_RUMBLE_INTENSITY = 0.35;
+
+    /** Duration of driver rumble confirming an important action. */
+    public static final int ACTION_CONFIRMATION_RUMBLE_DURATION_MS = 150;
+
     /** Number of rumble pulses used to report newly detected faults. */
     public static final int FAULT_RUMBLE_BLIPS = 3;
 
@@ -161,6 +167,38 @@ public class RobotConstants {
     public static final double ODOMETRY_MAX_SAMPLE_HEADING_DEGREES = 60.0;
     public static final double ODOMETRY_MAX_SAMPLE_INTERVAL_SECONDS = 1.0;
     public static final long ODOMETRY_STALE_TIMEOUT_NANOS = 500_000_000L;
+    public static final int ODOMETRY_RECOVERY_GOOD_SAMPLES = 5;
+    public static final double ODOMETRY_POD_CHECK_WHEEL_SPEED_TICKS_PER_SEC = 180.0;
+    public static final double ODOMETRY_POD_CHECK_MIN_TURN_RAD_PER_SEC = 0.6;
+    public static final long ODOMETRY_FROZEN_POD_TIMEOUT_MS = 600L;
+
+    /** Battery brownout and drivetrain current-limit soft protection. */
+    public static final double BROWNOUT_VOLTAGE_THRESHOLD = 10.5;
+    public static final double BROWNOUT_RECOVERY_VOLTAGE = 11.2;
+    public static final double BROWNOUT_POWER_SCALE = 0.70;
+    public static final double BROWNOUT_SCALE_RATE_PER_SECOND = 1.5;
+    public static final double DRIVETRAIN_CURRENT_WARN_AMPS = 6.5;
+    public static final double DRIVETRAIN_CURRENT_THROTTLE_SCALE = 0.75;
+
+    /** Alliance-relative offsets for R3 point-to-heading mode (0=+X Blue, 90=+Y far, 180=-X Red, 270=-Y audience). */
+    public static final double HEADING_MODE_BLUE_OFFSET_DEGREES = 90.0;
+    public static final double HEADING_MODE_RED_OFFSET_DEGREES = 270.0;
+
+    /** Duration face buttons must be held to trigger their secondary functions. */
+    public static final long GAMEPAD_SECOND_FUNCTION_HOLD_MS = 1000L;
+
+    /** Corner/wall check parameters for the Cross/A hold pose reset. */
+    public static final double CORNER_CHECK_POWER = 0.22;
+    public static final long CORNER_CHECK_AXIS_TIMEOUT_MS = 450L;
+    public static final long CORNER_CHECK_SETTLE_IGNORE_MS = 100L;
+    public static final long CORNER_CHECK_PAUSE_BETWEEN_AXES_MS = 60L;
+    public static final double CORNER_CHECK_CURRENT_STOP_AMPS = 3.5;
+    public static final double CORNER_CHECK_STALL_DELTA_CM = 0.25;
+    public static final long CORNER_CHECK_STALL_CONFIRM_MS = 120L;
+    public static final double CORNER_CHECK_MAX_DELTA_CM = 3.0;
+    public static final double CORNER_CHECK_MAX_HEADING_DRIFT_DEGREES = 6.0;
+    public static final double CORNER_CHECK_MAX_START_HEADING_ERROR_DEGREES = 15.0;
+    public static final double CORNER_CHECK_STALL_WHEEL_SPEED_TICKS_PER_SEC = 120.0;
 
     public static final boolean MECANUM_REVERSE_FRONT_LEFT = false;
     public static final boolean MECANUM_REVERSE_FRONT_RIGHT = true;
@@ -257,6 +295,15 @@ public class RobotConstants {
     /** Time (ms) the flywheel may remain above the overspeed threshold before Auto E-Stop. */
     public static final long FLYWHEEL_OVERSPEED_TIMEOUT_MS = 1000;
 
+    /** Flywheel automatic stall/saturation recovery parameters. */
+    public static final int FLYWHEEL_MAX_AUTO_RECOVERIES = 1;
+    public static final double FLYWHEEL_STALL_PULSE_POWER = -0.35;
+    public static final long FLYWHEEL_STALL_PULSE_MS = 180L;
+    public static final long FLYWHEEL_STALL_COAST_MS = 120L;
+    public static final long FLYWHEEL_RECOVERY_RESET_MS = 4000L;
+    public static final long FLYWHEEL_PID_RECOVERY_MS = 500L;
+    public static final long FLYWHEEL_PID_RECOVERY_COOLDOWN_MS = 1500L;
+
     /** FlyWheel PID proportional gain. */
     public static final double FLYWHEEL_P = 0.0002;
 
@@ -342,6 +389,13 @@ public class RobotConstants {
 
     /** Time stopped before going back to idle (ms). */
     public static final long INTAKE_STOP_TIME_MS = 5000;
+
+    /** Intake multi-attempt jam recovery and pre-stall current trigger. */
+    public static final int INTAKE_MAX_JAM_RECOVERIES = 2;
+    public static final double INTAKE_RETRY_REVERSE_TIME_FACTOR = 1.5;
+    public static final long INTAKE_RECOVERY_RESET_MS = 2500L;
+    public static final double INTAKE_PRE_STALL_CURRENT_AMPS = 6.5;
+    public static final long INTAKE_PRE_STALL_TIMEOUT_MS = 180L;
 
     // =========================================================================
     // Fault Detection & Motor Error Utility Thresholds
@@ -492,6 +546,11 @@ public class RobotConstants {
 
     /** Number of components in one HSV color-model sample. */
     public static final int COLOR_MODEL_COMPONENT_COUNT = 3;
+
+    /** Color sensor fault and glare detection thresholds. */
+    public static final int COLOR_SENSOR_GLARE_CHANNEL_THRESHOLD = 254;
+    public static final long COLOR_SENSOR_GLARE_TIMEOUT_MS = 400L;
+    public static final int COLOR_SENSOR_RECOVERY_GOOD_SAMPLES = 5;
 
     /** Position tolerance for considering the aimer settled at a ball-size target. */
     public static final double AIMER_POSITION_TOLERANCE = 0.05;
@@ -735,7 +794,7 @@ public class RobotConstants {
 
     /**
      * Robot-center poses in the corner next to each alliance's LOADING ZONE,
-     * facing toward the opponent's side (used by the TeleOp L2 + Cross / LT + A reset).
+     * facing toward the opponent's side (used by the TeleOp Cross/A hold reset).
      * Blue: Blue wall (+X) and audience wall (-Y), facing 180° (-X).
      * Red:  Red wall (-X) and far wall (+Y), facing 0° (+X).
      */

@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.robot.subsystems;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.config.HardwareNames;
@@ -47,6 +48,7 @@ public class DriveTrain {
     private final MotorFaultDetector backLeftFaultDetector;
     private final MotorFaultDetector backRightFaultDetector;
     private final TwoWheelOdometry odometry;
+    private final VoltageSensor voltageSensor;
     private final TractionControl tractionControl = new TractionControl();
 
     /** Scale factor for precision driving (0.0 to 1.0). */
@@ -67,11 +69,50 @@ public class DriveTrain {
     private double frontRightSpeedTicksPerSec = 0.0;
     private double backLeftSpeedTicksPerSec = 0.0;
     private double backRightSpeedTicksPerSec = 0.0;
+    public enum OdometryState {
+        OK,
+        POSE_INVALID,
+        ODO_FAULT
+    }
+
+    public enum CornerCheckPhase {
+        IDLE,
+        PUSH_X_WALL,
+        PAUSE,
+        PUSH_Y_WALL,
+        DONE,
+        CANCELLED
+    }
+
     private boolean odometryFunctionsEnabled = true;
     private boolean virtualWallOverrideActive;
     private double virtualWallScale = 1.0;
     private String virtualWallZone = "";
     private volatile String telemetryDriveMode = "";
+
+    private boolean cornerCheckActive;
+    private CornerCheckPhase cornerCheckPhase = CornerCheckPhase.IDLE;
+    private Waypoint cornerCheckTargetPose;
+    private double cornerCheckStartHeading;
+    private long cornerCheckPhaseStartMs;
+    private int cornerCheckAxisStartForwardTicks;
+    private int cornerCheckAxisStartStrafeTicks;
+    private int cornerCheckLastSampleForwardTicks;
+    private int cornerCheckLastSampleStrafeTicks;
+    private double cornerCheckAxisStartHeading;
+    private long cornerCheckLowMoveSinceMs;
+    private double cornerCheckAxisMaxWheelSpeed;
+    private boolean cornerCheckXOk;
+    private boolean cornerCheckYOk;
+    private boolean cornerCheckLastClean;
+    private String cornerCheckMessage = "";
+
+    private boolean brownoutActive;
+    private double brownoutPowerScale = 1.0;
+    private boolean currentThrottleActive;
+    private int lastPodCheckForwardTicks;
+    private int lastPodCheckStrafeTicks;
+    private long frozenPodSinceMs = -1L;
 
     public DriveTrain(HardwareMap hardwareMap) {
         frontLeftMotor = configureMecanumMotor(
@@ -103,8 +144,20 @@ public class DriveTrain {
         odometry = RobotConstants.ODOMETRY_INSTALLED
                 ? new TwoWheelOdometry(hardwareMap)
                 : null;
+        voltageSensor = findVoltageSensor(hardwareMap);
+        if (odometry != null) {
+            lastPodCheckForwardTicks = odometry.getForwardTicks();
+            lastPodCheckStrafeTicks = odometry.getStrafeTicks();
+        }
 
         timer.reset();
+    }
+
+    private static VoltageSensor findVoltageSensor(HardwareMap hardwareMap) {
+        for (VoltageSensor sensor : hardwareMap.voltageSensor) {
+            return sensor;
+        }
+        return null;
     }
 
     private DcMotor configureMecanumMotor(HardwareMap hardwareMap, String name, boolean reverse) {
@@ -150,6 +203,7 @@ public class DriveTrain {
         odometryFunctionsEnabled = enabled;
         if (!enabled) {
             stopAutoDrive();
+            cancelCornerCheck("BYPASS");
             setPositionHoldEnabled(false);
             tractionControl.setEnabled(false);
         }
@@ -185,6 +239,53 @@ public class DriveTrain {
 
     public boolean isOdometryReliable() {
         return odometry != null && odometry.isReliable();
+    }
+
+    public boolean isHeadingReliable() {
+        return odometry != null && odometry.isHeadingReliable();
+    }
+
+    public boolean areOdometrySensorsReliable() {
+        return odometry != null && odometry.areSensorsReliable();
+    }
+
+    public boolean isPoseValid() {
+        return odometry != null && !odometry.isPoseInvalid();
+    }
+
+    public void markPoseInvalid() {
+        if (odometry != null) {
+            odometry.markPoseInvalid();
+        }
+    }
+
+    public void setPoseValid(boolean valid) {
+        if (odometry != null) {
+            odometry.setPoseValid(valid);
+        }
+    }
+
+    public OdometryState getOdometryState() {
+        if (!odometryFunctionsEnabled || odometry == null || !odometry.areSensorsReliable()) {
+            return OdometryState.ODO_FAULT;
+        }
+        return odometry.isPoseInvalid() ? OdometryState.POSE_INVALID : OdometryState.OK;
+    }
+
+    public String getNavBlockReason() {
+        if (!odometryFunctionsEnabled) {
+            return "Nav: BLOCKED (BYPASS)";
+        }
+        if (odometry == null || !odometry.areSensorsReliable()) {
+            return "Nav: BLOCKED (ODO_FAULT)";
+        }
+        if (odometry.isPoseInvalid()) {
+            return "Nav: BLOCKED (POSE_INVALID)";
+        }
+        if (xPositionController == null || yPositionController == null || headingController == null) {
+            return "Nav: BLOCKED (ODO_FAULT)";
+        }
+        return "";
     }
 
     public boolean setTractionControlEnabled(boolean enabled) {
@@ -227,7 +328,7 @@ public class DriveTrain {
      */
     public void setMecanumPowers(double forward, double strafe, double turn) {
         if (odometryFunctionsEnabled && odometry != null && RobotConstants.VIRTUAL_WALLS_ENABLED
-                && !virtualWallOverrideActive && odometry.isReliable()) {
+                && !virtualWallOverrideActive && !cornerCheckActive && odometry.isReliable()) {
             double headingRadians = odometry.getHeadingRadians();
             double fieldX = forward * Math.cos(headingRadians) + strafe * Math.sin(headingRadians);
             double fieldY = forward * Math.sin(headingRadians) - strafe * Math.cos(headingRadians);
@@ -273,11 +374,12 @@ public class DriveTrain {
 
     /**
      * Sets field-relative translation powers while keeping turn robot-relative.
+     * Uses IMU heading independently of absolute (X, Y) pose validity.
      *
-     * @return false when odometry functions are bypassed or odometry is unreliable
+     * @return false when odometry functions are bypassed or IMU heading is unavailable
      */
     public boolean setFieldCentricPowers(double fieldX, double fieldY, double turn) {
-        if (!odometryFunctionsEnabled || !isOdometryReliable()) {
+        if (!odometryFunctionsEnabled || !isHeadingReliable()) {
             return false;
         }
 
@@ -300,6 +402,7 @@ public class DriveTrain {
     public void stopImmediately() {
         stop();
         autoDriveActive = false;
+        cornerCheckActive = false;
         currentPath.clear();
         positionHoldActive = false;
         virtualWallOverrideActive = !odometryFunctionsEnabled;
@@ -324,17 +427,27 @@ public class DriveTrain {
     public void resetOdometry() {
         if (odometry != null) {
             odometry.resetPose();
+            resetHeadingController();
         }
     }
 
     public boolean setOdometryPose(double xPositionCentimeters, double yPositionCentimeters, double headingDegrees) {
+        return setOdometryPose(xPositionCentimeters, yPositionCentimeters, headingDegrees, true);
+    }
+
+    public boolean setOdometryPose(
+            double xPositionCentimeters,
+            double yPositionCentimeters,
+            double headingDegrees,
+            boolean markPoseValid
+    ) {
         if (odometry == null
                 || !Double.isFinite(xPositionCentimeters)
                 || !Double.isFinite(yPositionCentimeters)
                 || !Double.isFinite(headingDegrees)) {
             return false;
         }
-        odometry.setPose(xPositionCentimeters, yPositionCentimeters, headingDegrees);
+        odometry.setPose(xPositionCentimeters, yPositionCentimeters, headingDegrees, markPoseValid);
         resetHeadingController();
         return true;
     }
@@ -351,9 +464,9 @@ public class DriveTrain {
         return odometry != null ? odometry.getHeadingDegrees() : 0.0;
     }
 
-    /** Returns whether odometry and the heading controller are ready for heading mode. */
+    /** Returns whether IMU heading and the heading controller are ready for heading mode. */
     public boolean canControlHeading() {
-        return odometryFunctionsEnabled && isOdometryReliable() && headingController != null;
+        return odometryFunctionsEnabled && isHeadingReliable() && headingController != null;
     }
 
     /** Calculates a bounded turn correction toward a field-relative heading target. */
@@ -556,11 +669,23 @@ public class DriveTrain {
             return;
         }
 
-        double tractionScale = odometryFunctionsEnabled ? tractionControl.getPowerScale() : 1.0;
-        currentFrontLeftPower = ramp(currentFrontLeftPower, targetFrontLeftPower * tractionScale, dt);
-        currentFrontRightPower = ramp(currentFrontRightPower, targetFrontRightPower * tractionScale, dt);
-        currentBackLeftPower = ramp(currentBackLeftPower, targetBackLeftPower * tractionScale, dt);
-        currentBackRightPower = ramp(currentBackRightPower, targetBackRightPower * tractionScale, dt);
+        updateBrownoutProtection(dt);
+        double maxCurrent = maxAbsFinite(getDriveMotorCurrentsAmps());
+        currentThrottleActive = !cornerCheckActive
+                && maxCurrent >= RobotConstants.DRIVETRAIN_CURRENT_WARN_AMPS;
+        double currentScale = currentThrottleActive
+                ? RobotConstants.DRIVETRAIN_CURRENT_THROTTLE_SCALE
+                : 1.0;
+        double tractionScale = (odometryFunctionsEnabled && !cornerCheckActive)
+                ? tractionControl.getPowerScale()
+                : 1.0;
+        double powerScale = cornerCheckActive
+                ? 1.0
+                : Math.min(tractionScale, Math.min(brownoutPowerScale, currentScale));
+        currentFrontLeftPower = ramp(currentFrontLeftPower, targetFrontLeftPower * powerScale, dt);
+        currentFrontRightPower = ramp(currentFrontRightPower, targetFrontRightPower * powerScale, dt);
+        currentBackLeftPower = ramp(currentBackLeftPower, targetBackLeftPower * powerScale, dt);
+        currentBackRightPower = ramp(currentBackRightPower, targetBackRightPower * powerScale, dt);
 
         frontLeftMotor.setPower(currentFrontLeftPower);
         frontRightMotor.setPower(currentFrontRightPower);
@@ -590,6 +715,7 @@ public class DriveTrain {
 
         if (odometry != null) {
             odometry.update();
+            checkFrozenPods(frontLeftSpeed, frontRightSpeed, backLeftSpeed, backRightSpeed);
             updateTractionControl(
                     frontLeftSpeed,
                     frontRightSpeed,
@@ -600,6 +726,88 @@ public class DriveTrain {
         }
 
         reportTelemetry();
+    }
+
+    private void updateBrownoutProtection(double dt) {
+        if (voltageSensor == null) {
+            brownoutActive = false;
+            brownoutPowerScale = 1.0;
+            return;
+        }
+        double voltage = voltageSensor.getVoltage();
+        if (!Double.isFinite(voltage) || voltage <= 0.0) {
+            return;
+        }
+        if (voltage < RobotConstants.BROWNOUT_VOLTAGE_THRESHOLD) {
+            brownoutActive = true;
+        } else if (voltage >= RobotConstants.BROWNOUT_RECOVERY_VOLTAGE) {
+            brownoutActive = false;
+        }
+        double targetScale = brownoutActive ? RobotConstants.BROWNOUT_POWER_SCALE : 1.0;
+        double maxStep = RobotConstants.BROWNOUT_SCALE_RATE_PER_SECOND * Math.max(0.0, dt);
+        if (Math.abs(targetScale - brownoutPowerScale) <= maxStep) {
+            brownoutPowerScale = targetScale;
+        } else {
+            brownoutPowerScale += Math.copySign(maxStep, targetScale - brownoutPowerScale);
+        }
+    }
+
+    private void checkFrozenPods(
+            double frontLeftSpeed,
+            double frontRightSpeed,
+            double backLeftSpeed,
+            double backRightSpeed
+    ) {
+        if (!odometryFunctionsEnabled || cornerCheckActive || !odometry.areSensorsReliable()) {
+            frozenPodSinceMs = -1L;
+            lastPodCheckForwardTicks = odometry.getForwardTicks();
+            lastPodCheckStrafeTicks = odometry.getStrafeTicks();
+            return;
+        }
+
+        int fwdTicks = odometry.getForwardTicks();
+        int strafeTicks = odometry.getStrafeTicks();
+        if (fwdTicks != lastPodCheckForwardTicks || strafeTicks != lastPodCheckStrafeTicks) {
+            lastPodCheckForwardTicks = fwdTicks;
+            lastPodCheckStrafeTicks = strafeTicks;
+            frozenPodSinceMs = -1L;
+            return;
+        }
+
+        double avgWheelSpeed = (Math.abs(frontLeftSpeed) + Math.abs(frontRightSpeed)
+                + Math.abs(backLeftSpeed) + Math.abs(backRightSpeed)) / 4.0;
+        boolean wheelsMoving = RobotConstants.MECANUM_MOTORS_HAVE_ENCODERS
+                && !hasDriveEncoderFault()
+                && avgWheelSpeed >= RobotConstants.ODOMETRY_POD_CHECK_WHEEL_SPEED_TICKS_PER_SEC;
+        boolean imuTurning = Math.abs(odometry.getAngularVelocityRadiansPerSecond())
+                >= RobotConstants.ODOMETRY_POD_CHECK_MIN_TURN_RAD_PER_SEC;
+        if (!wheelsMoving && !imuTurning) {
+            frozenPodSinceMs = -1L;
+            return;
+        }
+
+        long nowMs = System.currentTimeMillis();
+        if (frozenPodSinceMs < 0L) {
+            frozenPodSinceMs = nowMs;
+        } else if (nowMs - frozenPodSinceMs >= RobotConstants.ODOMETRY_FROZEN_POD_TIMEOUT_MS) {
+            odometry.markPoseInvalid("pod stuck");
+        }
+    }
+
+    public boolean hasDriveEncoderFault() {
+        return isLeftEncoderFault() || isRightEncoderFault();
+    }
+
+    public boolean isBrownoutActive() {
+        return brownoutActive;
+    }
+
+    public double getBrownoutPowerScale() {
+        return brownoutPowerScale;
+    }
+
+    public boolean isCurrentThrottleActive() {
+        return currentThrottleActive;
     }
 
     private void updateTractionControl(
@@ -637,7 +845,9 @@ public class DriveTrain {
                 measuredWheelSpeeds,
                 expectedWheelSpeeds,
                 commandedPower,
-                odometry.isReliable() && RobotConstants.MECANUM_MOTORS_HAVE_ENCODERS,
+                odometry.areSensorsReliable()
+                        && RobotConstants.MECANUM_MOTORS_HAVE_ENCODERS
+                        && !hasDriveEncoderFault(),
                 deltaTimeSeconds,
                 System.nanoTime() / 1_000_000L
         );
@@ -700,6 +910,11 @@ public class DriveTrain {
         server.setSubsystemTelemetry("driveTrain", "tractionSlipping", tractionControl.isSlipping());
         server.setSubsystemTelemetry("driveTrain", "tractionScale", tractionControl.getPowerScale());
         server.setSubsystemTelemetry("driveTrain", "tractionSensorsValid", tractionControl.isSensorDataValid());
+        server.setSubsystemTelemetry("driveTrain", "odometryState", getOdometryState().name());
+        server.setSubsystemTelemetry("driveTrain", "cornerCheckActive", cornerCheckActive);
+        server.setSubsystemTelemetry("driveTrain", "brownoutActive", brownoutActive);
+        server.setSubsystemTelemetry("driveTrain", "brownoutScale", brownoutPowerScale);
+        server.setSubsystemTelemetry("driveTrain", "currentThrottle", currentThrottleActive);
     }
 
     private static double limit(double value, double maximumMagnitude) {
@@ -875,13 +1090,13 @@ public class DriveTrain {
         }
         if (!odometryFunctionsEnabled || !isOdometryReliable()) {
             lastResult = AutoDriveResult.ODOMETRY_FAULT;
-            lastErrorMessage = "Odometry functions are bypassed or odometry is unreliable";
+            lastErrorMessage = getNavBlockReason();
             return false;
         }
         if (odometry == null || xPositionController == null
                 || yPositionController == null || headingController == null) {
             lastResult = AutoDriveResult.WAYPOINT_UNREACHABLE;
-            lastErrorMessage = "Odometry or auto-drive controllers are not initialized";
+            lastErrorMessage = "Nav: BLOCKED (ODO_FAULT)";
             return false;
         }
         if (isEStopped()) {
@@ -913,13 +1128,13 @@ public class DriveTrain {
     public boolean driveThrough(List<Waypoint> waypoints) {
         if (!odometryFunctionsEnabled || !isOdometryReliable()) {
             lastResult = AutoDriveResult.ODOMETRY_FAULT;
-            lastErrorMessage = "Odometry functions are bypassed or odometry is unreliable";
+            lastErrorMessage = getNavBlockReason();
             return false;
         }
         if (odometry == null || xPositionController == null
                 || yPositionController == null || headingController == null) {
             lastResult = AutoDriveResult.WAYPOINT_UNREACHABLE;
-            lastErrorMessage = "Odometry or auto-drive controllers are not initialized";
+            lastErrorMessage = "Nav: BLOCKED (ODO_FAULT)";
             return false;
         }
         if (isEStopped()) {
@@ -1308,7 +1523,7 @@ public class DriveTrain {
         }
         if (!odometryFunctionsEnabled || !isOdometryReliable()) {
             lastResult = AutoDriveResult.ODOMETRY_FAULT;
-            lastErrorMessage = "Odometry became unreliable; auto-drive stopped";
+            lastErrorMessage = getNavBlockReason();
             stopAutoDrive();
             return false;
         }
@@ -1750,6 +1965,228 @@ public class DriveTrain {
             if (wp != null) list.add(wp);
         }
         return driveThrough(list);
+    }
+
+    // ---- Two-Axis Corner Check ----
+
+    /** Starts a bounded low-power push into the alliance corner walls (bypasses virtual walls and traction control). */
+    public boolean startCornerCheck(Waypoint targetPose) {
+        if (!isValidWaypoint(targetPose) || odometry == null || !odometryFunctionsEnabled
+                || !odometry.areSensorsReliable() || isEStopped()) {
+            return false;
+        }
+        stopAutoDrive();
+        setPositionHoldEnabled(false);
+        cornerCheckTargetPose = targetPose;
+        cornerCheckStartHeading = getHeadingDegrees();
+        cornerCheckXOk = false;
+        cornerCheckYOk = false;
+        cornerCheckLastClean = false;
+        cornerCheckMessage = "Checking corner";
+        cornerCheckActive = true;
+        beginCornerCheckAxis(CornerCheckPhase.PUSH_X_WALL);
+        return true;
+    }
+
+    /** Advances the corner check by one loop iteration. Returns true while active. */
+    public boolean updateCornerCheck() {
+        if (!cornerCheckActive) {
+            return false;
+        }
+        if (isEStopped()) {
+            cancelCornerCheck("E-STOP");
+            return false;
+        }
+        if (!odometryFunctionsEnabled || odometry == null || !odometry.areSensorsReliable()) {
+            cancelCornerCheck("ODO_FAULT");
+            return false;
+        }
+
+        long nowMs = System.currentTimeMillis();
+        long elapsedMs = nowMs - cornerCheckPhaseStartMs;
+
+        if (cornerCheckPhase == CornerCheckPhase.PAUSE) {
+            setRawCornerCheckPowers(0.0, 0.0);
+            if (elapsedMs >= RobotConstants.CORNER_CHECK_PAUSE_BETWEEN_AXES_MS) {
+                beginCornerCheckAxis(CornerCheckPhase.PUSH_Y_WALL);
+            }
+            return true;
+        }
+
+        double power = RobotConstants.CORNER_CHECK_POWER;
+        if (cornerCheckPhase == CornerCheckPhase.PUSH_X_WALL) {
+            setRawCornerCheckPowers(-power, 0.0);
+        } else {
+            setRawCornerCheckPowers(0.0, -power);
+        }
+
+        int fwdTicks = odometry.getForwardTicks();
+        int strafeTicks = odometry.getStrafeTicks();
+        double totalFwdCm = Math.abs((fwdTicks - cornerCheckAxisStartForwardTicks) * RobotConstants.ODOMETRY_FORWARD_CM_PER_TICK);
+        double totalStrafeCm = Math.abs((strafeTicks - cornerCheckAxisStartStrafeTicks) * RobotConstants.ODOMETRY_STRAFE_CM_PER_TICK);
+        double totalTravelCm = Math.hypot(totalFwdCm, totalStrafeCm);
+
+        double stepFwdCm = Math.abs((fwdTicks - cornerCheckLastSampleForwardTicks) * RobotConstants.ODOMETRY_FORWARD_CM_PER_TICK);
+        double stepStrafeCm = Math.abs((strafeTicks - cornerCheckLastSampleStrafeTicks) * RobotConstants.ODOMETRY_STRAFE_CM_PER_TICK);
+        double stepCm = Math.hypot(stepFwdCm, stepStrafeCm);
+
+        double headingDriftDeg = Math.abs(normalizeAngle(getHeadingDegrees() - cornerCheckAxisStartHeading));
+        double maxCurrent = maxAbsFinite(getDriveMotorCurrentsAmps());
+        double maxWheelSpeed = maxAbsFinite(getDriveMotorSpeedsTicksPerSec());
+        cornerCheckAxisMaxWheelSpeed = Math.max(cornerCheckAxisMaxWheelSpeed, maxWheelSpeed);
+
+        boolean currentStop = elapsedMs >= RobotConstants.CORNER_CHECK_SETTLE_IGNORE_MS
+                && maxCurrent >= RobotConstants.CORNER_CHECK_CURRENT_STOP_AMPS;
+        boolean stallStop = false;
+        if (elapsedMs >= RobotConstants.CORNER_CHECK_SETTLE_IGNORE_MS) {
+            if (stepCm <= RobotConstants.CORNER_CHECK_STALL_DELTA_CM) {
+                if (cornerCheckLowMoveSinceMs == 0L) {
+                    cornerCheckLowMoveSinceMs = nowMs;
+                }
+                stallStop = (nowMs - cornerCheckLowMoveSinceMs) >= RobotConstants.CORNER_CHECK_STALL_CONFIRM_MS;
+            } else {
+                cornerCheckLastSampleForwardTicks = fwdTicks;
+                cornerCheckLastSampleStrafeTicks = strafeTicks;
+                cornerCheckLowMoveSinceMs = 0L;
+            }
+        }
+        boolean timeoutStop = elapsedMs >= RobotConstants.CORNER_CHECK_AXIS_TIMEOUT_MS;
+        boolean driftAbort = headingDriftDeg > RobotConstants.CORNER_CHECK_MAX_HEADING_DRIFT_DEGREES;
+        boolean travelAbort = totalTravelCm > RobotConstants.CORNER_CHECK_MAX_DELTA_CM;
+
+        if (!currentStop && !stallStop && !timeoutStop && !driftAbort && !travelAbort) {
+            return true;
+        }
+
+        String axis = cornerCheckPhase == CornerCheckPhase.PUSH_X_WALL ? "X" : "Y";
+        boolean wheelsSpinningFree = RobotConstants.MECANUM_MOTORS_HAVE_ENCODERS
+                && cornerCheckAxisMaxWheelSpeed >= RobotConstants.CORNER_CHECK_STALL_WHEEL_SPEED_TICKS_PER_SEC
+                && totalTravelCm <= RobotConstants.CORNER_CHECK_STALL_DELTA_CM;
+        boolean axisOk = !driftAbort && !travelAbort && !wheelsSpinningFree && (currentStop || stallStop);
+        String axisReason = "";
+        if (travelAbort) {
+            axisReason = String.format("%s moved %.1fcm", axis, totalTravelCm);
+        } else if (driftAbort) {
+            axisReason = String.format("%s yaw %.1f\u00B0", axis, headingDriftDeg);
+        } else if (wheelsSpinningFree) {
+            axisReason = axis + " slip/blocks";
+        } else if (!currentStop && !stallStop) {
+            axisReason = axis + " timeout";
+        }
+
+        stopCornerCheckMotorsImmediate();
+
+        if (cornerCheckPhase == CornerCheckPhase.PUSH_X_WALL) {
+            cornerCheckXOk = axisOk;
+            if (!axisOk) {
+                finishCornerCheck(false, axisReason);
+                return false;
+            }
+            cornerCheckPhase = CornerCheckPhase.PAUSE;
+            cornerCheckPhaseStartMs = nowMs;
+            return true;
+        }
+
+        cornerCheckYOk = axisOk;
+        double startHeadingError = Math.abs(normalizeAngle(cornerCheckStartHeading - cornerCheckTargetPose.heading));
+        boolean headingAligned = startHeadingError <= RobotConstants.CORNER_CHECK_MAX_START_HEADING_ERROR_DEGREES;
+        boolean clean = cornerCheckXOk && cornerCheckYOk && headingAligned;
+        String finalReason = !axisOk ? axisReason
+                : (!headingAligned ? String.format("hdg off %.0f\u00B0", startHeadingError) : "OK");
+        finishCornerCheck(clean, finalReason);
+        return false;
+    }
+
+    public void cancelCornerCheck(String reason) {
+        if (!cornerCheckActive) {
+            return;
+        }
+        stopCornerCheckMotorsImmediate();
+        cornerCheckActive = false;
+        cornerCheckPhase = CornerCheckPhase.CANCELLED;
+        cornerCheckLastClean = false;
+        cornerCheckMessage = reason == null ? "Cancelled" : reason;
+    }
+
+    public boolean isCornerCheckActive() {
+        return cornerCheckActive;
+    }
+
+    public CornerCheckPhase getCornerCheckPhase() {
+        return cornerCheckPhase;
+    }
+
+    public boolean wasCornerCheckClean() {
+        return cornerCheckLastClean;
+    }
+
+    public String getCornerCheckMessage() {
+        return cornerCheckMessage;
+    }
+
+    private void beginCornerCheckAxis(CornerCheckPhase phase) {
+        cornerCheckPhase = phase;
+        cornerCheckPhaseStartMs = System.currentTimeMillis();
+        cornerCheckAxisStartForwardTicks = odometry.getForwardTicks();
+        cornerCheckAxisStartStrafeTicks = odometry.getStrafeTicks();
+        cornerCheckLastSampleForwardTicks = cornerCheckAxisStartForwardTicks;
+        cornerCheckLastSampleStrafeTicks = cornerCheckAxisStartStrafeTicks;
+        cornerCheckAxisStartHeading = getHeadingDegrees();
+        cornerCheckLowMoveSinceMs = 0L;
+        cornerCheckAxisMaxWheelSpeed = 0.0;
+    }
+
+    private void finishCornerCheck(boolean clean, String reason) {
+        stopCornerCheckMotorsImmediate();
+        cornerCheckActive = false;
+        cornerCheckPhase = CornerCheckPhase.DONE;
+        cornerCheckLastClean = clean;
+        cornerCheckMessage = reason;
+        if (cornerCheckTargetPose != null) {
+            setOdometryPose(
+                    cornerCheckTargetPose.x,
+                    cornerCheckTargetPose.y,
+                    cornerCheckTargetPose.heading,
+                    clean
+            );
+        }
+    }
+
+    private void setRawCornerCheckPowers(double forward, double strafe) {
+        double frontLeftPower = forward + strafe;
+        double frontRightPower = forward - strafe;
+        double backLeftPower = forward - strafe;
+        double backRightPower = forward + strafe;
+        double maxMag = Math.max(1.0, Math.max(
+                Math.max(Math.abs(frontLeftPower), Math.abs(frontRightPower)),
+                Math.max(Math.abs(backLeftPower), Math.abs(backRightPower))
+        ));
+        targetFrontLeftPower = clip(frontLeftPower / maxMag);
+        targetFrontRightPower = clip(frontRightPower / maxMag);
+        targetBackLeftPower = clip(backLeftPower / maxMag);
+        targetBackRightPower = clip(backRightPower / maxMag);
+    }
+
+    private void stopCornerCheckMotorsImmediate() {
+        stop();
+        currentFrontLeftPower = 0.0;
+        currentFrontRightPower = 0.0;
+        currentBackLeftPower = 0.0;
+        currentBackRightPower = 0.0;
+        frontLeftMotor.setPower(0.0);
+        frontRightMotor.setPower(0.0);
+        backLeftMotor.setPower(0.0);
+        backRightMotor.setPower(0.0);
+    }
+
+    private static double maxAbsFinite(double[] values) {
+        double max = 0.0;
+        for (double value : values) {
+            if (Double.isFinite(value)) {
+                max = Math.max(max, Math.abs(value));
+            }
+        }
+        return max;
     }
 
     // ---- Status Getters ----

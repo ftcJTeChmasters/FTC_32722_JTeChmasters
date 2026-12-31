@@ -28,7 +28,8 @@ figure.diagram img { display:block; width:100%; max-height:172mm; object-fit:con
 .warning strong { color:#8d5412; letter-spacing:1px; }
 .cover-footer { position:absolute; bottom:10mm; left:4mm; right:4mm; border-top:1px solid #c8d3db; padding-top:6mm; text-align:center; font-size:9pt; letter-spacing:1px; }
 img { max-width:100%; height:auto; }
-p > img { display:block; margin:0 auto; }
+p > img:not([src*="button-"]):not([src*="stick-"]):not([src*="stick-"]):not([src*="stick-"]) { display:block; margin:0 auto; }
+img[src*="button-"], img[src*="stick-"] { display:inline; width:auto; height:20px; vertical-align:middle; }
 </style></head><body><section class="cover">
   <div class="cover-brand">FTC 32722 <span>TEAM OPERATOR EDITION</span></div>
   <img class="logo" src="doc/media/team-logo.png" alt="JTeChmasters team logo">
@@ -50,7 +51,8 @@ in this guide are newly redrawn vector diagrams; they are also included in the
 PDF for printing.</p>
 <blockquote>
 <p><strong>Before driving:</strong> verify launch-pose coordinates and headings against the
-actual robot and field. Auto-launch and D-pad Up can drive to these targets;
+actual robot and field. Auto-launch and <img alt="D-pad up" src="doc/media/button-dpad-up.svg" />
+can drive to these targets;
 check route clearance and odometry before using them.
 A recognized opponent ball can be rejected without a launch pose. Its low
 eject speed is an initial estimate and must be tuned on the secured robot.
@@ -91,7 +93,7 @@ odometry and are unavailable while bypassed.</p>
    for Red. Check that the full robot is on its own side, outside the LOADING
    ZONE, and facing into the field. The manual does not assign fixed numbered
    start marks.</li>
-<li>Start with <strong>L1 / left bumper (slow mode)</strong> selected. Confirm the drivetrain
+<li>Start with <img alt="L1 button" src="doc/media/button-l1.svg" /> (slow mode) selected. Confirm the drivetrain
    responds in the expected directions with small stick movements.</li>
 <li>Test the intake and flywheel only when their mechanisms are clear. Check
    that the aimer's detected ball type and alliance color are plausible.</li>
@@ -104,11 +106,13 @@ odometry and are unavailable while bypassed.</p>
 <p>The controller drawing shows button locations only. The table that follows is
 the single source for button assignments; the drive diagram shows how the
 three drive behaviors differ.</p>
-<p><img alt="PlayStation-style controller layout" src="doc/media/controller.svg" /></p>
+<p><img alt="Controller layout" src="doc/media/controller.svg" /></p>
 <h3 id="drive-behavior">Drive behavior</h3>
 <p><img alt="Direct-turn, point-heading, and position-hold behavior" src="doc/media/drive-controls.svg" /></p>
 <h3 id="field-and-navigation-references">Field and navigation references</h3>
 <p><img alt="BIOBUZZ coordinate map; no drive route is implied" src="doc/media/field-layout.svg" /></p>
+<p>Blue and red diamonds show their alliance's Garden staging target. They are
+navigation markers, not scoring or contact points.</p>
 <p>The field image is a visual reference, not a sensor map or a guarantee that an
 automated route is clear. Actual field setup, tape, robots, and game elements
 must be checked by the drive team.</p>
@@ -128,7 +132,8 @@ to Blue B0/B1. Thus R1 and R3 use <code>X = +89.9 cm</code>, mirroring Blue's
 center to the field edge. They show facing direction only; the code does not
 calculate a ball trajectory or impact point.</p>
 <p>Check the drawn poses against the robot's actual starting locations and
-mechanism clearance before relying on auto-launch or D-pad Up pre-positioning.
+mechanism clearance before relying on auto-launch or
+<img alt="D-pad up" src="doc/media/button-dpad-up.svg" /> pre-positioning.
 The rectangular footprint does not include the intake, launcher, or other
 protruding mechanisms.</p>
 <h2 id="controller-mapping">Controller mapping</h2>
@@ -138,208 +143,178 @@ no separate Gamepad 2 mechanism-control layout in this OpMode.</p>
 <table>
 <thead>
 <tr>
-<th>Input</th>
-<th>PlayStation label</th>
-<th>Xbox label</th>
+<th>Button/input</th>
 <th>Action</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Left stick</td>
-<td>Left stick</td>
-<td>Left stick</td>
+<td><img alt="Left stick" src="doc/media/stick-left.svg" /></td>
 <td>Field-relative translation. Push up toward field -X for Blue or +X for Red.</td>
 </tr>
 <tr>
-<td>Right stick, default mode</td>
-<td>Right stick</td>
-<td>Right stick</td>
+<td><img alt="Right stick" src="doc/media/stick-right.svg" />, default mode</td>
 <td>Turn left/right. The vertical axis is not used for direct turning.</td>
 </tr>
 <tr>
-<td>Right stick, R3 mode</td>
-<td>Right stick</td>
-<td>Right stick</td>
+<td><img alt="Right stick" src="doc/media/stick-right.svg" /> + <img alt="R3 stick button" src="doc/media/button-r3.svg" /></td>
 <td>Point the robot toward the stick's field direction; see <a href="#heading-mode-r3">Heading mode</a>.</td>
 </tr>
 <tr>
-<td>Left stick click</td>
-<td>L3</td>
-<td>L3</td>
+<td><img alt="L3 stick button" src="doc/media/button-l3.svg" /></td>
 <td>Toggle position-and-heading hold.</td>
 </tr>
 <tr>
-<td>Right stick click</td>
-<td>R3</td>
-<td>R3</td>
+<td><img alt="R3 stick button" src="doc/media/button-r3.svg" /></td>
 <td>Toggle direct-turn / point-heading mode.</td>
 </tr>
 <tr>
-<td>Left bumper</td>
-<td>L1</td>
-<td>LB</td>
+<td><img alt="L1 button" src="doc/media/button-l1.svg" /></td>
 <td>Select reduced-speed driving.</td>
 </tr>
 <tr>
-<td>Right bumper</td>
-<td>R1</td>
-<td>RB</td>
+<td><img alt="R1 button" src="doc/media/button-r1.svg" /></td>
 <td>Select full-speed driving.</td>
 </tr>
 <tr>
-<td>Cross</td>
-<td>Cross</td>
-<td>A</td>
+<td><img alt="Cross button" src="doc/media/button-cross.svg" /></td>
 <td>Start the launch sequence: align, aim, spin up, and feed up to four balls.</td>
 </tr>
 <tr>
-<td>Square</td>
-<td>Square</td>
-<td>X</td>
+<td><img alt="Hold Cross button" src="doc/media/button-cross-hold.svg" /></td>
+<td>After the configured hold (<code>GAMEPAD_SECOND_FUNCTION_HOLD_MS</code>, default 1000 ms), run the corner check and reset pose; see <a href="#odometry-bypass-and-reset">Odometry bypass and reset</a>.</td>
+</tr>
+<tr>
+<td><img alt="Square button" src="doc/media/button-square.svg" /></td>
 <td>Toggle the intake.</td>
 </tr>
 <tr>
-<td>Triangle</td>
-<td>Triangle</td>
-<td>Y</td>
+<td><img alt="Hold Square button" src="doc/media/button-square-hold.svg" /></td>
+<td>After the configured hold (<code>GAMEPAD_SECOND_FUNCTION_HOLD_MS</code>, default 1000 ms), toggle the odometry-functions bypass (leaves <code>POSE_INVALID</code> untouched).</td>
+</tr>
+<tr>
+<td><img alt="Triangle button" src="doc/media/button-triangle.svg" /></td>
 <td>Run a short intake-reverse pulse.</td>
 </tr>
 <tr>
-<td>Tap L2/LT + Square/X</td>
-<td>L2 + Square</td>
-<td>LT + X</td>
-<td>Toggle the odometry-functions bypass; see <a href="#odometry-bypass-and-reset">Odometry bypass</a>.</td>
+<td><img alt="Hold Triangle button" src="doc/media/button-triangle-hold.svg" /></td>
+<td>After the configured hold (<code>GAMEPAD_SECOND_FUNCTION_HOLD_MS</code>, default 1000 ms), toggle traction control on/off.</td>
 </tr>
 <tr>
-<td>Tap L2/LT + Cross/A</td>
-<td>L2 + Cross</td>
-<td>LT + A</td>
-<td>Reset the pose estimate to the alliance park-corner pose; see <a href="#odometry-bypass-and-reset">Odometry bypass</a>.</td>
-</tr>
-<tr>
-<td>Tap L2/LT + Triangle/Y</td>
-<td>L2 + Triangle</td>
-<td>LT + Y</td>
-<td>Toggle traction control on/off.</td>
-</tr>
-<tr>
-<td>Circle</td>
-<td>Circle</td>
-<td>B</td>
+<td><img alt="Circle button" src="doc/media/button-circle.svg" /></td>
 <td>Cancel the launch sequence or active drive assist; see <a href="#button-behavior-notes">Cancel behavior</a>.</td>
 </tr>
 <tr>
-<td>D-pad left</td>
-<td>Left</td>
-<td>Left</td>
+<td><img alt="Hold Circle button" src="doc/media/button-circle-hold.svg" /></td>
+<td>After the configured hold (<code>GAMEPAD_SECOND_FUNCTION_HOLD_MS</code>, default 1000 ms), mark the current pose <code>POSE_INVALID</code> and block absolute navigation until verified.</td>
+</tr>
+<tr>
+<td><img alt="D-pad left" src="doc/media/button-dpad-left.svg" /></td>
 <td>Start the auto-park route.</td>
 </tr>
 <tr>
-<td>D-pad right</td>
-<td>Right</td>
-<td>Right</td>
+<td><img alt="D-pad right" src="doc/media/button-dpad-right.svg" /></td>
 <td>Start the Garden approach route.</td>
 </tr>
 <tr>
-<td>D-pad up</td>
-<td>Up</td>
-<td>Up</td>
+<td><img alt="D-pad up" src="doc/media/button-dpad-up.svg" /></td>
 <td>Pre-position at the nearest configured launch pose for the current HIVE state; does not launch.</td>
 </tr>
 <tr>
-<td>D-pad down</td>
-<td>Down</td>
-<td>Down</td>
+<td><img alt="D-pad down" src="doc/media/button-dpad-down.svg" /></td>
 <td>Confirm/update the driver's HIVE-tip state. It does not touch the HIVE.</td>
 </tr>
 <tr>
-<td>Both triggers on the same gamepad</td>
-<td>L2 + R2</td>
-<td>LT + RT</td>
+<td><img alt="Hold L2" src="doc/media/button-l2-hold.svg" /> + <img alt="Hold R2" src="doc/media/button-r2-hold.svg" /></td>
 <td>Global emergency stop when both are held past the configured threshold.</td>
 </tr>
 <tr>
-<td>Options</td>
-<td>Options</td>
-<td>Menu / Start</td>
+<td><img alt="Options button" src="doc/media/button-options.svg" /></td>
 <td>Toggle absolute (field-relative) and relative (robot-relative) translation.</td>
 </tr>
 <tr>
-<td>Back / Share</td>
-<td>Share</td>
-<td>Back / View</td>
-<td>Hold to clear global and subsystem emergency-stop latches.</td>
+<td><img alt="Hold Share" src="doc/media/button-share-hold.svg" /></td>
+<td>Hold on either gamepad for 500 ms to clear global and subsystem emergency-stop latches.</td>
 </tr>
 </tbody>
 </table>
+<p>An icon without a gray outer circle means a tap or press. A button icon inside a
+gray circle means hold it for the configured duration.</p>
+<p>Important confirmations—including launch start, hive-orientation changes, odometry
+bypass or traction-control changes, and pose invalidation/reset—give the driver
+a short gamepad rumble.</p>
 <h3 id="button-behavior-notes">Button behavior notes</h3>
 <ul>
-<li><strong>L1 and R1 select manual speed; they do not need to be held.</strong> L1 selects
-  the reduced-speed setting and R1 selects full speed. Auto-drive uses its
+<li><strong><img alt="L1 button" src="doc/media/button-l1.svg" /> and <img alt="R1 button" src="doc/media/button-r1.svg" /> select manual speed; they do not need to be held.</strong>
+  They select reduced and full speed respectively. Auto-drive uses its
   configured full-speed multiplier; the selected manual speed is restored
   after that task ends.</li>
-<li><strong>Options / Menu toggles the translation frame.</strong> Absolute mode keeps the
+<li><strong><img alt="Options button" src="doc/media/button-options.svg" /> toggles the translation frame.</strong> Absolute mode keeps the
   stick direction aligned to the field; relative mode moves in the robot's
   forward/strafe directions. This button does not clear an E-stop.</li>
-<li><strong>Circle / B cancels the active launch sequence first.</strong> If no sequence is
-  running, it cancels auto-drive, releases L3 position hold, or exits R3 heading
+<li><strong><img alt="Circle button" src="doc/media/button-circle.svg" /> cancels the active launch sequence first.</strong> If no sequence is
+  running, it cancels auto-drive, releases <img alt="L3 stick button" src="doc/media/button-l3.svg" /> position hold, or exits
+  <img alt="R3 stick button" src="doc/media/button-r3.svg" /> heading
   mode. It does not stop the intake or clear an E-stop.</li>
-<li><strong>Cross / A runs the launch sequence.</strong> The robot selects the nearest
+<li><strong><img alt="Cross button" src="doc/media/button-cross.svg" /> runs the launch sequence.</strong> The robot selects the nearest
   configured launch pose for the current HIVE orientation, aims, spins up,
-  and feeds up to four balls. Circle / B, manual stick movement, a D-pad
-  action, R3/L3 mode changes, or an emergency stop cancels the sequence. With
-  the L2/LT modifier, Cross/A resets the odometry pose instead.</li>
-<li><strong>D-pad Up is only a positioning action.</strong> It drives to a launch pose but
+  and feeds up to four balls. <img alt="Circle button" src="doc/media/button-circle.svg" />,
+  manual stick movement, a D-pad action, <img alt="R3 stick button" src="doc/media/button-r3.svg" /> /
+  <img alt="L3 stick button" src="doc/media/button-l3.svg" /> mode changes, or an emergency
+  stop cancels the sequence. Hold <img alt="Hold Cross button" src="doc/media/button-cross-hold.svg" />
+  to run the corner check and reset the odometry pose.</li>
+<li><strong><img alt="D-pad up" src="doc/media/button-dpad-up.svg" /> is only a positioning action.</strong> It drives to a launch pose but
   does not aim, feed, or fire.</li>
 <li><strong>D-pad controls are actions, not team or position selectors.</strong> Alliance
   and start position are chosen by selecting the appropriate OpMode before
   pressing INIT/START.</li>
-<li>Button actions are edge-triggered: pressing and releasing is one action;
-  holding a button generally does not repeat it. For D-pad Down, press once
+<li>A quick press and release runs the tap action; a held face-button icon runs
+  its second action after the configured hold time. For
+  <img alt="D-pad down" src="doc/media/button-dpad-down.svg" />, press once
   for each real, driver-coach-confirmed HIVE tip.</li>
-<li>The L2/LT modifier changes the action for Square/X, Cross/A, and
-  Triangle/Y. Without the modifier, Square/X toggles the intake, Cross/A
-  starts the launch sequence, and Triangle/Y runs the short reverse pulse.</li>
 </ul>
 <h2 id="driving-modes">Driving modes</h2>
 <h3 id="translation-frame-absolute-or-relative">Translation frame: absolute or relative</h3>
 <p>The robot starts in the mode configured by
-<code>FIELD_CENTRIC_DRIVE_DEFAULT</code> in <code>RobotConstants</code>. Press Options (PlayStation)
-or Menu/Start (Xbox) to toggle modes. The Driver Station's <strong>Drive frame</strong>
+<code>FIELD_CENTRIC_DRIVE_DEFAULT</code> in <code>RobotConstants</code>. Press
+<img alt="Options button" src="doc/media/button-options.svg" /> to toggle modes. The Driver Station's <strong>Drive frame</strong>
 status shows the selected mode.</p>
 <ul>
-<li><strong>Absolute (field-relative):</strong> left-stick up/down commands motion along
+<li><strong>Absolute (field-relative):</strong> <img alt="Left stick" src="doc/media/stick-left.svg" /> up/down commands motion along
   field X: toward <code>-X</code> for Blue and <code>+X</code> for Red. Left-stick left/right
   commands motion along field Y. Turning the robot does not change the
   direction a stick input moves it.</li>
-<li><strong>Relative (robot-relative):</strong> left-stick up/down moves toward/away from
+<li><strong>Relative (robot-relative):</strong> <img alt="Left stick" src="doc/media/stick-left.svg" /> up/down moves toward/away from
   the robot's front, and left-stick left/right strafes relative to the robot.</li>
-<li>Right-stick left/right commands rotation. Right-stick up/down has no direct
+<li><img alt="Right stick" src="doc/media/stick-right.svg" /> left/right commands rotation. It has no direct
   turn function in this mode.</li>
 <li>Absolute mode uses odometry heading. If odometry is unavailable, it falls
   back to relative translation and the status reports that fallback.</li>
 <li>The code applies a small stick deadzone and rescales input outside that
   deadzone. Small accidental stick drift should not move the robot.</li>
-<li>L1 selects reduced manual speed; R1 selects full manual speed.</li>
+<li><img alt="L1 button" src="doc/media/button-l1.svg" /> selects reduced manual speed;
+  <img alt="R1 button" src="doc/media/button-r1.svg" /> selects full manual speed.</li>
 </ul>
 <h3 id="heading-mode-r3">Heading mode (R3)</h3>
-<p>Press R3 to switch between direct-turn mode and heading mode. The mode remains
-selected until R3 is pressed again.</p>
+<p>Press <img alt="R3 stick button" src="doc/media/button-r3.svg" /> to switch between direct-turn mode and heading mode. The mode remains
+selected until <img alt="R3 stick button" src="doc/media/button-r3.svg" /> is pressed again.</p>
 <ul>
-<li>Move the right stick away from center to choose a desired <strong>field heading</strong>.
-  The robot turns toward that direction using its heading controller.</li>
-<li>The left stick continues to translate using the selected absolute or
-  relative frame; R3 changes the right-stick function, not the translation
+<li>Move <img alt="Right stick" src="doc/media/stick-right.svg" /> away from center to choose a desired <strong>field heading</strong>
+  (alliance-relative, <code>0° = +X Blue</code>, <code>90° = +Y far</code>, <code>180° = -X Red</code>, <code>270° = -Y audience</code>, CCW+):</li>
+<li><strong>Red:</strong> right = <code>270°</code>, up = <code>0°</code>, left = <code>90°</code>, down = <code>180°</code>.</li>
+<li><strong>Blue:</strong> right = <code>90°</code>, up = <code>180°</code>, left = <code>270°</code>, down = <code>0°</code>.</li>
+<li>Stick deadzone and rescaling match the other drive axes.</li>
+<li><img alt="Left stick" src="doc/media/stick-left.svg" /> continues to translate using the selected absolute or
+  relative frame; <img alt="R3 stick button" src="doc/media/button-r3.svg" /> changes the right-stick function, not translation
   controls.</li>
-<li>Centering the right stick leaves the last heading target in place, so the
-  robot attempts to maintain that heading while the left stick drives.</li>
-<li>This mode requires valid odometry/heading data.</li>
-<li>A heading target is an angle, not a destination. The mode does not drive the
-  robot to a field coordinate.</li>
+<li>Centering <img alt="Right stick" src="doc/media/stick-right.svg" /> leaves the last heading target in place, so the
+  robot maintains that heading while <img alt="Left stick" src="doc/media/stick-left.svg" /> drives.</li>
+<li>This mode uses IMU heading independently of <code>(X, Y)</code> pose validity, so it
+  remains available in <code>POSE_INVALID (REL)</code>. It is disabled in <code>ODO_FAULT</code> or bypass.</li>
+<li><img alt="Circle button" src="doc/media/button-circle.svg" />, <img alt="R3 stick button" src="doc/media/button-r3.svg" /> toggle, and E-stop all cancel heading mode immediately.</li>
 </ul>
-<h3 id="position-and-heading-hold-l3">Position-and-heading hold (L3)</h3>
-<p>Press L3 while stopped at the desired location to capture the current
+<h3 id="position-and-heading-hold">Position-and-heading hold (<img alt="L3 stick button" src="doc/media/button-l3.svg" />)</h3>
+<p>Press <img alt="L3 stick button" src="doc/media/button-l3.svg" /> while stopped at the desired location to capture the current
 odometry position and heading. The robot then applies bounded correction
 based on the difference between the captured pose and its estimated current
 pose.</p>
@@ -349,7 +324,7 @@ pose.</p>
 <li>The controller detects displacement through odometry. There is no force or
   contact sensor, so it cannot identify who or what pushed the robot, and it
   cannot guarantee that holding is safe against every obstruction.</li>
-<li>Press L3 again to disable hold. Manual stick input is ignored while hold is
+<li>Press <img alt="L3 stick button" src="doc/media/button-l3.svg" /> again to disable hold. Manual stick input is ignored while hold is
   active; a valid automated drive task disables hold when it starts.</li>
 <li>Do not use it to brace against another robot, a field structure, or a person.
   It can command the wheels while correcting its estimated position.</li>
@@ -376,33 +351,36 @@ and traction calculations become inactive and the Driver Station reports why.
 The pose can still drift from a wrong starting placement, wheel slip, or
 calibration error without triggering a numeric reliability warning.</p>
 <h3 id="odometry-bypass-and-reset">Odometry bypass and reset</h3>
-<p>Tap <strong>L2 + Square</strong> (PlayStation) or <strong>LT + X</strong> (Xbox) to toggle the global
-odometry-functions bypass. The Driver Station's <strong>Odometry</strong> status shows
-when it is active. This disables field-relative drive, heading mode, position
-hold, virtual walls, traction control, auto-drive routes, and timed parking.
-Robot-relative manual driving and the intake/flywheel/mechanisms remain
-available. A launch sequence can still run, but it skips automatic movement
-to a launch pose; drivers must position and aim the robot themselves. The
-bypass disables odometry-based control use, not sensor sampling for health
-status and pose reset; it does not repair odometry. Tap the same combination
-again to make the assists available once odometry reports reliable samples.
-Field-relative drive, heading mode, and position hold remain deselected and
-must be intentionally selected again with Options/Menu, R3, and L3.
-Traction control stays off and must be explicitly re-enabled.</p>
-<p>Tap <strong>L2 + Cross</strong> (PlayStation) or <strong>LT + A</strong> (Xbox) to set the pose estimate
-to the configured alliance park-corner reset pose (tucked into the corner next
-to the LOADING ZONE, facing the opponent's side). The current values are Blue
-<code>(161.88, -160.88, 180°)</code> (Blue/audience corner) and Red
-<code>(-161.88, 160.88, 0°)</code> (Red/far corner), distinct from the auto-park target.
-This changes only the estimate; it does not move the robot or determine its
-physical position. Use it only with the robot stopped, sticks released, and
-chassis center physically at that exact park-corner location and heading. The
-action cancels active assisted driving and any launch sequence. If odometry
-hardware is unavailable, the reset is rejected and manual robot-relative
-driving remains available.</p>
+<p>Odometry status has three states shown as <code>Odo:</code>:
+- <code>OK</code>: sensors and absolute <code>(X, Y)</code> pose are valid.
+- <code>POSE_INVALID (REL)</code>: IMU and pods still report valid data, but <code>(X, Y)</code> drifted
+  or the corner check was inconclusive. Auto-drive, auto-park, Garden approach,
+  launch-pose navigation, virtual walls, and <img alt="L3 stick button" src="doc/media/button-l3.svg" /> position hold are blocked
+  (<code>Nav: BLOCKED (POSE_INVALID)</code>). Field-relative drive, <img alt="R3 stick button" src="doc/media/button-r3.svg" /> heading mode, manual
+  driving, intake, flywheel/aimer, and stationary launches stay available.
+- <code>FAULT</code>: sensor/IMU data is missing or invalid, or hardware bypass is on.</p>
+<p>Hold <img alt="Hold Square button" src="doc/media/button-square-hold.svg" /> for the configured
+<code>GAMEPAD_SECOND_FUNCTION_HOLD_MS</code> duration (default 1000 ms) to toggle the
+odometry-functions bypass. Toggling bypass leaves <code>POSE_INVALID</code> untouched so a
+drifted pose is not confused with faulty hardware.</p>
+<p>Hold <img alt="Hold Cross button" src="doc/media/button-cross-hold.svg" /> for the configured
+<code>GAMEPAD_SECOND_FUNCTION_HOLD_MS</code> duration (default 1000 ms), with sticks released,
+no E-stop, bypass off, and no active launch or auto-drive, to run a short
+two-axis low-power corner check (outside virtual walls and traction control,
+with current, stall, and timeout stops). The robot sets the pose to the alliance corner
+(<code>Blue (161.88, -160.88, 180°)</code> or <code>Red (-161.88, 160.88, 0°)</code>). Only a clean,
+confirmed check clears <code>POSE_INVALID</code>; otherwise status stays <code>POSE_INVALID (REL)</code>.
+Moving a stick, tapping <img alt="Circle button" src="doc/media/button-circle.svg" />, or triggering E-stop cancels the check without
+overwriting the pose.</p>
+<p>Hold <img alt="Hold Circle button" src="doc/media/button-circle-hold.svg" /> for the same configured duration
+to mark the current absolute pose <code>POSE_INVALID (REL)</code>. This blocks absolute
+navigation while leaving relative driving available; use
+<img alt="Hold Cross button" src="doc/media/button-cross-hold.svg" /> for the corner
+check above to verify and reset the pose.</p>
 <h3 id="traction-control">Traction control</h3>
-<p>Traction control starts <strong>off</strong>. Tap <strong>L2 + Triangle</strong> (PlayStation) or
-<strong>LT + Y</strong> (Xbox) to toggle it. It
+<p>Traction control starts <strong>off</strong>. Hold <img alt="Hold Triangle button" src="doc/media/button-triangle-hold.svg" />
+for the configured <code>GAMEPAD_SECOND_FUNCTION_HOLD_MS</code> duration (default 1000 ms)
+to toggle it. It
 compares the four drive encoder speeds with translation from the odometry pods
 and rotation from the IMU. When sustained slip is detected, it smoothly scales
 all four wheel powers together, preserving the mecanum strafe and turn ratios.
@@ -421,29 +399,29 @@ is clear. They are not substitutes for a driver watching the robot.</p>
 <table>
 <thead>
 <tr>
-<th>D-pad</th>
+<th>Button</th>
 <th>Task</th>
 <th>Current behavior</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Left</td>
+<td><img alt="D-pad left" src="doc/media/button-dpad-left.svg" /></td>
 <td>Auto-park</td>
 <td>Drives toward the configured alliance Loading Zone target. Reaching the target is not a guarantee of official scoring; confirm the whole robot/zone position at match end.</td>
 </tr>
 <tr>
-<td>Right</td>
+<td><img alt="D-pad right" src="doc/media/button-dpad-right.svg" /></td>
 <td>Garden approach</td>
 <td>Drives toward a Garden staging pose. It does not collect, score, or place a game element.</td>
 </tr>
 <tr>
-<td>Up</td>
+<td><img alt="D-pad up" src="doc/media/button-dpad-up.svg" /></td>
 <td>Nearest launch pose</td>
 <td>Drives to the nearest configured launch pose for the current HIVE state.</td>
 </tr>
 <tr>
-<td>Down</td>
+<td><img alt="D-pad down" src="doc/media/button-dpad-down.svg" /></td>
 <td>HIVE state confirmation</td>
 <td>Toggles the software's HIVE orientation state after the drive coach confirms a legal tip. It does not sense a tip and does not command contact with the HIVE.</td>
 </tr>
@@ -468,9 +446,9 @@ is clear. They are not substitutes for a driver watching the robot.</p>
 <li>Keep watching the robot, the path, and other teams. An odometry error,
   unexpected obstacle, or wrong alliance/start pose can make a planned route
   unsafe.</li>
-<li>Moving the left stick cancels the active auto-drive so the driver can take
+<li>Moving <img alt="Left stick" src="doc/media/stick-left.svg" /> cancels the active auto-drive so the driver can take
   over. Other drive-mode changes, a new D-pad task, an emergency stop, or an
-  invalid navigation state can also stop/cancel the task. Circle / B cancels
+  invalid navigation state can also stop/cancel the task. <img alt="Circle button" src="doc/media/button-circle.svg" /> cancels
   the active auto-drive immediately.</li>
 <li>If an auto task stops early, read the Driver Station status/telemetry, check
   the robot's real position and clearances, and do not repeatedly retry the
@@ -505,9 +483,9 @@ validated on the team's physical field.</p>
 <a href="doc/field-reference.md"><code>field-reference.md</code></a> for the coordinate convention,
 field feature references, start poses, and simplified obstacle model.</p>
 <h2 id="intake-aimer-and-launch-sequence">Intake, aimer, and launch sequence</h2>
-<h3 id="launch-sequence-cross-a">Launch sequence (Cross / A)</h3>
+<h3 id="launch-sequence">Launch sequence (<img alt="Cross button" src="doc/media/button-cross.svg" />)</h3>
 <ul>
-<li>Press Cross / A once to start the nonblocking launch sequence. For scoring,
+<li>Tap <img alt="Cross button" src="doc/media/button-cross.svg" /> once to start the nonblocking launch sequence. For scoring,
   it requires odometry and a valid pose for the selected alliance and current
   HIVE orientation. It moves to the nearest configured pose, aims, spins up,
   and feeds balls one at a time.</li>
@@ -524,28 +502,31 @@ field feature references, start poses, and simplified obstacle model.</p>
 <li>Feeder positions in <code>RobotConstants</code> are provisional travel placeholders,
   not robot-calibrated positions. Verify the pusher and stopper move freely
   and in the intended direction before using the launcher.</li>
-<li>Circle / B cancels safely. Stick movement, a D-pad action, changing R3/L3
+<li><img alt="Circle button" src="doc/media/button-circle.svg" /> cancels safely. Stick movement, a D-pad action, changing <img alt="R3 stick button" src="doc/media/button-r3.svg" /> / <img alt="L3 stick button" src="doc/media/button-l3.svg" />
   modes, and the global emergency stop also cancel it. The launch sequence
   controls the drivetrain while active; do not approach the robot or launcher.</li>
-<li>D-pad Up only pre-positions the robot. It does not start the flywheel or feed
+<li><img alt="D-pad up" src="doc/media/button-dpad-up.svg" /> only pre-positions the robot. It does not start the flywheel or feed
   a ball.</li>
-<li>If the flywheel has latched an automatic subsystem stop, the first Cross / A
-  press clears that latch and does not launch. Inspect the fault before
-  pressing Cross / A again.</li>
+<li>If the flywheel has latched an automatic subsystem stop, the first tap of
+  <img alt="Cross button" src="doc/media/button-cross.svg" /> clears that latch and does not
+  launch. Inspect the fault before
+  tapping <img alt="Cross button" src="doc/media/button-cross.svg" /> again.</li>
 </ul>
-<h3 id="intake-square-x-and-triangle-y">Intake (Square / X and Triangle / Y)</h3>
+<h3 id="intake-and">Intake (<img alt="Square button" src="doc/media/button-square.svg" /> and <img alt="Triangle button" src="doc/media/button-triangle.svg" />)</h3>
 <ul>
-<li>Press Square / X to toggle the intake on or off.</li>
-<li>Press Triangle / Y for a short reverse pulse to clear or reposition a game
+<li>Tap <img alt="Square button" src="doc/media/button-square.svg" /> to toggle the intake on or off.</li>
+<li>Tap <img alt="Triangle button" src="doc/media/button-triangle.svg" /> for a short reverse pulse to clear or reposition a game
   element. If the intake was off, this action enables it before running the
   reverse pulse.</li>
-<li>The intake controller monitors motor speed and can automatically try a
-  bounded reverse/super-speed recovery when it detects a jam. If recovery
-  fails or a configured hardware fault occurs, it can latch an intake
-  emergency stop.</li>
-<li>If the intake has latched a stop, the first Square / X press clears the
-  latch and leaves the intake off. Check for a jam or hardware issue before
-  using Square / X again.</li>
+<li>The intake controller monitors motor speed and current. When it detects a
+  jam or sustained high current (<code>&gt;= 6.5 A</code>), it runs up to two automatic
+  reverse/super-speed recovery cycles (with a longer second reverse pulse)
+  before latching an intake emergency stop. The retry counter resets after
+  normal operation.</li>
+<li>If the intake has latched a stop, the first tap of
+  <img alt="Square button" src="doc/media/button-square.svg" /> clears the latch and leaves the
+  intake off. Check for a jam or hardware issue before
+  tapping <img alt="Square button" src="doc/media/button-square.svg" /> again.</li>
 </ul>
 <h3 id="aimer-and-ball-color-detection">Aimer and ball-color detection</h3>
 <p>The aimer uses its color sensor to classify incoming game elements:</p>
@@ -555,15 +536,17 @@ field feature references, start poses, and simplified obstacle model.</p>
 <li>An opponent-color large ball does not cause the Aimer itself to change
   position. The launch sequence commands the wide guide opening and low-speed
   ejection for a recognized opponent ball.</li>
-<li>If the reading is too dim, weak, or ambiguous, the sensor may report
-  <code>UNKNOWN</code>; the aimer then has no reliable new classification to act on.</li>
+<li>If the reading is too dim, weak, saturated by glare, or ambiguous, the sensor
+  reports <code>UNKNOWN</code> so the aimer does not act on bad data. Transient read errors
+  are caught without crashing and recover automatically after valid reads return.</li>
 </ul>
 <p>The launch sequence requires a known ball classification. Sensor readings can
 still be wrong or stale; the operator must verify the ball and follow the
 manual and team procedures.</p>
 <h2 id="emergency-stop-and-fault-recovery">Emergency stop and fault recovery</h2>
 <h3 id="global-emergency-stop-gesture">Global emergency stop gesture</h3>
-<p>Hold <strong>both triggers on the same gamepad</strong> (L2 + R2, or LT + RT). Both trigger
+<p>Hold <img alt="Hold L2" src="doc/media/button-l2-hold.svg" /> + <img alt="Hold R2" src="doc/media/button-r2-hold.svg" />
+on the same gamepad. Both trigger
 values must exceed the configured 85% threshold for at least 150 ms. Either
 Gamepad 1 or Gamepad 2 can trigger it.</p>
 <p>The global E-stop latches. While latched, ordinary driving and mechanism
@@ -573,15 +556,18 @@ robot power, and it should not be assumed to disable every servo or external
 device. Use the team's physical power-disconnect procedure if the robot is
 unsafe.</p>
 <h3 id="clearing-a-stop">Clearing a stop</h3>
-<p>Hold <strong>Back / Share</strong> on either gamepad for at least 500 ms. This clears the
+<p>Hold <img alt="Hold Share" src="doc/media/button-share-hold.svg" /> on either gamepad for at least
+500 ms. This clears the
 global latch and subsystem E-stop latches. Normal control resumes as soon as
 the global latch clears. Keep the sticks centered and buttons released while
 resetting; any held manual input can command the robot immediately afterward.</p>
 <p>Some subsystem buttons have a cautious first-press behavior:</p>
 <ul>
-<li>If the flywheel E-stop is latched, the first Cross / A press clears it but
+<li>If the flywheel E-stop is latched, the first tap of
+  <img alt="Cross button" src="doc/media/button-cross.svg" /> clears it but
   does not start the launch sequence.</li>
-<li>If the intake E-stop is latched, the first Square / X press clears it but
+<li>If the intake E-stop is latched, the first tap of
+  <img alt="Square button" src="doc/media/button-square.svg" /> clears it but
   leaves the intake off.</li>
 <li>Inspect the mechanism and the reported reason before commanding it again.</li>
 </ul>
@@ -591,12 +577,53 @@ robot.</p>
 <h3 id="controller-rumble-alerts">Controller rumble alerts</h3>
 <p>Both gamepads give <strong>three rumble blips</strong> when a new motor warning/error or
 global/subsystem E-stop is reported. A short, softer pulse on both controllers
-means L3 position hold is ignoring stick movement. That lock pulse happens
+means <img alt="L3 stick button" src="doc/media/button-l3.svg" /> position hold is ignoring stick movement. That lock pulse happens
 once while input remains blocked; release the sticks before another pulse can
 occur. Fault alerts take priority over a lock pulse.</p>
 <p>Rumble is an attention cue, not a diagnosis or a safety cutoff. Read the
 Driver Station alert and follow the stop procedure above. Controller hardware
 or connection settings may not support vibration.</p>
+<h3 id="automatic-fault-detection-and-recovery">Automatic fault detection and recovery</h3>
+<p>The TeleOp code handles transient issues automatically and degrades safely when
+a fault persists:</p>
+<table>
+<thead>
+<tr>
+<th>Subsystem</th>
+<th>Detection</th>
+<th>Automatic action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Odometry / IMU</td>
+<td>NaN, bad <code>dt</code>, read exception, translation jump, frozen pods</td>
+<td>Recovers sensor fault after <code>5</code> good samples into <code>POSE_INVALID (REL)</code>. Translation jumps and frozen pods (<code>600 ms</code> moving/turning with zero pod change) block absolute nav while keeping IMU heading and field-relative drive active.</td>
+</tr>
+<tr>
+<td>DriveTrain</td>
+<td>Battery <code>&lt; 10.5 V</code>, motor current <code>&gt;= 6.5 A</code>, encoder fault</td>
+<td>Scales drive power smoothly to <code>70%</code> during brownout (recovers at <code>&gt;= 11.2 V</code>), throttles to <code>75%</code> on high current (hard E-stop remains at <code>8.5 A</code>), and disables traction control if a drive encoder faults.</td>
+</tr>
+<tr>
+<td>FlyWheel</td>
+<td>Stall, PID saturation, low/invalid voltage</td>
+<td>Runs one bounded reverse pulse (<code>-0.35</code>, <code>180 ms</code>) + coast (<code>120 ms</code>) before latching stall E-stop. Resets PID windup after <code>500 ms</code> saturation (<code>1500 ms</code> cooldown). Overspeed, encoder fault, and overcurrent trigger immediate E-stop.</td>
+</tr>
+<tr>
+<td>Intake</td>
+<td>Jam stall, pre-stall current (<code>&gt;= 6.5 A</code>, <code>180 ms</code>)</td>
+<td>Up to <code>2</code> reverse/super-speed recovery cycles (second reverse <code>1.5×</code> longer) before latching intake E-stop. Counter resets after <code>2.5 s</code> normal operation.</td>
+</tr>
+<tr>
+<td>Aimer / Color</td>
+<td>Read exception, negative RGB, glare (<code>R,G,B &gt;= 254</code>, <code>400 ms</code>)</td>
+<td>Returns <code>UNKNOWN</code> instead of crashing or misclassifying; clears fault after <code>5</code> valid reads.</td>
+</tr>
+</tbody>
+</table>
+<p>Short telemetry tags (<code>Odo</code>, <code>Nav</code>, <code>Brownout</code>, <code>Power limit</code>, <code>Flywheel</code>,
+<code>Intake</code>, <code>Color</code>) appear on the Driver Station only when active.</p>
 <h3 id="reading-the-driver-station-status">Reading the Driver Station status</h3>
 <p>The OpMode's telemetry panel is intended to make the current robot state and
 faults visible:</p>
@@ -770,8 +797,10 @@ placed. Verify the starting position and heading yourself.</p>
 Odometry tracks movement from sensors; it is not field vision and does not
 automatically correct an incorrect starting placement. Wheel slip, collisions,
 encoder faults, or incorrect calibration can make the estimate drift.</p>
-<p>Circle / B remains the cancel control. The deliberate reset is L2 + Cross
-(PlayStation) or LT + A (Xbox); see <a href="#odometry-bypass-and-reset">Odometry bypass and reset</a>
+<p>Tap <img alt="Circle button" src="doc/media/button-circle.svg" /> to cancel. Hold
+<img alt="Hold Circle button" src="doc/media/button-circle-hold.svg" /> to mark the pose
+invalid; hold <img alt="Hold Cross button" src="doc/media/button-cross-hold.svg" /> to run the
+deliberate pose reset. See <a href="#odometry-bypass-and-reset">Odometry bypass and reset</a>
 for the required physical location and stationary-robot warning.</p>
 <h3 id="configured-start-poses">Configured start poses</h3>
 <p>The manual does not define three numbered robot start spots: G304 requires
@@ -807,11 +836,17 @@ auto-park targets.</p>
 </tr>
 <tr>
 <td>Unknown fallback</td>
-<td>Same as position 2</td>
-<td>Same as position 2</td>
+<td>Starts in <code>REL_ONLY (POSE_INVALID)</code></td>
+<td>Starts in <code>REL_ONLY (POSE_INVALID)</code></td>
 </tr>
 </tbody>
 </table>
+<p><code>TeleOp - Blue Start Pos Unk</code> and <code>TeleOp - Red Start Pos Unk</code> start with
+<code>Odo: POSE_INVALID (REL)</code> and <code>Nav: BLOCKED (POSE_INVALID)</code>. Field-relative
+drive, <img alt="R3 stick button" src="doc/media/button-r3.svg" /> heading mode, traction control, manual driving, intake, and
+stationary launches work immediately; auto-drive, auto-park, Garden approach,
+and L3 hold stay blocked until a clean
+<img alt="Hold Cross button" src="doc/media/button-cross-hold.svg" /> corner check.</p>
 <p>Position 1 and 2 touch the alliance wall; Position 3 touches the far wall for
 Blue and the audience wall for Red. The loading-zone shading and distinct
 locations are plotted in the field diagram. Confirm the event's tape and
@@ -840,7 +875,7 @@ and event setup before competition.</p>
   not a solid obstacle.</li>
 <li>The HIVE has upward- and downward-facing CELLS. Under G417, the robot may
   not manipulate the HIVE; a HIVE TIP must be caused by launching a scoring
-  element into an upward-facing CELL. D-pad Down is only a human-confirmed
+  element into an upward-facing CELL. <img alt="D-pad down" src="doc/media/button-dpad-down.svg" /> is only a human-confirmed
   software state update after a legal tip.</li>
 </ul>
 <h3 id="field-features-used-by-the-code">Field features used by the code</h3>
@@ -930,17 +965,18 @@ entries are finite, so the code treats them as usable targets even though they
 have not been field-verified. A <code>NaN</code> entry is treated as unconfigured and is
 skipped; if neither pose for the current HIVE state is usable, the robot
 reports the issue instead of starting the drive.</p>
-<p>When D-pad Up is pressed, the code chooses the nearer configured pose in the
+<p>When <img alt="D-pad up" src="doc/media/button-dpad-up.svg" /> is pressed, the code chooses the nearer configured pose in the
 active pair based on estimated position. Invalid entries are skipped; if only
 one pose in the pair is configured, that one is used. Heading is not used to
 decide which pose is nearer; the heading is used as the pose target after
 selection. Configure both entries in each pair to make the two-option
 selection useful, and all four per alliance to support both HIVE states.</p>
-<p>D-pad Down flips the software's HIVE-state flag between the two pairs. The
+<p><img alt="D-pad down" src="doc/media/button-dpad-down.svg" /> flips the software's HIVE-state flag between the two pairs. The
 program does <strong>not</strong> observe or infer a HIVE tip. The drive coach must confirm
-that a legal tip occurred, then press Down once. If the HIVE tips again, press
-Down once again to switch back to the other pair. A wrong confirmation makes
-D-pad Up choose from the wrong pair.</p>
+that a legal tip occurred, then press <img alt="D-pad down" src="doc/media/button-dpad-down.svg" />
+once. If the HIVE tips again, press <img alt="D-pad down" src="doc/media/button-dpad-down.svg" />
+once again to switch back to the other pair. A wrong confirmation makes
+<img alt="D-pad up" src="doc/media/button-dpad-up.svg" /> choose from the wrong pair.</p>
 <p>After editing the arrays, compile/deploy and test each pose at low speed with
 the robot attended. Check alliance mirroring, heading direction, stop
 clearance, and that the robot does not intersect the HIVE, walls, or other
@@ -956,7 +992,7 @@ field setup changes.</p>
 <li>Test position hold without pushing the robot or bracing it against a person,
   field structure, or another robot. Confirm B cancels the active assist.</li>
 <li>Configure and verify the launch poses on the actual field before using
-  D-pad Up. Stop if motion and telemetry disagree; do not retry an unexplained
+  <img alt="D-pad up" src="doc/media/button-dpad-up.svg" />. Stop if motion and telemetry disagree; do not retry an unexplained
   blocked or failed path.</li>
 </ul>
 <h3 id="virtual-wall-and-traction-checks">Virtual-wall and traction checks</h3>
@@ -969,21 +1005,26 @@ field setup changes.</p>
 <li>With the robot still on blocks and a spotter at the Driver Station, use
    brief low-power commands toward a modeled field edge. Confirm the wall
    status reports slowing/intervention and that commands tangent to the edge
-   or away from it remain available. Tap L2 + Square / LT + X and confirm the
+   or away from it remain available. Hold
+   <img alt="Hold Square button" src="doc/media/button-square-hold.svg" /> for the configured duration and confirm the
    Driver Station reports bypass, field-relative and assisted controls are
    unavailable, and robot-relative manual control still works. Tap again to
    restore; do not rely on this check to prove field calibration or collision
    protection.</li>
-<li>Do not test the park-corner pose reset on blocks or at an arbitrary location.
-   At a practice field, place the stationary robot at the exact configured
-   alliance park-corner reset pose and heading, release all sticks, then tap
-   L2 + Cross / LT + A. Verify the reported pose before trying any
-   field-relative assist.</li>
+<li>Verify the configured <img alt="Hold Cross button" src="doc/media/button-cross-hold.svg" /> on blocks first (with drive encoders active):
+   it should finish as <code>POSE_INVALID (X slip/blocks)</code> or timeout without
+   clearing <code>POSE_INVALID</code>. On a practice field, place the stationary robot in
+   the alliance park corner (Blue <code>180°</code>, Red <code>0°</code>), release all sticks, and
+   hold <img alt="Hold Cross button" src="doc/media/button-cross-hold.svg" /> for the configured duration. Confirm the brief backward then left push seats
+   against both walls and reports <code>Odo reset: OK (corner verified)</code> and <code>Odo: OK</code>.
+   Confirm <img alt="Circle button" src="doc/media/button-circle.svg" />, stick input, and E-stop abort the check immediately
+   without overwriting the pose.</li>
 <li>Keep traction control off while the robot is lifted; free-spinning wheels
    without matching pod motion resemble slip. Lower the robot onto a clear,
    level practice area. At reduced speed, test straight driving, strafing, and
-   turning with traction control off, then toggle it on with L2 + Triangle /
-   LT + Y.
+   turning with traction control off, then hold
+   <img alt="Hold Triangle button" src="doc/media/button-triangle-hold.svg" /> for the configured
+   duration to toggle it on.
    Confirm it does not cut power during normal motion and that any reduction
    recovers smoothly. Do not deliberately induce wheel slip.</li>
 <li>If odometry warnings appear, wheel directions are wrong, walls intervene

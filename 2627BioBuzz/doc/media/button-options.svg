@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="20" viewBox="0 0 42 24" role="img" aria-labelledby="title">
+  <title id="title">Options button</title>
+  <rect x="3" y="3" width="36" height="18" rx="4" fill="#fff" stroke="#111" stroke-width="1.5"/>
+  <text x="21" y="15.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="6" font-weight="700" fill="#111">OPTIONS</text>
+</svg>

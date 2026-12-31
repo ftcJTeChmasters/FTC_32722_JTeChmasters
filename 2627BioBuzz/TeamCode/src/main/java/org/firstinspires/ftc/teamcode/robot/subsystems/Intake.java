@@ -41,6 +41,9 @@ public class Intake {
 
     // Stall recovery: 0 = none, 1 = reversing, 2 = forward super retry
     private int recoveryStage = 0;
+    private int jamRecoveryAttempts = 0;
+    private long lastHealthyRunMs = 0L;
+    private long preStallCurrentSinceMs = -1L;
 
     private double lastSpeed = 0.0;
     private double lastCommandedPower = 0.0;
@@ -93,6 +96,9 @@ public class Intake {
         this.enabled = enable;
         this.wasEnabled = enable;
         this.recoveryStage = 0;
+        this.jamRecoveryAttempts = 0;
+        this.preStallCurrentSinceMs = -1L;
+        this.lastHealthyRunMs = now;
         if (enable) {
             enterState(RobotConstants.INTAKE_MOTOR_IDLE, now);
         } else {
@@ -125,6 +131,8 @@ public class Intake {
         enabled = false;
         wasEnabled = false;
         recoveryStage = 0;
+        jamRecoveryAttempts = 0;
+        preStallCurrentSinceMs = -1L;
         enterState(RobotConstants.INTAKE_MOTOR_STOPPED, System.currentTimeMillis());
         setSpeed(0.0);
     }
@@ -157,6 +165,10 @@ public class Intake {
 
     public int getRecoveryStage() {
         return recoveryStage;
+    }
+
+    public int getJamRecoveryAttempts() {
+        return jamRecoveryAttempts;
     }
 
     /** Returns human-readable name for the current intake state. */
@@ -224,12 +236,15 @@ public class Intake {
 
             } else if (currentState == RobotConstants.INTAKE_MOTOR_REVERSE) {
                 setSpeed(RobotConstants.INTAKE_MOTOR_REVERSE_SPEED);
+                long reverseDurationMs = jamRecoveryAttempts > 0
+                        ? (long) (RobotConstants.INTAKE_REVERSE_TIME_MS * RobotConstants.INTAKE_RETRY_REVERSE_TIME_FACTOR)
+                        : RobotConstants.INTAKE_REVERSE_TIME_MS;
 
                 if (stalled) {
                     recoveryStage = 2;
                     enterState(RobotConstants.INTAKE_MOTOR_SUPER, now);
                     setSpeed(RobotConstants.INTAKE_MOTOR_SUPER_SPEED);
-                } else if (elapsedInState >= RobotConstants.INTAKE_REVERSE_TIME_MS) {
+                } else if (elapsedInState >= reverseDurationMs) {
                     recoveryStage = 0;
                     enterState(RobotConstants.INTAKE_MOTOR_NORMAL, now);
                     setSpeed(RobotConstants.INTAKE_MOTOR_SPEED);
@@ -238,14 +253,24 @@ public class Intake {
             } else if (currentState == RobotConstants.INTAKE_MOTOR_SUPER) {
                 if (stalled) {
                     if (recoveryStage >= 2) {
-                        recoveryStage = 0;
-                        enterState(RobotConstants.INTAKE_MOTOR_STOPPED, now);
-                        setSpeed(0.0);
-                        if (RobotConstants.AUTO_ESTOP_INTAKE_ENABLED
-                                && RobotConstants.AUTO_ESTOP_INTAKE_ON_JAM_FAIL) {
-                            enabled = false;
-                            wasEnabled = false;
-                            emergencyStop.triggerSubsystem(SUBSYSTEM_KEY, "JAMMED: Reverse + super retry failed");
+                        if (jamRecoveryAttempts + 1 < RobotConstants.INTAKE_MAX_JAM_RECOVERIES) {
+                            jamRecoveryAttempts++;
+                            recoveryStage = 1;
+                            preStallCurrentSinceMs = -1L;
+                            enterState(RobotConstants.INTAKE_MOTOR_REVERSE, now);
+                            setSpeed(RobotConstants.INTAKE_MOTOR_REVERSE_SPEED);
+                        } else {
+                            recoveryStage = 0;
+                            jamRecoveryAttempts = 0;
+                            preStallCurrentSinceMs = -1L;
+                            enterState(RobotConstants.INTAKE_MOTOR_STOPPED, now);
+                            setSpeed(0.0);
+                            if (RobotConstants.AUTO_ESTOP_INTAKE_ENABLED
+                                    && RobotConstants.AUTO_ESTOP_INTAKE_ON_JAM_FAIL) {
+                                enabled = false;
+                                wasEnabled = false;
+                                emergencyStop.triggerSubsystem(SUBSYSTEM_KEY, "JAMMED: Reverse + super retry failed");
+                            }
                         }
                     } else {
                         recoveryStage = 1;
@@ -261,15 +286,36 @@ public class Intake {
                 }
 
             } else if (currentState == RobotConstants.INTAKE_MOTOR_NORMAL) {
-                if (stalled) {
+                double currentAmps = faultDetector.getLastCurrentAmps();
+                boolean highCurrent = Double.isFinite(currentAmps)
+                        && currentAmps >= RobotConstants.INTAKE_PRE_STALL_CURRENT_AMPS;
+                boolean preStallTriggered = false;
+                if (highCurrent) {
+                    if (preStallCurrentSinceMs < 0L) {
+                        preStallCurrentSinceMs = now;
+                    } else if (now - preStallCurrentSinceMs >= RobotConstants.INTAKE_PRE_STALL_TIMEOUT_MS) {
+                        preStallTriggered = true;
+                    }
+                } else {
+                    preStallCurrentSinceMs = -1L;
+                }
+
+                if (stalled || preStallTriggered) {
                     recoveryStage = 1;
+                    preStallCurrentSinceMs = -1L;
+                    lastHealthyRunMs = now;
                     enterState(RobotConstants.INTAKE_MOTOR_REVERSE, now);
                     setSpeed(RobotConstants.INTAKE_MOTOR_REVERSE_SPEED);
                 } else if (spinupSettled && absSpeed < RobotConstants.INTAKE_MOTOR_SUPER_START_SPEED) {
+                    lastHealthyRunMs = now;
                     enterState(RobotConstants.INTAKE_MOTOR_SUPER, now);
                     setSpeed(RobotConstants.INTAKE_MOTOR_SUPER_SPEED);
                 } else {
                     setSpeed(RobotConstants.INTAKE_MOTOR_SPEED);
+                    if (jamRecoveryAttempts > 0
+                            && now - lastHealthyRunMs >= RobotConstants.INTAKE_RECOVERY_RESET_MS) {
+                        jamRecoveryAttempts = 0;
+                    }
 
                     recordSpeedSample(speed, now);
                     if (isStable(now)) {
@@ -334,6 +380,7 @@ public class Intake {
         server.setSubsystemTelemetry("intake", "stallDetected", isStallDetected());
         server.setSubsystemTelemetry("intake", "encoderFault", isEncoderFault());
         server.setSubsystemTelemetry("intake", "recoveryStage", recoveryStage);
+        server.setSubsystemTelemetry("intake", "jamRecoveryAttempts", jamRecoveryAttempts);
         server.setSubsystemTelemetry("intake", "error", faultDetector.getPrimaryError().name());
         server.setSubsystemTelemetry("intake", "emergencyStopped", isEStopped());
     }

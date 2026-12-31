@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 820" role="img" aria-labelledby="title description">
   <title id="title">BIOBUZZ field map with coordinates and robot landmarks</title>
-  <desc id="description">A scaled field-coordinate map showing three distinct alliance start poses, the approximate Loading Zones and park targets, Garden strips, HIVE cells, and Flowers. No driving route is shown.</desc>
+  <desc id="description">A scaled field-coordinate map showing three distinct alliance start poses, the approximate Loading Zones, park and Garden staging targets, Garden strips, HIVE cells, and Flowers. No driving route is shown.</desc>
   <defs>
     <marker id="axis" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
       <path d="M0 0 L12 6 L0 12 Z" fill="#354553"/>
@@ -63,7 +63,7 @@
   <rect x="581" y="117" width="96" height="9" class="garden"/>
   <text x="629" y="144" text-anchor="middle" class="tiny">Blue Garden tape</text>
   <rect x="89" y="704" width="96" height="9" class="garden"/>
-  <text x="196" y="710" class="tiny">Red Garden tape</text>
+  <text x="89" y="698" class="tiny">Red Garden tape</text>
 
   <rect x="280" y="334" width="17" height="162" rx="8.5" class="hiveSupport"/>
   <rect x="469" y="334" width="17" height="162" rx="8.5" class="hiveSupport"/>
@@ -109,9 +109,7 @@
     <circle cx="153" cy="235" r="10" class="redTarget"/>
     <text x="142" y="253" text-anchor="end" class="tiny redText">Red park target</text>
     <rect x="621" y="155" width="14" height="14" transform="rotate(45 628 162)" fill="#fff" stroke="#175b78" stroke-width="2"/>
-    <text x="610" y="181" text-anchor="end" class="tiny blueText">Blue Garden approach</text>
     <rect x="131" y="661" width="14" height="14" transform="rotate(45 138 668)" fill="#fff" stroke="#8a3b3b" stroke-width="2"/>
-    <text x="154" y="655" class="tiny redText">Red Garden approach</text>
   </g>
 
   <rect x="714" y="115" width="380" height="600" rx="14" class="card"/>
@@ -131,7 +129,7 @@
   <circle cx="750" cy="435" r="8" class="target"/>
   <text x="770" y="440" class="small">Auto-park target (code target, not zone edge).</text>
   <rect x="742" y="457" width="14" height="14" transform="rotate(45 749 464)" fill="#fff" stroke="#175b78" stroke-width="2"/>
-  <text x="770" y="470" class="small">Garden staging target, not scoring/contact point.</text>
+  <text x="770" y="470" class="small">Garden target; diamond color shows alliance.</text>
   <circle cx="750" cy="500" r="8" class="flower"/>
   <text x="770" y="505" class="small">Flower reference center in software model.</text>
   <rect x="742" y="522" width="6" height="16" class="hiveSupport"/>

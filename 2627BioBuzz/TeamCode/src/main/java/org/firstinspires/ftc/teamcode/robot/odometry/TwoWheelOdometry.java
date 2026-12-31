@@ -44,8 +44,17 @@ public class TwoWheelOdometry {
     private double velocityYCentimetersPerSecond = 0.0;
     private double angularVelocityRadiansPerSecond = 0.0;
     private long lastUpdateNanos;
+    private long lastHeadingUpdateNanos;
     private boolean hasValidUpdate;
-    private boolean reliabilityFaultLatched;
+    private boolean hasValidHeadingUpdate;
+    private boolean imuFaultLatched;
+    private boolean podFaultLatched;
+    private boolean poseInvalid;
+    private int consecutiveGoodHeadingSamples;
+    private int consecutiveGoodPodSamples;
+    private boolean autoRecovered;
+    private String faultReason = "";
+    private String poseInvalidReason = "";
 
     private int currentForwardTicks = 0;
     private int currentStrafeTicks = 0;
@@ -67,7 +76,9 @@ public class TwoWheelOdometry {
         lastForwardTicks = currentForwardTicks;
         lastStrafeTicks = currentStrafeTicks;
         lastRawHeadingRadians = readRawImuYawRadians();
-        lastUpdateNanos = System.nanoTime();
+        long nowNanos = System.nanoTime();
+        lastUpdateNanos = nowNanos;
+        lastHeadingUpdateNanos = nowNanos;
     }
 
     /**
@@ -75,24 +86,87 @@ public class TwoWheelOdometry {
      */
     public void update() {
         long nowNanos = System.nanoTime();
-        currentForwardTicks = forwardPod.getCurrentPosition();
-        currentStrafeTicks = strafePod.getCurrentPosition();
+        boolean podReadOk = true;
+        try {
+            currentForwardTicks = forwardPod.getCurrentPosition();
+            currentStrafeTicks = strafePod.getCurrentPosition();
+        } catch (RuntimeException e) {
+            podReadOk = false;
+        }
         double rawHeadingRadians = readRawImuYawRadians();
 
         int deltaForwardTicks = currentForwardTicks - lastForwardTicks;
         int deltaStrafeTicks = currentStrafeTicks - lastStrafeTicks;
         double deltaTimeSeconds = (nowNanos - lastUpdateNanos) / 1_000_000_000.0;
+        boolean validTime = Double.isFinite(deltaTimeSeconds)
+                && deltaTimeSeconds > 0.0
+                && deltaTimeSeconds <= RobotConstants.ODOMETRY_MAX_SAMPLE_INTERVAL_SECONDS;
         boolean validHeading = Double.isFinite(rawHeadingRadians);
         double deltaTheta = validHeading
                 ? wrapRadians(rawHeadingRadians - lastRawHeadingRadians)
                 : Double.NaN;
 
-        lastForwardTicks = currentForwardTicks;
-        lastStrafeTicks = currentStrafeTicks;
+        if (podReadOk) {
+            lastForwardTicks = currentForwardTicks;
+            lastStrafeTicks = currentStrafeTicks;
+        }
         if (validHeading) {
             lastRawHeadingRadians = rawHeadingRadians;
         }
         lastUpdateNanos = nowNanos;
+
+        if (!validTime) {
+            imuFaultLatched = true;
+            podFaultLatched = true;
+            hasValidUpdate = false;
+            hasValidHeadingUpdate = false;
+            consecutiveGoodHeadingSamples = 0;
+            consecutiveGoodPodSamples = 0;
+            faultReason = "dt invalid";
+            velocityXCentimetersPerSecond = 0.0;
+            velocityYCentimetersPerSecond = 0.0;
+            angularVelocityRadiansPerSecond = 0.0;
+            reportTelemetry();
+            return;
+        }
+
+        // Heading (IMU) update is tracked separately from (X, Y) pose validity.
+        boolean headingSampleOk = validHeading
+                && Math.abs(Math.toDegrees(deltaTheta)) <= RobotConstants.ODOMETRY_MAX_SAMPLE_HEADING_DEGREES;
+        if (headingSampleOk) {
+            if (imuFaultLatched) {
+                consecutiveGoodHeadingSamples++;
+                if (consecutiveGoodHeadingSamples >= RobotConstants.ODOMETRY_RECOVERY_GOOD_SAMPLES) {
+                    imuFaultLatched = false;
+                    autoRecovered = true;
+                    markPoseInvalid("glitch");
+                    if (!podFaultLatched) {
+                        faultReason = "";
+                    }
+                }
+            }
+            headingRadians = wrapRadians(headingRadians + deltaTheta);
+            angularVelocityRadiansPerSecond = deltaTheta / deltaTimeSeconds;
+            lastHeadingUpdateNanos = nowNanos;
+            hasValidHeadingUpdate = true;
+        } else {
+            imuFaultLatched = true;
+            hasValidHeadingUpdate = false;
+            consecutiveGoodHeadingSamples = 0;
+            faultReason = validHeading ? "IMU jump" : "IMU NaN";
+            angularVelocityRadiansPerSecond = 0.0;
+        }
+
+        if (!podReadOk) {
+            podFaultLatched = true;
+            hasValidUpdate = false;
+            consecutiveGoodPodSamples = 0;
+            faultReason = "pod read err";
+            velocityXCentimetersPerSecond = 0.0;
+            velocityYCentimetersPerSecond = 0.0;
+            reportTelemetry();
+            return;
+        }
 
         double deltaForwardPodCm = deltaForwardTicks
                 * RobotConstants.ODOMETRY_FORWARD_CM_PER_TICK
@@ -102,6 +176,13 @@ public class TwoWheelOdometry {
                 * RobotConstants.ODOMETRY_STRAFE_CM_PER_TICK
                 * RobotConstants.ODOMETRY_STRAFE_POD_DIRECTION;
 
+        if (!headingSampleOk) {
+            velocityXCentimetersPerSecond = 0.0;
+            velocityYCentimetersPerSecond = 0.0;
+            reportTelemetry();
+            return;
+        }
+
         // Compensate for each pod's relative offset from the robot tracking center:
         //   v_x = -omega * y  =>  deltaForwardRobot = deltaPodFwd + y_fwd * dTheta
         //   v_y = +omega * x  =>  deltaStrafeRobot  = deltaPodStrafe - x_strafe * dTheta
@@ -110,22 +191,41 @@ public class TwoWheelOdometry {
         double deltaStrafeRobot = deltaStrafePodCm
                 - RobotConstants.ODOMETRY_STRAFE_POD_X_CM * deltaTheta;
 
-        boolean validSample = validHeading
-                && Double.isFinite(deltaTimeSeconds)
-                && deltaTimeSeconds > 0.0
-                && deltaTimeSeconds <= RobotConstants.ODOMETRY_MAX_SAMPLE_INTERVAL_SECONDS
-                && Double.isFinite(deltaForwardRobot)
-                && Double.isFinite(deltaStrafeRobot)
-                && Math.hypot(deltaForwardRobot, deltaStrafeRobot)
-                <= RobotConstants.ODOMETRY_MAX_SAMPLE_TRANSLATION_CM
-                && Math.abs(Math.toDegrees(deltaTheta))
-                <= RobotConstants.ODOMETRY_MAX_SAMPLE_HEADING_DEGREES;
-        if (!validSample) {
-            reliabilityFaultLatched = true;
+        if (!Double.isFinite(deltaForwardRobot) || !Double.isFinite(deltaStrafeRobot)) {
+            podFaultLatched = true;
             hasValidUpdate = false;
+            consecutiveGoodPodSamples = 0;
+            faultReason = "pod NaN";
             velocityXCentimetersPerSecond = 0.0;
             velocityYCentimetersPerSecond = 0.0;
-            angularVelocityRadiansPerSecond = 0.0;
+            reportTelemetry();
+            return;
+        }
+
+        if (podFaultLatched) {
+            consecutiveGoodPodSamples++;
+            if (consecutiveGoodPodSamples >= RobotConstants.ODOMETRY_RECOVERY_GOOD_SAMPLES) {
+                podFaultLatched = false;
+                autoRecovered = true;
+                markPoseInvalid("glitch");
+                if (!imuFaultLatched) {
+                    faultReason = "";
+                }
+            } else {
+                velocityXCentimetersPerSecond = 0.0;
+                velocityYCentimetersPerSecond = 0.0;
+                reportTelemetry();
+                return;
+            }
+        }
+
+        double translationCm = Math.hypot(deltaForwardRobot, deltaStrafeRobot);
+        if (translationCm > RobotConstants.ODOMETRY_MAX_SAMPLE_TRANSLATION_CM) {
+            // Excessive translation spike: keep sensors/heading running, mark absolute pose invalid.
+            markPoseInvalid("jump");
+            hasValidUpdate = true;
+            velocityXCentimetersPerSecond = 0.0;
+            velocityYCentimetersPerSecond = 0.0;
             reportTelemetry();
             return;
         }
@@ -148,14 +248,13 @@ public class TwoWheelOdometry {
         double deltaYRobot = cosineTerm * deltaForwardRobot + sineTerm * deltaStrafeRobot;
 
         // Rotate robot-frame displacement into field coordinates using previous heading
-        double cosHeading = Math.cos(headingRadians);
-        double sinHeading = Math.sin(headingRadians);
+        double previousHeadingRadians = wrapRadians(headingRadians - deltaTheta);
+        double cosHeading = Math.cos(previousHeadingRadians);
+        double sinHeading = Math.sin(previousHeadingRadians);
         xPositionCentimeters += deltaXRobot * cosHeading - deltaYRobot * sinHeading;
         yPositionCentimeters += deltaXRobot * sinHeading + deltaYRobot * cosHeading;
-        headingRadians = wrapRadians(headingRadians + deltaTheta);
         velocityXCentimetersPerSecond = (xPositionCentimeters - previousX) / deltaTimeSeconds;
         velocityYCentimetersPerSecond = (yPositionCentimeters - previousY) / deltaTimeSeconds;
-        angularVelocityRadiansPerSecond = deltaTheta / deltaTimeSeconds;
         hasValidUpdate = true;
 
         reportTelemetry();
@@ -169,26 +268,48 @@ public class TwoWheelOdometry {
     /**
      * Sets the current field pose to a known position and heading.
      *
-     * @param xPositionCentimeters            field X in centimeters
-     * @param yPositionCentimeters            field Y in centimeters
-     * @param headingDegrees heading in degrees (0° = +X, CCW positive)
+     * @param xPositionCentimeters field X in centimeters
+     * @param yPositionCentimeters field Y in centimeters
+     * @param headingDegrees       heading in degrees (0° = +X Blue, 90° = +Y far, 180° = -X Red, 270° = -Y audience, CCW+)
      */
     public void setPose(double xPositionCentimeters, double yPositionCentimeters, double headingDegrees) {
+        setPose(xPositionCentimeters, yPositionCentimeters, headingDegrees, true);
+    }
+
+    /**
+     * Sets the current field pose and explicitly controls whether absolute (X, Y) is marked valid.
+     */
+    public void setPose(
+            double xPositionCentimeters,
+            double yPositionCentimeters,
+            double headingDegrees,
+            boolean markPoseValid
+    ) {
         this.xPositionCentimeters = xPositionCentimeters;
         this.yPositionCentimeters = yPositionCentimeters;
-        this.headingRadians = wrapRadians(Math.toRadians(headingDegrees));
+        this.headingRadians = wrapRadians(Math.toRadians(normalizeHeadingDegrees(headingDegrees)));
         velocityXCentimetersPerSecond = 0.0;
         velocityYCentimetersPerSecond = 0.0;
         angularVelocityRadiansPerSecond = 0.0;
         hasValidUpdate = false;
-        reliabilityFaultLatched = false;
+        hasValidHeadingUpdate = false;
+        imuFaultLatched = false;
+        podFaultLatched = false;
+        poseInvalid = !markPoseValid;
+        consecutiveGoodHeadingSamples = 0;
+        consecutiveGoodPodSamples = 0;
+        autoRecovered = false;
+        faultReason = "";
+        poseInvalidReason = markPoseValid ? "" : "reset";
 
         currentForwardTicks = forwardPod.getCurrentPosition();
         currentStrafeTicks = strafePod.getCurrentPosition();
         lastForwardTicks = currentForwardTicks;
         lastStrafeTicks = currentStrafeTicks;
         lastRawHeadingRadians = readRawImuYawRadians();
-        lastUpdateNanos = System.nanoTime();
+        long nowNanos = System.nanoTime();
+        lastUpdateNanos = nowNanos;
+        lastHeadingUpdateNanos = nowNanos;
     }
 
     public double getXPositionCentimeters() {
@@ -203,8 +324,9 @@ public class TwoWheelOdometry {
         return headingRadians;
     }
 
+    /** Returns heading normalized to [0, 360) degrees (0=+X Blue, 90=+Y far, 180=-X Red, 270=-Y audience, CCW+). */
     public double getHeadingDegrees() {
-        return Math.toDegrees(headingRadians);
+        return normalizeHeadingDegrees(Math.toDegrees(headingRadians));
     }
 
     public double getVelocityXCentimetersPerSecond() {
@@ -219,17 +341,74 @@ public class TwoWheelOdometry {
         return angularVelocityRadiansPerSecond;
     }
 
-    public boolean isReliable() {
-        return hasValidUpdate
-                && !reliabilityFaultLatched
+    /** True when the IMU heading stream is valid and recent, independent of absolute (X, Y) validity. */
+    public boolean isHeadingReliable() {
+        return hasValidHeadingUpdate
+                && !imuFaultLatched
+                && System.nanoTime() - lastHeadingUpdateNanos <= RobotConstants.ODOMETRY_STALE_TIMEOUT_NANOS;
+    }
+
+    /** True when both IMU and encoder pods produce valid, recent samples (even if absolute pose drifted). */
+    public boolean areSensorsReliable() {
+        return isHeadingReliable()
+                && hasValidUpdate
+                && !podFaultLatched
                 && System.nanoTime() - lastUpdateNanos <= RobotConstants.ODOMETRY_STALE_TIMEOUT_NANOS;
     }
 
-    public String getReliabilityStatus() {
-        if (reliabilityFaultLatched) {
-            return "invalid sample; reset pose to re-arm";
+    public boolean isPoseInvalid() {
+        return poseInvalid;
+    }
+
+    public void setPoseValid(boolean valid) {
+        this.poseInvalid = !valid;
+        if (valid) {
+            poseInvalidReason = "";
         }
-        return isReliable() ? "reliable" : "waiting for valid sample";
+    }
+
+    public void markPoseInvalid() {
+        markPoseInvalid("");
+    }
+
+    public void markPoseInvalid(String reason) {
+        this.poseInvalid = true;
+        if (reason != null && !reason.isEmpty()) {
+            this.poseInvalidReason = reason;
+        }
+    }
+
+    public String getPoseInvalidReason() {
+        return poseInvalidReason;
+    }
+
+    public boolean wasAutoRecovered() {
+        return autoRecovered;
+    }
+
+    /** True when sensors are healthy AND the absolute (X, Y) pose is valid. */
+    public boolean isReliable() {
+        return areSensorsReliable() && !poseInvalid;
+    }
+
+    public String getReliabilityStatus() {
+        if (imuFaultLatched) {
+            return faultReason.isEmpty() ? "IMU fault" : faultReason;
+        }
+        if (podFaultLatched) {
+            return faultReason.isEmpty() ? "pod fault" : faultReason;
+        }
+        if (!hasValidUpdate || !hasValidHeadingUpdate) {
+            return "waiting";
+        }
+        if (System.nanoTime() - lastUpdateNanos > RobotConstants.ODOMETRY_STALE_TIMEOUT_NANOS
+                || System.nanoTime() - lastHeadingUpdateNanos > RobotConstants.ODOMETRY_STALE_TIMEOUT_NANOS) {
+            return "stale";
+        }
+        if (poseInvalid) {
+            return poseInvalidReason.isEmpty() ? "POSE_INVALID" : poseInvalidReason;
+        }
+        return "OK";
     }
 
     public int getForwardTicks() {
@@ -241,7 +420,23 @@ public class TwoWheelOdometry {
     }
 
     private double readRawImuYawRadians() {
-        return imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
+        try {
+            return imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
+        } catch (RuntimeException e) {
+            return Double.NaN;
+        }
+    }
+
+    /** Normalizes an angle in degrees to [0, 360). */
+    public static double normalizeHeadingDegrees(double angleDegrees) {
+        double wrapped = angleDegrees % 360.0;
+        if (wrapped < 0.0) {
+            wrapped += 360.0;
+        }
+        if (wrapped >= 360.0 || wrapped == -0.0) {
+            wrapped = 0.0;
+        }
+        return wrapped;
     }
 
     private static double wrapRadians(double angleRadians) {
@@ -265,5 +460,8 @@ public class TwoWheelOdometry {
         server.setSubsystemTelemetry("odometry", "velocityXCmPerSec", velocityXCentimetersPerSecond);
         server.setSubsystemTelemetry("odometry", "velocityYCmPerSec", velocityYCentimetersPerSecond);
         server.setSubsystemTelemetry("odometry", "reliable", isReliable());
+        server.setSubsystemTelemetry("odometry", "headingReliable", isHeadingReliable());
+        server.setSubsystemTelemetry("odometry", "sensorsReliable", areSensorsReliable());
+        server.setSubsystemTelemetry("odometry", "poseInvalid", poseInvalid);
     }
 }
